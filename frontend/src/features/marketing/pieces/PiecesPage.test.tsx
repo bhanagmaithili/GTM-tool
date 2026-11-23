@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import PiecesPage from "./PiecesPage";
@@ -9,11 +9,13 @@ import PiecesPage from "./PiecesPage";
 const api = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("@/shared/api/http", () => ({ apiFetch: api.fetch }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "me1" } }) }));
+vi.mock("../publish/PublishPage", () => ({ default: ({ embedded }: { embedded?: boolean }) => <p>Publish body{embedded ? " (embedded)" : ""}</p> }));
 
 const row = (more: Record<string, unknown> = {}) => ({ piece_id: "p1", title: "Encore launch", kind: "article", channel: "Blog articles", status: "in_review", waiting_on: "Raghav", waiting_on_id: "me1", author: "Harika", updated_at: "2026-11-20T05:00:00", ...more });
-const show = (rows: unknown[]) => {
-  api.fetch.mockResolvedValue({ rows, channels: ["Blog articles"] });
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PiecesPage /></MemoryRouter></QueryClientProvider>);
+const Where = () => { const l = useLocation(); return <p>Piece page {l.pathname.split("/").pop()}</p>; };
+const show = (rows: unknown[], entry = "/") => {
+  api.fetch.mockImplementation(async (url: string) => (String(url).includes("/counts") ? { review: 3, pending: 5, ready: 2, published: 4, all: 9 } : { rows, channels: ["Blog articles"] }));
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[entry]}><Routes><Route path="/marketing/pieces/:id" element={<Where />} /><Route path="*" element={<PiecesPage />} /></Routes></MemoryRouter></QueryClientProvider>);
 };
 
 describe("PiecesPage", () => {
@@ -26,15 +28,15 @@ describe("PiecesPage", () => {
     expect(link.textContent).toContain("In review");
   });
 
-  it("filters by where it is with a dropdown, asking the server", async () => {
-    show([row()]);
+  it("filters by where it is with a dropdown on the All tab, asking the server", async () => {
+    show([row()], "/?tab=all");
     await screen.findByText("Encore launch");
     await userEvent.selectOptions(screen.getByLabelText("Where it is"), "approved");
-    await waitFor(() => expect(api.fetch).toHaveBeenLastCalledWith("/api/v2/content-publish/pieces?status=approved"));
+    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/pieces?status=approved"));
   });
 
-  it("Waiting on Me keeps only my pieces", async () => {
-    show([row(), row({ piece_id: "p2", title: "Other piece", waiting_on_id: "x9" })]);
+  it("Waiting on Me keeps only my pieces (All tab)", async () => {
+    show([row(), row({ piece_id: "p2", title: "Other piece", waiting_on_id: "x9" })], "/?tab=all");
     await screen.findByText("Other piece");
     await userEvent.selectOptions(screen.getByLabelText("Waiting on"), "me");
     expect(screen.queryByText("Other piece")).toBeNull();
@@ -48,12 +50,12 @@ describe("PiecesPage", () => {
   });
 
   it("says exactly this when there are no pieces, and has no Back button (it is a list page)", async () => {
-    show([]);
+    show([], "/?tab=all");
     expect(await screen.findByText("No pieces yet. Pieces appear here when a channel on the new flow starts one.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Back/ })).toBeNull();
   });
 
-  it("searches by title next to the dropdowns, on one line", async () => {
+  it("searches by title next to the filters, on one line", async () => {
     show([row(), row({ piece_id: "p2", title: "Other piece" })]);
     await screen.findByText("Other piece");
     await userEvent.type(screen.getByLabelText("Search pieces"), "encore");
@@ -65,5 +67,50 @@ describe("PiecesPage", () => {
     show([row({ title: "TEST share kit Dec 2", is_test: true })]);
     expect(await screen.findByText("TEST share kit Dec 2")).toBeTruthy();
     expect(screen.getByText("Test")).toBeTruthy();
+  });
+
+  it("opens on To review with its count, asking the server for view=review; Pending approval, Ready to publish, Published and All carry theirs", async () => {
+    show([row()]);
+    await screen.findByText("Encore launch");
+    const tabs = screen.getAllByRole("tab").map((t) => [t.textContent, t.getAttribute("aria-selected")]);
+    expect(tabs).toEqual([["To review3", "true"], ["Pending approval5", "false"], ["Ready to publish2", "false"], ["Published4", "false"], ["All9", "false"]]);
+    expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/pieces?view=review");
+    expect(screen.queryByLabelText("Where it is")).toBeNull(); // the tab says where; only All keeps the dropdowns
+    expect(screen.queryByLabelText("Waiting on")).toBeNull();
+  });
+
+  it("Ready to publish is the Publish page's content moved in as the tab body (embedded, no second page header)", async () => {
+    show([], "/?tab=ready");
+    expect(await screen.findByText("Publish body (embedded)")).toBeTruthy();
+    expect(screen.queryByLabelText("Search pieces")).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: /^Published/ }));
+    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/pieces?view=published"));
+    expect(screen.queryByText(/Publish body/)).toBeNull();
+  });
+
+  it("an approved row opens the Ready to publish tab with its drawer, any other row its piece page", async () => {
+    show([row({ status: "approved", piece_id: "p9", title: "Ready one" }), row({ piece_id: "p2", title: "Other piece" })], "/?tab=all");
+    expect((await screen.findByRole("link", { name: /Ready one/ })).getAttribute("href")).toBe("/marketing/pieces?tab=ready&piece=p9");
+    expect(screen.getByRole("link", { name: /Other piece/ }).getAttribute("href")).toBe("/marketing/pieces/p2");
+  });
+
+  it("says what an empty To review or Published tab means", async () => {
+    show([]);
+    expect(await screen.findByText("Nothing is waiting on you.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("tab", { name: /^Published/ }));
+    expect(await screen.findByText("Nothing has been published yet.")).toBeTruthy();
+  });
+
+  it("Pending approval is what waits on someone else: it asks view=pending and says so when empty; no Approved tab exists", async () => {
+    show([]);
+    await userEvent.click(await screen.findByRole("tab", { name: /^Pending approval/ }));
+    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/pieces?view=pending"));
+    expect(await screen.findByText("Nothing is with another reviewer.")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: /^Approved/ })).toBeNull();
+  });
+
+  it("a ?piece= on a list tab opens that piece's page (the pending link of a piece someone else reviews)", async () => {
+    show([], "/?tab=pending&piece=p4");
+    expect(await screen.findByText("Piece page p4")).toBeTruthy();
   });
 });

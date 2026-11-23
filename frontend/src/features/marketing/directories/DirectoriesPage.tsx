@@ -174,7 +174,7 @@ export function DirectoriesPage() {
                       </Button>
                     ) : null}
                     {!row.piece && !row.archived ? (
-                      <Button size="sm" disabled={makePiece.isPending} onClick={() => void run(() => makePiece.mutateAsync({ listingId: row.id }), "Listing text made; send it for review in Review & send", row.id)}>
+                      <Button size="sm" disabled={makePiece.isPending} onClick={() => void run(() => makePiece.mutateAsync({ listingId: row.id }), "Listing text made; send it for review in Pieces", row.id)}>
                         Make the listing text
                       </Button>
                     ) : null}

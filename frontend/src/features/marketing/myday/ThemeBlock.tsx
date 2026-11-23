@@ -31,7 +31,7 @@ export function ThemeBlock({ taskId }: { taskId: string }) {
   }, [ready, taskId]);
   if (!data || !data.applies) return null;
   const channel = data.channel_name || "channel";
-  if (!data.task_open) return <p className="rounded-lg bg-surface-raised p-2.5 text-fg-muted">This period's theme is settled. The draft is on its way to Review &amp; send.</p>;
+  if (!data.task_open) return <p className="rounded-lg bg-surface-raised p-2.5 text-fg-muted">This period's theme is settled. The draft is on its way to Pieces.</p>;
 
   const options = [...(data.current_theme ? [{ id: CURRENT, title: data.current_theme, label: "Theme already on this period" }] : []), ...(data.ideas ?? []).map((idea) => ({ id: idea.id, title: idea.title, label: `Up next ${idea.rank}` }))];
   const choice = picked ?? options[0]?.id ?? OWN;
@@ -132,7 +132,7 @@ export function ThemeBlock({ taskId }: { taskId: string }) {
             </>
           }
         >
-          <p className="text-sm text-fg-muted">Theme: {choice === OWN ? ownText : (options.find((option) => option.id === choice)?.title ?? "")}. The draft lands in Review &amp; send for the approver.</p>
+          <p className="text-sm text-fg-muted">Theme: {choice === OWN ? ownText : (options.find((option) => option.id === choice)?.title ?? "")}. The draft lands in Pieces for the approver.</p>
         </Dialog>
       ) : null}
     </section>

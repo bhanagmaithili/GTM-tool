@@ -205,7 +205,7 @@ describe("PlanPage", () => {
     await userEvent.click(screen.getAllByRole("button", { name: /^Write it myself:/ })[0]);
     expect(api.write).toHaveBeenCalledWith("r1");
     expect(api.run).not.toHaveBeenCalled();
-    expect(await screen.findByText(/empty draft is in Review and send/)).toBeTruthy();
+    expect(await screen.findByText(/empty draft is in Pieces/)).toBeTruthy();
   });
 
   it("Write it myself never fails silently: a refusal shows its words as an alert-style status", async () => {

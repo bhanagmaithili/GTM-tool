@@ -87,7 +87,7 @@ describe("MarketingMyDayPage", () => {
     renderPage();
     expect(await screen.findByText("London event · SaaStr London")).toBeInTheDocument();
     expect(screen.getByText("Book the booth").closest("a")).toHaveAttribute("href", "/events/ev1");
-    expect(screen.getByText("Review the blog").closest("a")).toHaveAttribute("href", "/marketing/review-send?piece=p1");
+    expect(screen.getByText("Review the blog").closest("a")).toHaveAttribute("href", "/marketing/pieces/p1");
     expect(screen.getByText("Old task").closest("a")).toHaveAttribute("href", "/marketing/my-day?tab=my_day&task=t0");
   });
 

@@ -3,10 +3,10 @@ import { Link } from "react-router-dom";
 import { Tag } from "@/shared/ui";
 import type { MyDayItem } from "./types";
 
-/** Where a row opens: the task sheet, the piece in Review & send, the event page or the audit finding. */
+/** Where a row opens: the task sheet, the piece page, the event page or the audit finding. */
 export function openTarget(item: MyDayItem): string {
   if (item.link?.startsWith("/")) return item.link; // a grouped to-do (a channel's backlog tab) or a draft opens where the work is done; only an in-app path is followed
-  if (item.open_as === "piece") return `/marketing/review-send?piece=${item.open_id}`;
+  if (item.open_as === "piece") return `/marketing/pieces/${item.open_id}`; // only when the backend sent no link; the piece page is where it is read, edited or approved
   if (item.open_as === "event") return `/events/${item.open_id}`;
   if (item.open_as === "finding") return item.task_id ? `/marketing/my-day?tab=my_day&task=${item.task_id}` : "/marketing/control/overview";
   return `/marketing/my-day?tab=my_day&task=${item.open_id}`;

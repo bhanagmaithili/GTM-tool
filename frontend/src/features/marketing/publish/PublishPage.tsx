@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Fragment, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { whenText } from "./whenText";
 import { EmptyState, ErrorState, Field, Page, PageHeader, Select, Skeleton, Tag } from "@/shared/ui";
@@ -10,16 +10,19 @@ const NAMES = { framer: "Framer", linkedin: "LinkedIn", brevo: "Brevo", youtube:
 const STATE = { ready: ["Ready to publish", "blue"], staged: ["Draft staged", "amber"], posted: ["Posted", "green"] } as const;
 
 /** Publish (Phase 1, M-2.11): approved pieces by destination. Open to Raghav and the people an admin names, for channels on the new flow only; the old Review and send stays as it is. Nothing here posts, sends or schedules. */
-export default function PublishPage() {
+export default function PublishPage({ embedded = false }: { embedded?: boolean }) {
+  const wanted = useSearchParams()[0].get("piece"); // the Ready to publish tab opens this piece's drawer
   const [destination, setDestination] = useState<Destination | "">("");
   const [open, setOpen] = useState<PublishRow | null>(null);
+  const [dismissed, setDismissed] = useState(false);
   const rows = usePublishRows(destination);
   const list = rows.data?.rows ?? [];
+  const shownRow = open ?? (dismissed ? null : list.find((r) => r.piece_id === wanted) ?? null);
+  const Frame = embedded ? Fragment : Page;
   return (
-    <Page>
-      <PageHeader title="Publish" description="Approved pieces by destination. Framer is a draft a person publishes; LinkedIn is posted by hand; Brevo is a draft. Nothing is posted or sent from here." />
+    <Frame>
+      {embedded ? null : <PageHeader title="Publish" description="Approved pieces by destination. Framer is a draft a person publishes; LinkedIn is posted by hand; Brevo is a draft. Nothing is posted or sent from here." />}
       <div className="flex flex-col gap-3 p-4 md:px-6">
-        <Link to="/marketing/review-send" className="text-sm text-brand underline">Back to Review and send</Link>
         <Field label="Destination" className="max-w-xs">
           <Select value={destination} onChange={(event) => setDestination(event.target.value as Destination | "")}>
             <option value="">All destinations</option>
@@ -44,7 +47,7 @@ export default function PublishPage() {
           ))}
         </ul>
       </div>
-      {open ? <PublishDrawer row={list.find((r) => r.piece_id === open.piece_id) ?? open} onClose={() => setOpen(null)} /> : null}
-    </Page>
+      {shownRow ? <PublishDrawer row={list.find((r) => r.piece_id === shownRow.piece_id) ?? shownRow} onClose={() => { setOpen(null); setDismissed(true); }} /> : null}
+    </Frame>
   );
 }

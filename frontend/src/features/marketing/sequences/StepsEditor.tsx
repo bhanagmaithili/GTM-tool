@@ -49,7 +49,7 @@ export function StepsEditor({ steps, team, canEdit, saving, onSave, program, cha
                 </Select>
               </Field>
               {row.kind === "agent" ? (
-                <Field label="Who drafts it" className="sm:col-span-2" hint={row.agent ? "Starts once the theme is in, only while an admin has Agent drafting on. The draft goes to Review & send; nothing is posted or sent. If the agent can't, this becomes a task for the person above." : undefined}>
+                <Field label="Who drafts it" className="sm:col-span-2" hint={row.agent ? "Starts once the theme is in, only while an admin has Agent drafting on. The draft goes to Pieces; nothing is posted or sent. If the agent can't, this becomes a task for the person above." : undefined}>
                   <Select value={row.agent ?? ""} disabled={!canEdit} onChange={(event) => set(i, { agent: (event.target.value || null) as Row["agent"] })}>
                     {AGENTS.map((agent) => (
                       <option key={agent.value} value={agent.value}>

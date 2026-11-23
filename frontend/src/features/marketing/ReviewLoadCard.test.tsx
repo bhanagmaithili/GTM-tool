@@ -22,7 +22,7 @@ describe("ReviewLoadCard", () => {
     show();
     expect(screen.getByRole("link", { name: "LinkedIn company page" })).toHaveAttribute("href", "/marketing/sequences?channel=LinkedIn%20company%20page");
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "2" })).toHaveAttribute("href", "/marketing/review-send");
+    expect(screen.getByRole("link", { name: "2" })).toHaveAttribute("href", "/marketing/pieces?tab=review");
     expect(screen.getByText("1")).toBeInTheDocument();
   });
 

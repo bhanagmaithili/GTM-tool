@@ -107,16 +107,16 @@ describe("the Marketing menu (X-12)", () => {
   const items = (can: (c: string) => boolean = () => true) => navFor(can, "marketing").flatMap((group) => group.items);
   const has = (...caps: string[]) => (c: string) => caps.includes(c);
 
-  it("is twelve items for someone who can open everything (Content, and Workflows for marketing admins), then Finance", () => {
+  it("is ten items for someone who can open everything (Content, and Workflows for marketing admins), then Finance", () => {
     const groups = navFor(() => true, "marketing");
-    expect(groups[0].items.map((item) => item.label)).toEqual(["My day", "Plan", "Content", "Sequences", "Review & send", "Leads", "Events", "ABM", "Customers & advocacy", "Control panel", "Workflows", "Funnel & pipeline"]);
+    expect(groups[0].items.map((item) => item.label)).toEqual(["My day", "Plan", "Content", "Leads", "Events", "ABM", "Customers & advocacy", "Control panel", "Workflows", "Funnel & pipeline"]);
     expect(groups[1]).toMatchObject({ label: "Finance" });
     expect(groups[1].items.map((item) => item.to)).toEqual(["/approvals", "/events/spend"]);
   });
 
   it("keeps every existing route reachable: each old item is the first path of an item or sits in its `also`", () => {
     const reachable = new Set(items().flatMap((item) => [item.to, ...(item.also ?? [])]));
-    for (const path of ["/marketing/my-day", "/marketing", "/marketing/calendar", "/marketing/inbound", "/marketing/control", "/marketing/review-send", "/marketing/sequences", "/marketing/community", "/marketing/replies", "/marketing/tier1-report", "/events", "/events/during", "/approvals", "/events/spend", "/marketing/permissions", "/marketing/advocacy-asks", "/marketing/expansion", "/marketing/approved-facts", "/marketing/backlog", "/marketing/competitor-claims"]) expect(reachable.has(path)).toBe(true);
+    for (const path of ["/marketing/my-day", "/marketing", "/marketing/calendar", "/marketing/inbound", "/marketing/control", "/marketing/community", "/marketing/replies", "/marketing/tier1-report", "/events", "/events/during", "/approvals", "/events/spend", "/marketing/permissions", "/marketing/advocacy-asks", "/marketing/expansion", "/marketing/approved-facts", "/marketing/backlog", "/marketing/competitor-claims"]) expect(reachable.has(path)).toBe(true);
   });
 
   it("has no Tasks, Insights heading or Training item: Tasks is a My day tab, Training is the sidebar's own row", () => {
@@ -232,23 +232,24 @@ describe("the new Marketing menu (spec section 1), for everyone on the Marketing
     const g = groups(full, "marketing_head");
     expect(g.map((x) => x.label ?? x.items.map((i) => i.label).join("+"))).toEqual(["My day", "Content", "Workflows", "Organic and AEO", "Events+Leads", "Previous menu", "Finance"]);
     expect(g[1].header).toBe(true);
-    expect(g[1].items.map((i) => i.label)).toEqual(["Plan", "Research", "Pieces", "Publish"]);
+    expect(g[1].items.map((i) => i.label)).toEqual(["Review and publish", "Research and plan"]); // two entries: where the work waits, then research and plan
+    expect(g[1].to).toBe("/marketing/pieces?tab=review"); // clicking Content lands on the work waiting on me
     expect(g[1].items.every((i) => i.plain)).toBe(true);
-    expect(g[1].items[0].to).toBe("/marketing/content/plan");
+    expect(g[1].items.map((i) => i.to)).toEqual(["/marketing/pieces", "/marketing/content/plan"]);
     expect(g[2].items.map((i) => i.label)).toEqual(["Channels", "Goals", "Connections"]);
     expect(g[3].header).toBe(true);
     expect(g[3].items.map((i) => [i.label, i.to])).toEqual([["AI answers", "/marketing/organic/ai-answers"], ["Site audit", "/marketing/organic/site-audit"]]); // for everyone with the Marketing menu
-    expect(g[5].items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)", "Sequences", "Review & send", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
+    expect(g[5].items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
     expect(g[5].items.map((i) => i.label)).not.toContain("Plan");
   });
 
   it("shows each person only the pages they may open: Harika Plan, Pieces, Publish; Vinay Research, Pieces; neither sees Workflows", () => {
     const harika: Menu = { new_menu: true, content: ["plan", "publish"], workflows: false };
-    expect(named(harika, "Content")?.items.map((i) => i.label)).toEqual(["Plan", "Pieces", "Publish"]);
+    expect(named(harika, "Content")?.items.map((i) => i.label)).toEqual(["Review and publish", "Research and plan"]);
     expect(named(harika, "Workflows")).toBeUndefined();
-    expect(groups(harika).find((g) => g.label === "Previous menu")?.items.map((i) => i.label)).toEqual(expect.arrayContaining(["Review & send", "Sequences", "Plan (previous)"]));
+    expect(groups(harika).find((g) => g.label === "Previous menu")?.items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)"]));
     const vinay: Menu = { new_menu: true, content: ["research"], workflows: false };
-    expect(named(vinay, "Content")?.items.map((i) => i.label)).toEqual(["Research", "Pieces"]);
+    expect(named(vinay, "Content")?.items.map((i) => i.label)).toEqual(["Review and publish", "Research and plan"]);
   });
 
   it("leaves a group out when someone may open none of its pages, and keeps the rest", () => {

@@ -18,9 +18,9 @@ describe("My day deep links", () => {
     expect(screen.getByRole("link")).toHaveAttribute("href", link);
     expect(screen.getByText("Planning")).toBeInTheDocument();
   });
-  it("a draft keeps opening Review & send with the piece open", () => {
-    expect(openTarget(item({ tag: "review", open_as: "piece", open_id: "p1", link: "/marketing/review-send?piece=p1" }))).toBe("/marketing/review-send?piece=p1");
-    expect(openTarget(item({ tag: "review", open_as: "piece", open_id: "p1" }))).toBe("/marketing/review-send?piece=p1");
+  it("a draft opens the backend's link, else the piece page (never the old Review & send)", () => {
+    expect(openTarget(item({ tag: "review", open_as: "piece", open_id: "p1", link: "/marketing/publish?piece=p1" }))).toBe("/marketing/publish?piece=p1"); // the action rule lives in the backend link
+    expect(openTarget(item({ tag: "review", open_as: "piece", open_id: "p1" }))).toBe("/marketing/pieces/p1");
   });
   it("an item with no link, or a link that leaves the app, opens as before", () => {
     expect(openTarget(item({ link: null }))).toBe("/marketing/my-day?tab=my_day&task=t1");

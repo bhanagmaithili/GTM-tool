@@ -32,7 +32,7 @@ export function RunCard({ run, onSaved, hasAgent = false, canStart = false }: { 
   const startAgent = async () => {
     try {
       await draft.mutateAsync({ runId: run.id });
-      toast.success("The agent is drafting. The piece will appear in Review & send");
+      toast.success("The agent is drafting. The piece will appear in Pieces");
       onSaved();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That didn't start");

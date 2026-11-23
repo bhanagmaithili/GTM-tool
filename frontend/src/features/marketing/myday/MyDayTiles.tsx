@@ -29,7 +29,7 @@ export function MyDayTiles({ open, approve }: { open: number | undefined; approv
         <Count label="Waiting for Sales" value={pickup.data?.waiting} hint="Handed over, not touched yet" to="/marketing/inbound" />
         <Count label="Past the window" value={pickup.data?.overdue} hint="No touch within 24 hours" to="/marketing/inbound" />
         <Count label="Your open tasks" value={open} hint="Due or not yet due" to="/marketing/my-day?tab=my_day" />
-        <Count label="Waiting for your approval" value={approve} hint="Pieces to approve" to="/marketing/review-send?scope=approving" />
+        <Count label="Waiting for your approval" value={approve} hint="Pieces to approve" to="/marketing/pieces?tab=review" />
       </div>
     </Card>
   );

@@ -60,9 +60,9 @@ describe("TriggeredSteps", () => {
     renderIt();
     expect(await screen.findByText("Why teams switch")).toBeInTheDocument();
     expect(screen.getByText(/Blog articles · Author review/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open the piece" })).toHaveAttribute("href", "/marketing/review-send?piece=p1");
-    expect(screen.getByRole("link", { name: "Open in Plan" })).toHaveAttribute("href", "/marketing/content/plan?slot=s1");
-    expect(screen.getByRole("link", { name: "Open in Research" })).toHaveAttribute("href", "/marketing/content/research?slot=s2");
+    expect(screen.getByRole("link", { name: "Open the piece" })).toHaveAttribute("href", "/marketing/pieces/p1");
+    expect(screen.getByRole("link", { name: "Open in Plan" })).toHaveAttribute("href", "/marketing/content/plan?tab=plan&slot=s1");
+    expect(screen.getByRole("link", { name: "Open in Research" })).toHaveAttribute("href", "/marketing/content/plan?tab=research&slot=s2");
     expect(screen.getAllByText("No date")).toHaveLength(2);
   });
 
@@ -74,7 +74,7 @@ describe("TriggeredSteps", () => {
   });
 
   it("maps each screen to its path", () => {
-    expect(triggeredTarget({ screen: "piece", target_id: "x" })).toBe("/marketing/review-send?piece=x");
+    expect(triggeredTarget({ screen: "piece", target_id: "x" })).toBe("/marketing/pieces/x"); // never the old Review & send
   });
 
   it("opens a new-flow piece's hand-over line on the new piece page, whoever holds it", () => {

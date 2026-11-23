@@ -19,7 +19,7 @@ export default function AccountPagesPage() {
       <PageHeader title="Account pages" description="A page about one account. An approved page becomes a draft in Framer; a person makes it live there. Nothing is published from here." />
       {pages.isLoading ? <Skeleton className="h-24" /> : null}
       {pages.isError ? <ErrorState title="Couldn't load the account pages" /> : null}
-      {!pages.isLoading && !pages.isError && rows.length === 0 ? <EmptyState title="No account pages yet" description="Make one in Review & send: New piece, kind Account page, linked to the customer." /> : null}
+      {!pages.isLoading && !pages.isError && rows.length === 0 ? <EmptyState title="No account pages yet" description="Make one in Pieces: New piece, kind Account page, linked to the customer." /> : null}
       <ul className="flex flex-col gap-2" data-tour="account-pages-list">
         {rows.map((row) => (
           <li key={row.piece_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
@@ -36,7 +36,7 @@ export default function AccountPagesPage() {
                   Open the draft <ExternalLink className="h-3 w-3" aria-hidden />
                 </a>
               ) : null}
-              <Link className="text-sm text-accent underline" to="/marketing/review-send">Open in Review & send</Link>
+              <Link className="text-sm text-accent underline" to="/marketing/pieces?tab=all">Open in Pieces</Link>
             </div>
           </li>
         ))}

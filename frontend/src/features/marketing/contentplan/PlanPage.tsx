@@ -41,7 +41,7 @@ export function PlanPage() {
     }
   };
   const run = act(async (id) => (await runNow.mutateAsync(id)).message);
-  const writeIt = act(async (id) => { await write.mutateAsync(id); return "Started. Its empty draft is in Review and send, for you to write."; });
+  const writeIt = act(async (id) => { await write.mutateAsync(id); return "Started. Its empty draft is in Pieces, for you to write."; });
   const [made, setMade] = useState<string[]>([]);
   const createNow = async () => {
     try {

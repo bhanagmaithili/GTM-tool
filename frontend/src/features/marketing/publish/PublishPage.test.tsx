@@ -26,10 +26,10 @@ describe("PublishPage", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
   });
 
-  it("links back to Review and send, not the weekly channel review", async () => {
+  it("has no link back to the old Review and send: it is a tab body now", async () => {
     show([]);
-    const link = await screen.findByRole("link", { name: "Back to Review and send" });
-    expect(link.getAttribute("href")).toBe("/marketing/review-send");
+    await screen.findByText("Nothing to publish");
+    expect(screen.queryByRole("link", { name: /Review and send/ })).toBeNull();
   });
 
   it("shows the agent's package (message, link, how to share) in the drawer", async () => {

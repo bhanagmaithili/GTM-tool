@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, Coins, FileText, Gauge, HeartHandshake, Megaphone, Repeat, ClipboardCheck, SearchCheck, SlidersHorizontal, Sun, Workflow, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
+import { CalendarDays, CalendarRange, Coins, FileText, Gauge, HeartHandshake, Megaphone, SearchCheck, SlidersHorizontal, Sun, Workflow, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
 
 import type { ContentPlanMenu } from "@/shared/api/generated/model";
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
@@ -72,8 +72,6 @@ export const MARKETING_HUBS: Hub[] = [
     { label: "Plan", to: "/marketing/content/plan", page: "contentplan/PlanPage" },
     { label: "Research", to: "/marketing/content/research", page: "contentplan/ResearchPage" },
   ] },
-  { key: "sequences", label: "Sequences", icon: Repeat, tabs: [{ label: "Sequences", to: "/marketing/sequences" }] },
-  { key: "review", label: "Review & send", icon: ClipboardCheck, badge: "review", tabs: [{ label: "Review & send", to: "/marketing/review-send" }] },
   {
     key: "leads",
     label: "Leads",
@@ -122,11 +120,9 @@ export const MARKETING_HUBS: Hub[] = [
 export function newMarketingHubs(menu: ContentPlanMenu): Hub[] {
   const old = (key: string) => MARKETING_HUBS.find((hub) => hub.key === key) as Hub;
   const content = [
-    { key: "plan", tab: { label: "Plan", to: "/marketing/content/plan", page: "contentplan/PlanPage" } },
-    { key: "research", tab: { label: "Research", to: "/marketing/content/research", page: "contentplan/ResearchPage" } },
-    { key: "pieces", tab: { label: "Pieces", to: "/marketing/content/pieces", page: "pieces/PiecesPage" } },  // hidden until a list page exists
-    { key: "publish", tab: { label: "Publish", to: "/marketing/publish", page: "publish/PublishPage" } },
-  ].filter((entry) => menu.content.includes(entry.key) || (entry.key === "pieces" && menu.content.some((key) => key === "plan" || key === "research"))).map((entry) => entry.tab);
+    { key: "pieces", tab: { label: "Review and publish", to: "/marketing/pieces", page: "pieces/PiecesPage" } },  // first: where the work waits; Publish is a tab of it, not a menu item
+    { key: "plan", tab: { label: "Research and plan", to: "/marketing/content/plan", page: "contentplan/ResearchPlanPage" } },  // second: one page, Research then Plan
+  ].filter((entry) => (entry.key === "pieces" ? menu.content.some((key) => key === "plan" || key === "research" || key === "publish") : menu.content.some((key) => key === "plan" || key === "research"))).map((entry) => entry.tab);
   const workflows = old("workflows");
   const organic = { key: "organic", label: "Organic and AEO", icon: SearchCheck, tabs: [{ label: "AI answers", to: "/marketing/organic/ai-answers", page: "organic/AiAnswersPage" }, { label: "Site audit", to: "/marketing/organic/site-audit", page: "organic/SiteAuditPage" }] };  // everyone with the Marketing menu; the buttons follow the API's 409/403
   return [

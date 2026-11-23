@@ -52,6 +52,8 @@ export interface NavGroup {
   label?: string;
   /** The label is a group header with its pages always listed under it (the new Marketing layout). */
   header?: boolean;
+  /** Where clicking the header goes (Content opens the Review tab of Pieces); no link when absent. */
+  to?: string;
   items: NavItem[];
 }
 
@@ -198,7 +200,7 @@ export const newMarketingNav = (menu: ContentPlanMenu): NavGroup[] => {
   const hub = (key: string) => hubs.filter((h) => h.key === key);
   return [
     { items: hubItems(hub("my-day")) },
-    ...hub("content").map(headerGroup).filter((g): g is NavGroup => g !== null),
+    ...hub("content").map(headerGroup).filter((g): g is NavGroup => g !== null).map((g) => (g.items.some((item) => item.to === "/marketing/pieces") ? { ...g, to: "/marketing/pieces?tab=review" } : g)), // clicking Content lands on the work waiting on me
     ...hub("workflows").map(headerGroup).filter((g): g is NavGroup => g !== null),
     ...hub("organic").map(headerGroup).filter((g): g is NavGroup => g !== null),
     { items: hubItems([...hub("events"), ...hub("leads")]) },

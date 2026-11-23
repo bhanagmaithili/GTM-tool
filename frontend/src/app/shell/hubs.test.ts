@@ -69,7 +69,7 @@ describe("Marketing hubs", () => {
     expect(menu("manage_events", "work_event_leads")).not.toContain("Control panel");
     expect(menu("manage_events", "work_event_leads")).not.toContain("Approvals");
     // Content and ABM people with no special capability: everything that has no gate, nothing that does.
-    expect(menu()).toEqual(["My day", "Plan", "Sequences", "Review & send", "Leads", "Events", "ABM", "Customers & advocacy", "Funnel & pipeline"]);
+    expect(menu()).toEqual(["My day", "Plan", "Leads", "Events", "ABM", "Customers & advocacy", "Funnel & pipeline"]);
     // Marketing admins and admins: the Control panel too; Finance capability: the Finance group.
     expect(menu("marketing_admin")).toContain("Control panel");
     expect(menu("view_event_finance")).toEqual(expect.arrayContaining(["Approvals", "Event spend"]));

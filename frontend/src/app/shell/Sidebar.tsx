@@ -1,7 +1,7 @@
 import { ChevronDown, GraduationCap, MessageSquarePlus, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
 import { useGetFeedbackSummary } from "@/shared/api/generated/feedback/feedback";
 import { useGetTraining } from "@/shared/api/generated/training/training";
@@ -218,7 +218,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
               <button type="button" aria-expanded={previousShown(group.items)} onClick={() => togglePrevious(!previousShown(group.items))} className="mb-1 flex w-full items-center gap-1 rounded px-2 text-left text-2xs font-medium text-fg-subtle hover:text-fg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="flex-1">{group.label}</span><ChevronDown className={cn("size-3 transition-transform", !previousShown(group.items) && "-rotate-90")} />
               </button>
-            ) : group.label && !collapsed ? <p className={cn("mb-1 px-2 text-2xs font-medium text-fg-subtle", group.header && "uppercase tracking-wide")}>{group.label}</p> : null}
+            ) : group.label && !collapsed ? (group.to ? <Link to={group.to} onClick={onNavigate} className={cn("mb-1 block rounded px-2 text-2xs font-medium text-fg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", group.header && "uppercase tracking-wide")}>{group.label}</Link> : <p className={cn("mb-1 px-2 text-2xs font-medium text-fg-subtle", group.header && "uppercase tracking-wide")}>{group.label}</p>) : null}
             <div className={cn("flex flex-col gap-px", group.label === PREVIOUS && dense && !collapsed && !previousShown(group.items) && "hidden")}>
               {group.items.map((item) => item.plain ? <PagesRow key={item.to} item={item} active={activePage(group.items, pathname)?.to === item.to} collapsed={collapsed} onNavigate={onNavigate} dense={dense} /> : (
                 <Row

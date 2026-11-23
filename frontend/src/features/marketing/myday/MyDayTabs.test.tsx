@@ -48,7 +48,7 @@ describe("My day tabs", () => {
     expect(screen.getByRole("columnheader", { name: "Their tasks awaiting approval" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Approvals waiting on them" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^Approvals waiting more than 2 days/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Old launch post/ })).toHaveAttribute("href", "/marketing/review-send?piece=p1");
+    expect(screen.getByRole("link", { name: /Old launch post/ })).toHaveAttribute("href", "/marketing/pieces/p1");
     expect(screen.getByRole("link", { name: /Old brief/ })).toHaveAttribute("href", "/marketing/my-day?tab=my_day&task=t1");
     expect(screen.getAllByText(/Waiting: Asha/)).toHaveLength(2);
   });

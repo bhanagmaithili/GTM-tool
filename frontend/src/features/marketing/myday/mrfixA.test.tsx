@@ -29,11 +29,11 @@ describe("My day rows and tiles", () => {
     expect(screen.getByText("Drafting starts only after this. Waiting since 18 Nov.")).toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", "/marketing/sequences");
   });
-  it("the approval tile is the server's count and opens the To approve tab", () => {
+  it("the approval tile is the server's count and opens the Review tab of Pieces", () => {
     wrap(<MyDayTiles open={4} approve={3} />);
     const tile = screen.getByRole("link", { name: /Waiting for your approval/ });
     expect(tile).toHaveTextContent("3");
-    expect(tile).toHaveAttribute("href", "/marketing/review-send?scope=approving");
+    expect(tile).toHaveAttribute("href", "/marketing/pieces?tab=review");
   });
   it("the Review load names the channel only", () => {
     expect(rowLabel({ program: "be-found", channel: "Pillar pages", expected_runs: 1, in_review: 1, in_review_mine: 1 })).toBe("Pillar pages");

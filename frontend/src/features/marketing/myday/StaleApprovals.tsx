@@ -5,8 +5,8 @@ import type { MyDayStaleApproval } from "./types";
 
 const DAY = 86_400_000;
 
-/** Where a row opens: the piece in Review & send or the task sheet. */
-export const staleTarget = (a: MyDayStaleApproval): string => (a.open_as === "piece" ? `/marketing/review-send?piece=${a.open_id}` : `/marketing/my-day?tab=my_day&task=${a.open_id}`);
+/** Where a row opens: the piece page or the task sheet. */
+export const staleTarget = (a: MyDayStaleApproval): string => (a.open_as === "piece" ? `/marketing/pieces/${a.open_id}` : `/marketing/my-day?tab=my_day&task=${a.open_id}`);
 
 const since = (iso: string, now = Date.now()) => {
   const days = Math.max(0, Math.floor((now - new Date(iso).getTime()) / DAY));

@@ -56,7 +56,7 @@ export function ReviewLoadCard() {
                 </td>
                 <td className="px-2 py-2 text-right tabular-nums">{formatNumber(row.expected_runs)}</td>
                 <td className="px-2 py-2 text-right tabular-nums">
-                  <Link to="/marketing/review-send" className="hover:underline">{formatNumber(row.in_review)}</Link>
+                  <Link to="/marketing/pieces?tab=review" className="hover:underline">{formatNumber(row.in_review)}</Link>
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">{formatNumber(row.in_review_mine)}</td>
               </tr>

@@ -23,6 +23,7 @@ import {
   ProspectRedirect,
   ProspectsRedirect,
 } from "@/app/redirects";
+import { ContentPiecesRedirect, PublishRedirect, ResearchRedirect } from "@/features/marketing/pieces/redirects";
 import { AuthProvider } from "@/shared/session/auth";
 
 const Login = lazy(() => import("@/features/auth/LoginPage"));
@@ -62,8 +63,7 @@ const SequencePage = lazy(() => import("@/features/sequences/SequencePage"));
 const FactsPage = lazy(() => import("@/features/marketing/facts/FactsPage"));
 const ClaimsPage = lazy(() => import("@/features/marketing/claims/ClaimsPage"));
 const BacklogPage = lazy(() => import("@/features/marketing/backlog/BacklogPage"));
-const ContentPlanPage = lazy(() => import("@/features/marketing/contentplan/PlanPage"));
-const ContentResearchPage = lazy(() => import("@/features/marketing/contentplan/ResearchPage"));
+const ResearchPlanPage = lazy(() => import("@/features/marketing/contentplan/ResearchPlanPage"));
 const LeadInboxPage = lazy(() => import("@/features/intake/LeadInboxPage"));
 const NotFoundPage = lazy(() => import("@/app/NotFoundPage"));
 const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
@@ -77,7 +77,7 @@ const GoalsPage = lazy(() => import("@/features/marketing/goals/GoalsPage"));
 const WorkflowChannelsPage = lazy(() => import("@/features/marketing/workflows/WorkflowChannelsPage"));
 const ChannelSetupPage = lazy(() => import("@/features/marketing/workflows/ChannelSetupPage"));
 const ChannelReviewPage = lazy(() => import("@/features/marketing/channelreview/ChannelReviewPage"));
-const ContentReviewPage = lazy(() => import("@/features/marketing/review/ReviewSendPage"));
+const ReviewSendRedirect = lazy(() => import("@/features/marketing/pieces/ReviewSendRedirect"));
 const ContentApprovalLinkPage = lazy(() => import("@/features/contentApproval/ContentApprovalLinkPage"));
 const ContentSequencesPage = lazy(() => import("@/features/marketing/sequences/SequencesPage"));
 const PermissionsPage = lazy(() => import("@/features/marketing/permissions/PermissionsPage"));
@@ -90,7 +90,6 @@ const PressTargetsPage = lazy(() => import("@/features/marketing/press/PressTarg
 const ShareKitPage = lazy(() => import("@/features/marketing/sharekit/ShareKitPage"));
 const ExpansionPage = lazy(() => import("@/features/marketing/expansion/ExpansionPage"));
 const CampaignsPage = lazy(() => import("@/features/marketing/campaigns/CampaignsPage"));
-const PublishPage = lazy(() => import("@/features/marketing/publish/PublishPage"));
 const PiecesPage = lazy(() => import("@/features/marketing/pieces/PiecesPage"));
 const AiAnswersPage = lazy(() => import("@/features/marketing/organic/AiAnswersPage"));
 const SiteAuditPage = lazy(() => import("@/features/marketing/organic/SiteAuditPage"));
@@ -238,13 +237,13 @@ export default function App() {
                     <Route path="marketing/review/:tab" element={<WorkspacePage workspace="marketing"><ChannelReviewPage /></WorkspacePage>} />
                     <Route path="marketing/calendar" element={<WorkspacePage workspace="marketing"><MarketingCalendarPage /></WorkspacePage>} />
                     <Route path="marketing/tasks" element={<MarketingTasksRedirect />} />
-                    <Route path="marketing/review-send" element={<WorkspacePage workspace="marketing"><ContentReviewPage /></WorkspacePage>} />
+                    <Route path="marketing/review-send" element={<WorkspacePage workspace="marketing"><ReviewSendRedirect /></WorkspacePage>} />
                     <Route path="marketing/campaigns" element={<WorkspacePage workspace="marketing"><CampaignsPage /></WorkspacePage>} />
-                    <Route path="marketing/publish" element={<WorkspacePage workspace="marketing"><PublishPage /></WorkspacePage>} />
-                    <Route path="marketing/content/pieces" element={<WorkspacePage workspace="marketing"><PiecesPage /></WorkspacePage>} />
+                    <Route path="marketing/publish" element={<PublishRedirect />} />
+                    <Route path="marketing/pieces" element={<WorkspacePage workspace="marketing"><PiecesPage /></WorkspacePage>} />
                     <Route path="marketing/organic/ai-answers" element={<WorkspacePage workspace="marketing"><AiAnswersPage /></WorkspacePage>} />
                     <Route path="marketing/organic/site-audit" element={<WorkspacePage workspace="marketing"><SiteAuditPage /></WorkspacePage>} />
-                    <Route path="marketing/pieces" element={<Navigate to="/marketing/content/pieces" replace />} />
+                    <Route path="marketing/content/pieces" element={<ContentPiecesRedirect />} />
                     <Route path="marketing/pieces/:id" element={<WorkspacePage workspace="marketing"><PiecePage /></WorkspacePage>} />
                     <Route path="marketing/publish-slots" element={<WorkspacePage workspace="marketing"><PublishSlotsPage /></WorkspacePage>} />
                     <Route path="marketing/sequences" element={<WorkspacePage workspace="marketing"><ContentSequencesPage /></WorkspacePage>} />
@@ -266,8 +265,8 @@ export default function App() {
                     <Route path="marketing/approved-facts" element={<WorkspacePage workspace="marketing"><FactsPage /></WorkspacePage>} />
                     <Route path="marketing/competitor-claims" element={<WorkspacePage workspace="marketing"><ClaimsPage /></WorkspacePage>} />
                     <Route path="marketing/backlog" element={<WorkspacePage workspace="marketing"><BacklogPage /></WorkspacePage>} />
-                    <Route path="marketing/content/plan" element={<WorkspacePage workspace="marketing"><ContentPlanPage /></WorkspacePage>} />
-                    <Route path="marketing/content/research" element={<WorkspacePage workspace="marketing"><ContentResearchPage /></WorkspacePage>} />
+                    <Route path="marketing/content/plan" element={<WorkspacePage workspace="marketing"><ResearchPlanPage /></WorkspacePage>} />
+                    <Route path="marketing/content/research" element={<ResearchRedirect />} />
                     <Route path="marketing/newsletter" element={<Navigate to="/marketing/replies" replace />} />
                     <Route path="marketing/newsletter-replies" element={<Navigate to="/marketing/replies" replace />} />
                     <Route path="marketing/replies" element={<WorkspacePage workspace="marketing"><MarketingRepliesPage /></WorkspacePage>} />
