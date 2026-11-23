@@ -88,3 +88,31 @@ describe("paste cleanup and counting", () => {
     expect([wordCount(""), wordCount("  "), wordCount("a b  c\nd")]).toEqual([0, 0, 4]);
   });
 });
+
+describe("the Image button", () => {
+  const open = () => { const m = mount("Words"); fireEvent.click(screen.getByRole("button", { name: "Image" })); return m; };
+  it("inserts an image from an https address and writes it as Markdown, with its description", () => {
+    open();
+    fireEvent.change(screen.getByLabelText("Image address"), { target: { value: "https://example.com/chart.png" } });
+    fireEvent.change(screen.getByLabelText("Image description (alt text)"), { target: { value: "A chart" } });
+    fireEvent.click(screen.getByRole("button", { name: "Insert image" }));
+    expect(stored()).toContain("![A chart](https://example.com/chart.png)");
+    expect(screen.queryByLabelText("Image address")).toBeNull(); // the small form closes
+  });
+  it("refuses an address that is not https, says why, and changes nothing", () => {
+    open();
+    fireEvent.change(screen.getByLabelText("Image address"), { target: { value: "http://example.com/a.png" } });
+    fireEvent.click(screen.getByRole("button", { name: "Insert image" }));
+    expect(screen.getByRole("alert").textContent).toContain("starts with https://");
+    expect(stored()).toBe("Words");
+    fireEvent.change(screen.getByLabelText("Image address"), { target: { value: "javascript:alert(1)" } });
+    fireEvent.click(screen.getByRole("button", { name: "Insert image" }));
+    expect(stored()).toBe("Words");
+  });
+  it("an image already in the text shows in the Markdown source as ![alt](url)", () => {
+    mount("Before\n\n![Logo](https://example.com/logo.png)\n\nAfter");
+    fireEvent.click(screen.getByRole("button", { name: "Markdown source" }));
+    expect((screen.getByLabelText("Draft (Markdown source)") as HTMLTextAreaElement).value).toContain("![Logo](https://example.com/logo.png)");
+  });
+});
+

@@ -25,6 +25,7 @@ export function RichTextField({ label, value, onChange, editorRef, compact = fal
   markRef.current = marks ?? markRef.current;
   const [mode, setMode] = useState<"rich" | "source">("rich");
   const [linking, setLinking] = useState<string | null>(null);
+  const [imaging, setImaging] = useState<{ src: string; alt: string; error?: string } | null>(null);
   const last = useRef(value);
   const editor = useEditor({
     extensions: [...richExtensions(), commentMarks(() => markRef.current)],
@@ -64,9 +65,16 @@ export function RichTextField({ label, value, onChange, editorRef, compact = fal
     setLinking(null);
   };
 
+  const putImage = () => {
+    const src = (imaging?.src ?? "").trim();
+    if (!/^https:\/\/[^\s]+$/i.test(src)) return setImaging({ src, alt: imaging?.alt ?? "", error: "An image needs a web address that starts with https://." });
+    editor?.chain().focus().setImage({ src, alt: (imaging?.alt ?? "").trim() }).run();
+    setImaging(null);
+  };
+
   return (
     <div className="flex flex-col gap-1">
-      <EditorToolbar editor={editor} label={label} mode={mode} setMode={setMode} onLink={() => setLinking(String(editor?.getAttributes("link").href ?? ""))} />
+      <EditorToolbar editor={editor} label={label} mode={mode} setMode={setMode} onLink={() => setLinking(String(editor?.getAttributes("link").href ?? ""))} onImage={() => setImaging({ src: "", alt: "" })} />
       {mode === "source" ? (
         <Textarea aria-label={`${label} (Markdown source)`} rows={16} className="resize-y" value={value} onChange={(event) => onChange(event.target.value)} />
       ) : (
@@ -76,6 +84,17 @@ export function RichTextField({ label, value, onChange, editorRef, compact = fal
               <Input aria-label="Link address" value={linking} onChange={(event) => setLinking(event.target.value)} />
               <Button onClick={applyLink}>Apply link</Button>
               <Button onClick={() => setLinking(null)}>Cancel</Button>
+            </div>
+          ) : null}
+          {imaging ? (
+            <div className="flex flex-col gap-1 rounded-md border border-line p-2">
+              <div className="flex flex-wrap gap-1">
+                <Input aria-label="Image address" placeholder="https://…" value={imaging.src} onChange={(event) => setImaging({ ...imaging, src: event.target.value, error: undefined })} />
+                <Input aria-label="Image description (alt text)" placeholder="What the image shows" value={imaging.alt} onChange={(event) => setImaging({ ...imaging, alt: event.target.value })} />
+                <Button onClick={putImage}>Insert image</Button>
+                <Button onClick={() => setImaging(null)}>Cancel</Button>
+              </div>
+              {imaging.error ? <p role="alert" className="text-sm text-danger">{imaging.error}</p> : <p className="text-xs text-fg-muted">The image is shown from its web address; nothing is uploaded. It appears in the text as ![description](address).</p>}
             </div>
           ) : null}
           <EditorContent editor={editor} />

@@ -1,12 +1,12 @@
 import type { Editor } from "@tiptap/react";
-import { Bold, Italic, Link as LinkIcon, List, ListOrdered, Minus, Quote, Redo2, RemoveFormatting, Table, Undo2, type LucideIcon } from "lucide-react";
+import { Bold, Image as ImageIcon, Italic, Link as LinkIcon, List, ListOrdered, Minus, Quote, Redo2, RemoveFormatting, Table, Undo2, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/shared/ui";
 
 type Mode = "rich" | "source";
 
 /** The one-row toolbar: a text-style menu, then marks, link, lists, quote, table, rule, undo and redo, clear formatting; the Markdown source switch at the end. Sticky while the page scrolls; on a phone it scrolls sideways in the same row. Only what Framer's reader renders: no underline, colour or alignment (they cannot be stored as Markdown). */
-export function EditorToolbar({ editor, label, mode, setMode, onLink }: { editor: Editor | null; label: string; mode: Mode; setMode: (mode: Mode) => void; onLink: () => void }) {
+export function EditorToolbar({ editor, label, mode, setMode, onLink, onImage }: { editor: Editor | null; label: string; mode: Mode; setMode: (mode: Mode) => void; onLink: () => void; onImage?: () => void }) {
   const run = (command: (chain: ReturnType<Editor["chain"]>) => { run: () => boolean }) => editor && command(editor.chain().focus()).run();
   const on = (name: string, attrs?: Record<string, unknown>) => Boolean(editor?.isActive(name, attrs));
   const style = on("heading", { level: 2 }) ? "h2" : on("heading", { level: 3 }) ? "h3" : "p";
@@ -24,6 +24,7 @@ export function EditorToolbar({ editor, label, mode, setMode, onLink }: { editor
           {icon("Bold", "Bold (Ctrl/Cmd+B)", Bold, on("bold"), () => run((c) => c.toggleBold()))}
           {icon("Italic", "Italic (Ctrl/Cmd+I)", Italic, on("italic"), () => run((c) => c.toggleItalic()))}
           {icon("Link", "Link (Ctrl/Cmd+K)", LinkIcon, on("link"), onLink)}
+          {onImage ? icon("Image", "Image from a web address (https)", ImageIcon, undefined, onImage) : null}
           {icon("Bullets", "Bulleted list", List, on("bulletList"), () => run((c) => c.toggleBulletList()))}
           {icon("Numbered", "Numbered list", ListOrdered, on("orderedList"), () => run((c) => c.toggleOrderedList()))}
           {icon("Quote", "Quote", Quote, on("blockquote"), () => run((c) => c.toggleBlockquote()))}
