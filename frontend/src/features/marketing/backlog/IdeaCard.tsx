@@ -2,7 +2,7 @@ import { Check, ChevronUp, Undo2, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button, Field, Input, Tag, Textarea, toast } from "@/shared/ui";
-import { evidenceLinks, STATUS } from "./backlog";
+import { evidenceLinks, STATUS, statusOf } from "./backlog";
 import { type BacklogItem, useAcceptBacklogItem, useChangeBacklogItem, useReopenBacklogItem, useRejectBacklogItem } from "./backlogApi";
 import { useMoveUpBacklogItem } from "./ideaApi";
 
@@ -40,7 +40,7 @@ export function IdeaCard({ item, mode, canAct, first, onOpen }: { item: BacklogI
       <div className="flex flex-wrap items-center gap-2">
         {first ? <Tag color="green">Feeds the next run</Tag> : null}
         {item.status === "scheduled" ? <Tag color={STATUS.scheduled.color}>{STATUS.scheduled.label}</Tag> : null}
-        {mode === "used" ? <Tag color={STATUS[item.status].color}>{STATUS[item.status].label}</Tag> : null}
+        {mode === "used" ? <Tag color={statusOf(item.status).color}>{statusOf(item.status).label}</Tag> : null}
         {item.awaiting_approval ? <Tag color="amber">Waiting for approval</Tag> : null}
         <span className="text-sm text-fg-muted">{item.source_label}</span>
       </div>

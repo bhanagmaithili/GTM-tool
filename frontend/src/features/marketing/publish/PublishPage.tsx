@@ -37,7 +37,7 @@ export default function PublishPage() {
                 <span className="flex items-center gap-2 text-sm text-fg-muted">
                   {NAMES[row.destination]}
                   {row.publish_date ? <span>{whenText(row.publish_date)}</span> : null}
-                  <Tag color={STATE[row.state][1]}>{STATE[row.state][0]}</Tag>
+                  <Tag color={(STATE[row.state] ?? [row.state, "gray"])[1]}>{(STATE[row.state] ?? [row.state, "gray"])[0]}</Tag>
                 </span>
               </button>
             </li>

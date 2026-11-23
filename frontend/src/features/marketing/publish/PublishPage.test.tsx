@@ -110,4 +110,10 @@ describe("PublishPage", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("person on its Publish step");
     expect(toast.error).toHaveBeenCalled();
   });
+
+  it("a publish state this screen does not know shows as given and the row still renders", async () => {
+    show([row({ state: "paused" })]);
+    expect(await screen.findByText("Encore launch post")).toBeTruthy();
+    expect(screen.getByText("paused")).toBeTruthy();
+  });
 });

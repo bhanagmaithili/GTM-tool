@@ -9,6 +9,9 @@ export const STATUS: Record<BacklogStatus, { label: string; color: TagColor }> =
   rejected: { label: "Rejected", color: "red" },
 };
 
+/** A status this screen does not know (a new one) shows as given, in grey, and never throws. */
+export const statusOf = (status: string): { label: string; color: TagColor } => STATUS[status as BacklogStatus] ?? { label: status || "Unknown", color: "gray" };
+
 export const FILTERS = [
   { value: "suggested", label: "Suggested" },
   { value: "accepted", label: "Accepted" },

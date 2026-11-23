@@ -1,4 +1,7 @@
 import { useState } from "react";
+
+import { meCan } from "@/shared/session/can";
+import { useMe } from "@/shared/session/me";
 import { Link } from "react-router-dom";
 
 import { Button, ErrorState, Page, PageHeader, Skeleton } from "@/shared/ui";
@@ -19,6 +22,8 @@ const TONE = { info: "info", warn: "warn", bad: "bad" } as const;
 /** AI answers (AEO): are AI engines citing Beacon, and for which questions are they not. Reads only; the monitor run, Add to Plan, Ignore and Reopen are buttons a person presses. Nothing posts, sends or publishes. */
 export default function AiAnswersPage() {
   const query = useAiAnswers();
+  const me = useMe().data;
+  const mayRun = !me || meCan(me, "marketing_admin"); // while we cannot tell who this is, the button stays as it was; the API still refuses a non-admin
   const run = useRunMonitor();
   const [refused, setRefused] = useState<Said | null>(null);
   const data = query.data;
@@ -36,7 +41,7 @@ export default function AiAnswersPage() {
       <PageHeader
         title="AI answers"
         description={data ? `Are AI engines citing Beacon, and for which questions are they not? ${data.week_of ? `Week of ${day(data.week_of)} · ` : ""}${data.last_read_at ? `read from BeaconTrack on ${day(data.last_read_at)}` : "not read yet"}${data.next_read ? ` · next read ${weekday(data.next_read)}` : ""}.` : "Are AI engines citing Beacon, and for which questions are they not?"}
-        actions={<div className="flex flex-wrap gap-2"><Link to="/marketing/workflows" className="inline-flex h-8 items-center rounded-md border border-line px-3 text-sm">Open channel setup</Link><Button variant="primary" disabled={run.isPending} onClick={() => void press()}>Run the monitor now</Button></div>}
+        actions={<div className="flex flex-wrap gap-2"><Link to="/marketing/workflows" className="inline-flex h-8 items-center rounded-md border border-line px-3 text-sm">Open channel setup</Link><Button variant="primary" disabled={run.isPending || !mayRun} onClick={() => void press()}>Run the monitor now</Button>{mayRun ? null : <span className="self-center text-xs text-fg-muted">Only a marketing admin can run this</span>}</div>}
       />
       <div className="flex flex-col gap-4 p-4 md:px-6">
         {query.isLoading ? <Skeleton className="h-40 w-full" /> : null}

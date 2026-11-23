@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Dialog, ErrorState, Field, Input, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
-import { STATUS } from "./backlog";
+import { statusOf } from "./backlog";
 import { type BacklogItemDetail, useAcceptBacklogItem, useApproveBacklogItem, useBacklogItem, useChangeBacklogItem, useDeclineBacklogItem, useRejectBacklogItem, useReopenBacklogItem } from "./backlogApi";
 
 /** One idea: where it came from, its evidence, what the owner can do with it, and its trail. Nothing is deleted: reject it with a reason instead. */
@@ -44,7 +44,7 @@ function Body({ item }: { item: BacklogItemDetail }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Tag color={STATUS[item.status].color}>{STATUS[item.status].label}</Tag>
+        <Tag color={statusOf(item.status).color}>{statusOf(item.status).label}</Tag>
         {item.awaiting_approval ? <Tag color="amber">Waiting for approval</Tag> : null}
         <span className="text-sm text-fg-muted">{item.source_label}</span>
       </div>

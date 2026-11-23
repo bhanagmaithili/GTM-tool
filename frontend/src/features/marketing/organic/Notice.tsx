@@ -4,5 +4,5 @@ const TONE = { info: "border-tag-blue-fg/30 bg-tag-blue-bg text-tag-blue-fg", wa
 
 /** One plain-words message on the screen the person is looking at (mock screen 6): said, never swallowed. */
 export function Notice({ tone, children }: { tone: keyof typeof TONE; children: ReactNode }) {
-  return <p role="status" className={`break-words rounded-md border px-3 py-2 text-sm ${TONE[tone]}`}>{children}</p>;
+  return <p role="status" className={`break-words rounded-md border px-3 py-2 text-sm ${TONE[tone] ?? TONE.info}`}>{children}</p>;
 }

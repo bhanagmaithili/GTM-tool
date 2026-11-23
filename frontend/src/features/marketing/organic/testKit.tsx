@@ -16,6 +16,10 @@ export const siteAudit = (over: Partial<SiteAudit> = {}): SiteAudit => ({
 });
 
 /** A stub of the API (section 5 of the build contract): GETs answer `get`; a POST answers 200 or, with `refuse`, 409 with the exact words. The site default meta route answers 403 (not an admin) unless `meta` says it is saved ({text}), a POST answers `postBody` (default {run_id}); a PUT there echoes the text or, with `metaFails`, answers 422 with those words. Records every call. */
+/** Who the stub says is signed in: an admin (default), a member who is not a marketing admin, or nobody the page can tell (the /me call fails). */
+export const signedIn = { as: "admin" as "admin" | "member" | "unknown" };
+const me = () => ({ id: "u1", name: "Test", email: "t@beacon.li", role: "marketing", is_admin: false, capabilities: signedIn.as === "admin" ? ["marketing_admin"] : [], flags: {} });
+
 export function stubApi(get: unknown, refuse?: string, meta?: { text: string }, metaFails?: string, postBody?: unknown) {
   const calls: { method: string; url: string; body?: string }[] = [];
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json" } });
@@ -23,6 +27,7 @@ export function stubApi(get: unknown, refuse?: string, meta?: { text: string }, 
     const method = init?.method ?? "GET";
     const url = String(input);
     calls.push({ method, url, body: typeof init?.body === "string" ? init.body : undefined });
+    if (url.endsWith("/api/v2/me")) return signedIn.as === "unknown" ? json(500, { title: "Error", status: 500 }) : json(200, me());
     if (url.includes("site-default-meta")) {
       if (!meta) return json(403, { title: "Forbidden", status: 403, detail: "Only a marketing admin can do that." });
       if (method === "PUT") return metaFails ? json(422, { title: "Unprocessable", status: 422, detail: metaFails }) : json(200, JSON.parse(String(init?.body)));
