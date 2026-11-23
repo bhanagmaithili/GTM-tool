@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-import { ContentPiecesRedirect, PublishRedirect, ResearchRedirect } from "./redirects";
+import { ContentPiecesRedirect, PublishRedirect } from "./redirects";
 import ReviewSendRedirect, { targetFor } from "./ReviewSendRedirect";
 
 const h = vi.hoisted(() => ({ piece: { isLoading: false, data: undefined as undefined | { status: string } } }));
@@ -54,7 +54,5 @@ describe("the addresses that moved into the two Content pages", () => {
     const c = at("/marketing/publish", "/marketing/publish", <PublishRedirect />);
     expect(screen.getByTestId("where").textContent).toBe("/marketing/pieces?tab=ready");
     c.unmount();
-    at("/marketing/content/research?slot=s2", "/marketing/content/research", <ResearchRedirect />);
-    expect(screen.getByTestId("where").textContent).toBe("/marketing/content/plan?tab=research&slot=s2");
   });
 });

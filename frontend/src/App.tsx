@@ -23,7 +23,7 @@ import {
   ProspectRedirect,
   ProspectsRedirect,
 } from "@/app/redirects";
-import { ContentPiecesRedirect, PublishRedirect, ResearchRedirect } from "@/features/marketing/pieces/redirects";
+import { ContentPiecesRedirect, PublishRedirect } from "@/features/marketing/pieces/redirects";
 import { AuthProvider } from "@/shared/session/auth";
 
 const Login = lazy(() => import("@/features/auth/LoginPage"));
@@ -63,7 +63,8 @@ const SequencePage = lazy(() => import("@/features/sequences/SequencePage"));
 const FactsPage = lazy(() => import("@/features/marketing/facts/FactsPage"));
 const ClaimsPage = lazy(() => import("@/features/marketing/claims/ClaimsPage"));
 const BacklogPage = lazy(() => import("@/features/marketing/backlog/BacklogPage"));
-const ResearchPlanPage = lazy(() => import("@/features/marketing/contentplan/ResearchPlanPage"));
+const PlanEntry = lazy(() => import("@/features/marketing/contentplan/PlanEntry"));
+const ResearchPage = lazy(() => import("@/features/marketing/contentplan/ResearchPage"));
 const LeadInboxPage = lazy(() => import("@/features/intake/LeadInboxPage"));
 const NotFoundPage = lazy(() => import("@/app/NotFoundPage"));
 const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
@@ -265,8 +266,8 @@ export default function App() {
                     <Route path="marketing/approved-facts" element={<WorkspacePage workspace="marketing"><FactsPage /></WorkspacePage>} />
                     <Route path="marketing/competitor-claims" element={<WorkspacePage workspace="marketing"><ClaimsPage /></WorkspacePage>} />
                     <Route path="marketing/backlog" element={<WorkspacePage workspace="marketing"><BacklogPage /></WorkspacePage>} />
-                    <Route path="marketing/content/plan" element={<WorkspacePage workspace="marketing"><ResearchPlanPage /></WorkspacePage>} />
-                    <Route path="marketing/content/research" element={<ResearchRedirect />} />
+                    <Route path="marketing/content/plan" element={<WorkspacePage workspace="marketing"><PlanEntry /></WorkspacePage>} />
+                    <Route path="marketing/content/research" element={<WorkspacePage workspace="marketing"><ResearchPage /></WorkspacePage>} />
                     <Route path="marketing/newsletter" element={<Navigate to="/marketing/replies" replace />} />
                     <Route path="marketing/newsletter-replies" element={<Navigate to="/marketing/replies" replace />} />
                     <Route path="marketing/replies" element={<WorkspacePage workspace="marketing"><MarketingRepliesPage /></WorkspacePage>} />

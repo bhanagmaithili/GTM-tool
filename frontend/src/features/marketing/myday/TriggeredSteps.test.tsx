@@ -61,8 +61,8 @@ describe("TriggeredSteps", () => {
     expect(await screen.findByText("Why teams switch")).toBeInTheDocument();
     expect(screen.getByText(/Blog articles · Author review/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the piece" })).toHaveAttribute("href", "/marketing/pieces/p1");
-    expect(screen.getByRole("link", { name: "Open in Plan" })).toHaveAttribute("href", "/marketing/content/plan?tab=plan&slot=s1");
-    expect(screen.getByRole("link", { name: "Open in Research" })).toHaveAttribute("href", "/marketing/content/plan?tab=research&slot=s2");
+    expect(screen.getByRole("link", { name: "Open in Plan" })).toHaveAttribute("href", "/marketing/content/plan?slot=s1");
+    expect(screen.getByRole("link", { name: "Open in Research" })).toHaveAttribute("href", "/marketing/content/research?slot=s2");
     expect(screen.getAllByText("No date")).toHaveLength(2);
   });
 

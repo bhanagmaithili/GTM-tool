@@ -232,10 +232,10 @@ describe("the new Marketing menu (spec section 1), for everyone on the Marketing
     const g = groups(full, "marketing_head");
     expect(g.map((x) => x.label ?? x.items.map((i) => i.label).join("+"))).toEqual(["My day", "Content", "Workflows", "Organic and AEO", "Events+Leads", "Previous menu", "Finance"]);
     expect(g[1].header).toBe(true);
-    expect(g[1].items.map((i) => i.label)).toEqual(["Review and publish", "Research and plan"]); // two entries: where the work waits, then research and plan
+    expect(g[1].items.map((i) => i.label)).toEqual(["Review and publish", "Plan", "Research"]); // three entries: where the work waits, then Plan, then Research
     expect(g[1].to).toBe("/marketing/pieces?tab=review"); // clicking Content lands on the work waiting on me
     expect(g[1].items.every((i) => i.plain)).toBe(true);
-    expect(g[1].items.map((i) => i.to)).toEqual(["/marketing/pieces", "/marketing/content/plan"]);
+    expect(g[1].items.map((i) => i.to)).toEqual(["/marketing/pieces", "/marketing/content/plan", "/marketing/content/research"]);
     expect(g[2].items.map((i) => i.label)).toEqual(["Channels", "Goals", "Connections"]);
     expect(g[3].header).toBe(true);
     expect(g[3].items.map((i) => [i.label, i.to])).toEqual([["AI answers", "/marketing/organic/ai-answers"], ["Site audit", "/marketing/organic/site-audit"]]); // for everyone with the Marketing menu
@@ -243,13 +243,13 @@ describe("the new Marketing menu (spec section 1), for everyone on the Marketing
     expect(g[5].items.map((i) => i.label)).not.toContain("Plan");
   });
 
-  it("shows each person only the pages they may open: Harika Plan, Pieces, Publish; Vinay Research, Pieces; neither sees Workflows", () => {
+  it("shows each person only the pages they may open: Harika Pieces and Plan; Vinay Pieces and Research; neither sees Workflows", () => {
     const harika: Menu = { new_menu: true, content: ["plan", "publish"], workflows: false };
-    expect(named(harika, "Content")?.items.map((i) => i.label)).toEqual(["Review and publish", "Research and plan"]);
+    expect(named(harika, "Content")?.items.map((i) => i.label)).toEqual(["Review and publish", "Plan"]);
     expect(named(harika, "Workflows")).toBeUndefined();
     expect(groups(harika).find((g) => g.label === "Previous menu")?.items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)"]));
     const vinay: Menu = { new_menu: true, content: ["research"], workflows: false };
-    expect(named(vinay, "Content")?.items.map((i) => i.label)).toEqual(["Review and publish", "Research and plan"]);
+    expect(named(vinay, "Content")?.items.map((i) => i.label)).toEqual(["Review and publish", "Research"]);
   });
 
   it("leaves a group out when someone may open none of its pages, and keeps the rest", () => {

@@ -13,9 +13,3 @@ export function PublishRedirect() {
   const piece = new URLSearchParams(useLocation().search).get("piece");
   return <Navigate replace to={`/marketing/pieces?tab=ready${piece ? `&piece=${encodeURIComponent(piece)}` : ""}`} />;
 }
-
-/** /marketing/content/research -> the Research tab of Research and plan, keeping ?slot=. */
-export function ResearchRedirect() {
-  const slot = new URLSearchParams(useLocation().search).get("slot");
-  return <Navigate replace to={`/marketing/content/plan?tab=research${slot ? `&slot=${encodeURIComponent(slot)}` : ""}`} />;
-}
