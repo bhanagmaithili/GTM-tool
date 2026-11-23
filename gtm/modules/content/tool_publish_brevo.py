@@ -20,7 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations import gmail_search
 from gtm.integrations.brevo_campaigns import BrevoCampaigns
-from gtm.integrations.gmail import GmailError, gmail_client, linked_html
+from gtm.integrations.gmail import GmailError, gmail_client
+from gtm.modules.content import page_html
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.draft_placeholders import strip_link_placeholders
 from gtm.modules.content.models import ContentPieceRecord as Piece
@@ -89,6 +90,11 @@ def body_text(text: str) -> str:
     return strip_link_placeholders(_SUBJECT_LINE.sub("", (text or "").lstrip("\r\n"), count=1).lstrip("\r\n"))
 
 
+def html_of(piece: Piece) -> str:
+    """The newsletter as the Brevo draft's HTML: everything the editor writes (headings, bold, italic, links, lists, quotes, tables, rules, images) through the SAME renderer the website uses (page_html.render); raw HTML and unsafe links stay inert text. Email clients ignore many styles and need absolute https addresses for images and links."""
+    return page_html.render(body_text(piece.body))
+
+
 def _template_id(settings: dict[str, Any]) -> int | None:
     """The Brevo template an admin saved on the slot (a number), or None: then the newsletter goes as plain HTML, as before."""
     raw = _text(settings, "template_id")
@@ -117,7 +123,7 @@ async def _render(call: Call, template_id: int, piece: Piece, row: Row) -> str:
     html = str(template.get("htmlContent") or "")
     if "BODY" not in {m.group(1) for m in _PLACE.finditer(html)}:
         raise ToolSaysNo(f"Template {template_id} has no {{{{ params.BODY }}}} place, so the newsletter text has nowhere to go. Add it in Brevo.")
-    values = {"BODY": linked_html(body_text(piece.body)), "SUBJECT": escape(_subject(piece, row)), "TITLE": escape(piece.title.strip())}
+    values = {"BODY": html_of(piece), "SUBJECT": escape(_subject(piece, row)), "TITLE": escape(piece.title.strip())}
     return _PLACE.sub(lambda m: values[m.group(1)], html)
 
 
@@ -153,7 +159,7 @@ async def _start(call: Call, piece: Piece, row: Row) -> Outcome:
 async def _make_draft(call: Call, piece: Piece, row: Row, list_id: int) -> tuple[int, int | None]:
     """One new draft campaign for the list, from the slot's template when it has one. Returns (Brevo's campaign id, the template id used)."""
     template_id = _template_id(call.settings)
-    html = await _render(call, template_id, piece, row) if template_id else linked_html(body_text(piece.body))
+    html = await _render(call, template_id, piece, row) if template_id else html_of(piece)
     campaign_id = await call.client.create_draft(
         name=piece.title.strip()[:200], subject=_subject(piece, row), html=html, sender_name=_text(call.settings, "sender_name"), sender_email=_text(call.settings, "sender_email"),
         list_id=list_id, reply_to=_text(call.settings, "reply_to") or None,   # no campaign tag: Brevo plans without the tag option refuse the draft; the stored campaign id finds it again
@@ -193,7 +199,7 @@ async def _update(call: Call, piece: Piece, row: Row) -> Outcome:
     if (row.details or {}).get("template_id"):
         await call.client.update_draft(id_, subject=_subject(piece, row), html=await _render(call, int(row.details["template_id"]), piece, row))
     else:
-        await call.client.update_draft(id_, subject=_subject(piece, row), html=linked_html(body_text(piece.body)))
+        await call.client.update_draft(id_, subject=_subject(piece, row), html=html_of(piece))
     after = await call.client.campaign(id_)  # read it back: Brevo, not our own call, says whether it is still a draft
     if after is None:
         return _blocked(READBACK_GONE)
