@@ -25,6 +25,8 @@ import { stamp } from "../review/utcTime";
 import { AccountPicker } from "./AccountPicker";
 import { PersonPicker } from "./PersonPicker";
 import { AgentNote } from "./AgentNote";
+import { GapCard } from "./GapCard";
+import { gapOf } from "./gap";
 import { AssetLink } from "./AssetLink";
 import { PackageBlock } from "../publish/PackageBlock";
 import type { PackageView } from "../publish/publishApi";
@@ -109,6 +111,7 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
             <span>Drafted by {piece.author?.name ?? "someone"}</span>
             {waitingOn && piece.status !== "posted" ? <span>Waiting on {waitingOn}</span> : null}
           </div>
+          {gapOf(piece) ? <GapCard gap={gapOf(piece)!} /> : null}
           {piece.accepted_fail ? <p className="text-sm text-fg-muted">Accepted with {piece.accepted_fail.count} Checker fail{piece.accepted_fail.count === 1 ? "" : "s"}: {piece.accepted_fail.reason}</p> : null}
           {needsPerson ? <PersonPicker piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} /> : null}
           {needsAccount ? <AccountPicker piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} /> : null}
