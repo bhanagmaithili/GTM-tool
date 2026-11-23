@@ -90,14 +90,14 @@ export function ChannelDialog({ channel, motionKey, states, worksIn, tools, meas
         {!channel?.target_label && channel?.rhythm ? <p className="text-xs text-fg-muted">Plan says: {channel.rhythm} (kept as written; set a target above to schedule it).</p> : null}
         <p className="rounded-md bg-surface-muted p-2 text-sm" role="status">{effectLine(f.count, f.per, channel)}</p>
         <Field label="Owner works it in"><Choice label="Owner works it in" value={f.works_in} none="Not set" options={worksIn} onChange={set("works_in")} /></Field>
-        <Field label="Approver" hint="The chain is kept in Review and send, Approval settings.">
+        <Field label="Approver" hint="The chain is kept in Review and publish, Approval settings.">
           {chain.length ? (
-            <span className="flex flex-col gap-1"><ChainText chains={chain} /><Link to="/review-send" className="text-xs font-medium text-accent hover:underline">Change the chain in Approval settings</Link></span>
+            <span className="flex flex-col gap-1"><ChainText chains={chain} /><Link to="/marketing/pieces?dialog=approvals" className="text-xs font-medium text-accent hover:underline">Change the chain in Approval settings</Link></span>
           ) : (
             <span className="flex flex-col gap-1.5">
               <PersonChoice label="Approver" value={f.approver} onChange={set("approver")} none="Not a user (note below)" />
               {f.approver ? null : <Choice label="Approver role" value={f.approver_role} none="No role" options={ROLE_OPTIONS} onChange={set("approver_role")} />}
-              <Link to="/review-send" className="text-xs font-medium text-accent hover:underline">This channel has no approval chain yet: set one in Approval settings</Link>
+              <Link to="/marketing/pieces?dialog=approvals" className="text-xs font-medium text-accent hover:underline">This channel has no approval chain yet: set one in Approval settings</Link>
             </span>
           )}
         </Field>

@@ -8,7 +8,10 @@ import PiecesPage from "./PiecesPage";
 
 const api = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("@/shared/api/http", () => ({ apiFetch: api.fetch }));
-vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "me1" } }) }));
+const who = vi.hoisted(() => ({ admin: false }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "me1", is_admin: who.admin } }) }));
+vi.mock("../review/ApprovalSettingsDialog", () => ({ ApprovalSettingsDialog: () => <p>Approval settings dialog</p> }));
+vi.mock("../review/NewPieceDialog", () => ({ NewPieceDialog: () => <p>New piece dialog</p> }));
 vi.mock("../publish/PublishPage", () => ({ default: ({ embedded }: { embedded?: boolean }) => <p>Publish body{embedded ? " (embedded)" : ""}</p> }));
 
 const row = (more: Record<string, unknown> = {}) => ({ piece_id: "p1", title: "Encore launch", kind: "article", channel: "Blog articles", status: "in_review", waiting_on: "Raghav", waiting_on_id: "me1", author: "Harika", updated_at: "2026-11-20T05:00:00", ...more });
@@ -20,7 +23,7 @@ const show = (rows: unknown[], entry = "/") => {
 };
 
 describe("PiecesPage", () => {
-  beforeEach(() => { api.fetch.mockReset(); });
+  beforeEach(() => { api.fetch.mockReset(); who.admin = false; });
 
   it("opens a row on the piece page", async () => {
     show([row()]);
@@ -121,5 +124,25 @@ describe("PiecesPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Back" })); // the list was left behind under its own tab
     expect(await screen.findByRole("tab", { name: /^Pending approval/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByText("Piece page p4")).toBeNull();
+  });
+
+  it("New piece is for everyone; Approval settings is admin only", async () => {
+    show([row()]);
+    await userEvent.click(await screen.findByRole("button", { name: /New piece/ }));
+    expect(screen.getByText("New piece dialog")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Approval settings/ })).toBeNull();
+  });
+
+  it("an admin opens Approval settings from the header", async () => {
+    who.admin = true;
+    show([row()]);
+    await userEvent.click(await screen.findByRole("button", { name: /Approval settings/ }));
+    expect(screen.getByText("Approval settings dialog")).toBeTruthy();
+  });
+
+  it("?dialog=approvals opens the approvals dialog (the Control panel link)", async () => {
+    who.admin = true;
+    show([row()], "/?dialog=approvals");
+    expect(await screen.findByText("Approval settings dialog")).toBeTruthy();
   });
 });

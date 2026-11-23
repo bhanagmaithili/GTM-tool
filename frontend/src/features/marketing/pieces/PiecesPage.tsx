@@ -1,9 +1,13 @@
+import { Plus, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { formatDateTime } from "@/shared/lib/format";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { useMe } from "@/shared/session/me";
-import { EmptyState, ErrorState, Page, PageHeader, SearchInput, Select, Skeleton, Tag } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, Page, PageHeader, SearchInput, Select, Skeleton, Tag } from "@/shared/ui";
+import { ApprovalSettingsDialog } from "../review/ApprovalSettingsDialog";
+import { NewPieceDialog } from "../review/NewPieceDialog";
 import { kindLabel, STATUS } from "../review/pieces";
 import type { PieceStatus } from "../piecepage/piecesListApi";
 import PublishPage from "../publish/PublishPage";
@@ -29,6 +33,9 @@ export default function PiecesPage() {
   const ready = tab === "ready";
   const piece = params.get("piece");
   const navigate = useNavigate();
+  const team = useListTeamMembers();
+  const [adding, setAdding] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(params.get("dialog") === "approvals"); // the Control panel links here
   // The ONE link shape is /marketing/pieces?tab=<tab>&piece=<id>. The piece's own page opens (the Publish card is on it; read only, with the reason, when it is with another reviewer), and the list stays behind it under its own tab, so Back returns to it. No tab has a side panel.
   useEffect(() => {
     if (!piece) return;
@@ -38,7 +45,11 @@ export default function PiecesPage() {
   if (piece) return <Skeleton className="m-4 h-24" />;
   return (
     <Page>
-      <PageHeader title="Review and publish" description="Review and approve pieces, then make the approved ones live. Open a piece to work on it." />
+      <PageHeader title="Review and publish" description="Review and approve pieces, then make the approved ones live. Open a piece to work on it."
+        actions={<div className="flex gap-2">
+          {me.data?.is_admin ? <Button size="sm" onClick={() => setSettingsOpen(true)}><Settings2 /> Approval settings</Button> : null}
+          <Button size="sm" variant="primary" onClick={() => setAdding(true)}><Plus /> New piece</Button>
+        </div>} />
       <div className="min-h-full min-w-0 bg-surface-overlay p-4 md:p-6">
         <div className="flex min-w-0 flex-col gap-3">
           <div role="tablist" aria-label="Pieces" className="flex flex-wrap gap-1.5">
@@ -92,6 +103,8 @@ export default function PiecesPage() {
           )}
         </div>
       </div>
+      {adding ? <NewPieceDialog team={team.data} onClose={() => setAdding(false)} onMade={(id) => { setAdding(false); navigate(`/marketing/pieces?tab=review&piece=${id}`); }} /> : null}
+      {settingsOpen ? <ApprovalSettingsDialog team={team.data} onClose={() => setSettingsOpen(false)} /> : null}
     </Page>
   );
 }

@@ -49,7 +49,7 @@ describe("the one Edit channel form", () => {
     show(channel);
     expect(document.body.textContent).toContain("Vinay Appalla");
     expect(document.body.textContent).toContain("Raghav Kumar");
-    expect(screen.getByRole("link", { name: "Change the chain in Approval settings" }).getAttribute("href")).toBe("/review-send");
+    expect(screen.getByRole("link", { name: "Change the chain in Approval settings" }).getAttribute("href")).toBe("/marketing/pieces?dialog=approvals");
     expect(screen.queryByLabelText("Approver")).toBeNull();
   });
 

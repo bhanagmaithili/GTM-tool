@@ -9,4 +9,4 @@ export function takeActionPath(action: RowAction): string {
 }
 
 export const CONTROL_PANEL_PATH = "/marketing/control/overview";
-export const APPROVAL_SETTINGS_PATH = "/marketing/review-send";
+export const APPROVAL_SETTINGS_PATH = "/marketing/pieces?dialog=approvals";
