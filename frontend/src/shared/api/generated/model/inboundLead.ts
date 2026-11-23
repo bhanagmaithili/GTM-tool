@@ -5,10 +5,14 @@
  * OpenAPI spec version: 2
  */
 import type { InboundLeadAccount } from './inboundLeadAccount';
+import type { InboundLeadActivationSection } from './inboundLeadActivationSection';
+import type { InboundLeadAe } from './inboundLeadAe';
+import type { InboundLeadAssignedTo } from './inboundLeadAssignedTo';
 import type { InboundLeadAttribution } from './inboundLeadAttribution';
 import type { InboundLeadCalculator } from './inboundLeadCalculator';
 import type { InboundLeadChannel } from './inboundLeadChannel';
 import type { InboundLeadChannelLabel } from './inboundLeadChannelLabel';
+import type { InboundLeadClosedBy } from './inboundLeadClosedBy';
 import type { InboundLeadCompanyName } from './inboundLeadCompanyName';
 import type { InboundLeadCountry } from './inboundLeadCountry';
 import type { InboundLeadDecidedAt } from './inboundLeadDecidedAt';
@@ -33,19 +37,31 @@ import type { InboundLeadSideSetBy } from './inboundLeadSideSetBy';
 import type { InboundLeadSource } from './inboundLeadSource';
 import type { InboundLeadState } from './inboundLeadState';
 import type { InboundLeadStatus } from './inboundLeadStatus';
+import type { InboundLeadTag } from './inboundLeadTag';
+import type { InboundLeadTagWhy } from './inboundLeadTagWhy';
 import type { InboundLeadTitle } from './inboundLeadTitle';
 
 export interface InboundLead {
   /** The account it went to, or the one its domain matches while pending. */
   account: InboundLeadAccount;
+  /** The Account Research section whose row approving moves; set for any viewer, can_activate says whether you may. */
+  activation_section?: InboundLeadActivationSection;
+  /** The deal owner (AE) of the lead's account, when it has one. Assigned tab only. */
+  ae?: InboundLeadAe;
   /** A sales lead that could also be a partner ("Could also be a partner"). */
   also_partner?: boolean;
+  /** The SDR it was given to, shown to everyone who sees the inbox. */
+  assigned_to?: InboundLeadAssignedTo;
   /** Campaign, asset and UTM fields, when the sender gave them. */
   attribution?: InboundLeadAttribution;
   /** For a lead from the ROI calculator form (Marketing side): the calculator's inputs and result, label and value. */
   calculator?: InboundLeadCalculator;
+  /** You may approve this lead's account for account research and prospecting from the inbox (pending tag, a row waits in Account Research, and you hold its review capability). */
+  can_activate?: boolean;
   channel: InboundLeadChannel;
   channel_label: InboundLeadChannelLabel;
+  /** Closed tab only: the qualifying agent's verdict, or a person's decision (decided_by names them). */
+  closed_by?: InboundLeadClosedBy;
   company_name: InboundLeadCompanyName;
   country: InboundLeadCountry;
   decided_at: InboundLeadDecidedAt;
@@ -87,5 +103,9 @@ export interface InboundLead {
   /** For a waiting lead that matches an account or person: the account's status, deals, owners, hold, campaign, and why auto-accept never takes it. */
   state?: InboundLeadState;
   status: InboundLeadStatus;
+  /** Assigned tab only: pending (a new account Annie has not approved for account research) or active (already in the pipeline). Derived, never stored. */
+  tag?: InboundLeadTag;
+  /** The tag in words. */
+  tag_why?: InboundLeadTagWhy;
   title: InboundLeadTitle;
 }

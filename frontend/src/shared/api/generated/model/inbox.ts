@@ -6,6 +6,8 @@
  */
 import type { InboxCountsProperty } from './inboxCountsProperty';
 import type { InboundLead } from './inboundLead';
+import type { InboxTabCounts } from './inboxTabCounts';
+import type { InboxTagCounts } from './inboxTagCounts';
 
 export interface Inbox {
   /** You accept, reject and import here: you have Approve inbound leads, or you're an approver in Settings → Lead routing. Never while viewing as someone. */
@@ -13,5 +15,9 @@ export interface Inbox {
   /** Leads in each status. */
   counts: InboxCountsProperty;
   items: InboundLead[];
+  /** Leads in each tab (new, assigned, closed, duplicates) with the same filters, honouring the Tests filter; tests is how many test leads there are. */
+  tab_counts?: InboxTabCounts;
+  /** Assigned tab only: leads per tag (pending, active), before the tag filter. */
+  tag_counts?: InboxTagCounts;
   total: number;
 }

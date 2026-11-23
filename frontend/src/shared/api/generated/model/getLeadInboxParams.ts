@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { GetLeadInboxStatus } from './getLeadInboxStatus';
+import type { GetLeadInboxTests } from './getLeadInboxTests';
 
 export type GetLeadInboxParams = {
 status?: GetLeadInboxStatus;
@@ -37,6 +38,18 @@ importance?: string | null;
  * importance puts A first, then B, C and the rest, newest first within each.
  */
 sort?: 'newest' | 'importance' | null;
+/**
+ * The inbox tab, derived from the stored statuses: new = pending, assigned = marketing_lead + accepted + converted, closed = not_a_fit + rejected, duplicates. Takes the place of status.
+ */
+tab?: 'new' | 'assigned' | 'closed' | 'duplicates' | null;
+/**
+ * With tab: hide test leads (default), include them, or show only them.
+ */
+tests?: GetLeadInboxTests;
+/**
+ * With tab=assigned: only leads tagged Pending account activation (pending) or Active account / deal (active).
+ */
+tag?: 'pending' | 'active' | null;
 /**
  * @minimum 1
  * @maximum 200

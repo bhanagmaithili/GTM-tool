@@ -3438,6 +3438,42 @@
         "title": "ActionItem",
         "type": "object"
       },
+      "ActivateResult": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing was approved, when nothing was.",
+            "title": "Note"
+          }
+        },
+        "required": [
+          "approved"
+        ],
+        "title": "ActivateResult",
+        "type": "object"
+      },
       "ActivityAnswer": {
         "properties": {
           "ae_targets": {
@@ -51667,11 +51703,49 @@
             ],
             "description": "The account it went to, or the one its domain matches while pending."
           },
+          "activation_section": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sales",
+                  "partner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Account Research section whose row approving moves; set for any viewer, can_activate says whether you may.",
+            "title": "Activation Section"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deal owner (AE) of the lead's account, when it has one. Assigned tab only."
+          },
           "also_partner": {
             "default": false,
             "description": "A sales lead that could also be a partner (\"Could also be a partner\").",
             "title": "Also Partner",
             "type": "boolean"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The SDR it was given to, shown to everyone who sees the inbox."
           },
           "attribution": {
             "anyOf": [
@@ -51699,6 +51773,12 @@
             "description": "For a lead from the ROI calculator form (Marketing side): the calculator's inputs and result, label and value.",
             "title": "Calculator"
           },
+          "can_activate": {
+            "default": false,
+            "description": "You may approve this lead's account for account research and prospecting from the inbox (pending tag, a row waits in Account Research, and you hold its review capability).",
+            "title": "Can Activate",
+            "type": "boolean"
+          },
           "channel": {
             "anyOf": [
               {
@@ -51720,6 +51800,22 @@
               }
             ],
             "title": "Channel Label"
+          },
+          "closed_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "agent",
+                  "person"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Closed tab only: the qualifying agent's verdict, or a person's decision (decided_by names them).",
+            "title": "Closed By"
           },
           "company_name": {
             "anyOf": [
@@ -52026,6 +52122,34 @@
             "title": "Status",
             "type": "string"
           },
+          "tag": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "active"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Assigned tab only: pending (a new account Annie has not approved for account research) or active (already in the pipeline). Derived, never stored.",
+            "title": "Tag"
+          },
+          "tag_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tag in words.",
+            "title": "Tag Why"
+          },
           "title": {
             "anyOf": [
               {
@@ -52126,6 +52250,22 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "tab_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Leads in each tab (new, assigned, closed, duplicates) with the same filters, honouring the Tests filter; tests is how many test leads there are.",
+            "title": "Tab Counts",
+            "type": "object"
+          },
+          "tag_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Assigned tab only: leads per tag (pending, active), before the tag filter.",
+            "title": "Tag Counts",
+            "type": "object"
           },
           "total": {
             "title": "Total",
@@ -152395,6 +152535,69 @@
             }
           },
           {
+            "description": "The inbox tab, derived from the stored statuses: new = pending, assigned = marketing_lead + accepted + converted, closed = not_a_fit + rejected, duplicates. Takes the place of status.",
+            "in": "query",
+            "name": "tab",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "assigned",
+                    "closed",
+                    "duplicates"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The inbox tab, derived from the stored statuses: new = pending, assigned = marketing_lead + accepted + converted, closed = not_a_fit + rejected, duplicates. Takes the place of status.",
+              "title": "Tab"
+            }
+          },
+          {
+            "description": "With tab: hide test leads (default), include them, or show only them.",
+            "in": "query",
+            "name": "tests",
+            "required": false,
+            "schema": {
+              "default": "hide",
+              "description": "With tab: hide test leads (default), include them, or show only them.",
+              "enum": [
+                "hide",
+                "include",
+                "only"
+              ],
+              "title": "Tests",
+              "type": "string"
+            }
+          },
+          {
+            "description": "With tab=assigned: only leads tagged Pending account activation (pending) or Active account / deal (active).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "active"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "With tab=assigned: only leads tagged Pending account activation (pending) or Active account / deal (active).",
+              "title": "Tag"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -152553,6 +152756,50 @@
           }
         },
         "summary": "Leads By Page",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/leads/{lead_id}/activate": {
+      "post": {
+        "description": "Approve the account of a lead tagged Pending account activation: the Account Research approval (to the Account Backlog, where prospecting is queued), not a second flow.",
+        "operationId": "activate_lead_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivateResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate Lead Account",
         "tags": [
           "intake"
         ]

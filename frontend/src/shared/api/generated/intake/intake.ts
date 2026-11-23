@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ActivateResult,
   AddLeadResult,
   AutomationChange,
   AutomationView,
@@ -1083,6 +1084,77 @@ export function useLeadsByPage<TData = Awaited<ReturnType<typeof leadsByPage>>, 
 
 
 /**
+ * Approve the account of a lead tagged Pending account activation: the Account Research approval (to the Account Backlog, where prospecting is queued), not a second flow.
+ * @summary Activate Lead Account
+ */
+export const getActivateLeadAccountUrl = (leadId: string,) => {
+
+
+  
+
+  return `/api/v2/intake/leads/${leadId}/activate`
+}
+
+export const activateLeadAccount = async (leadId: string, options?: RequestInit): Promise<ActivateResult> => {
+  
+  return apiFetch<ActivateResult>(getActivateLeadAccountUrl(leadId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getActivateLeadAccountMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateLeadAccount>>, TError,{leadId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof activateLeadAccount>>, TError,{leadId: string}, TContext> => {
+
+const mutationKey = ['activateLeadAccount'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof activateLeadAccount>>, {leadId: string}> = (props) => {
+          const {leadId} = props ?? {};
+
+          return  activateLeadAccount(leadId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActivateLeadAccountMutationResult = NonNullable<Awaited<ReturnType<typeof activateLeadAccount>>>
+    
+    export type ActivateLeadAccountMutationError = HTTPValidationError
+
+    /**
+ * @summary Activate Lead Account
+ */
+export const useActivateLeadAccount = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateLeadAccount>>, TError,{leadId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof activateLeadAccount>>,
+        TError,
+        {leadId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getActivateLeadAccountMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Record what happened to a lead: accepted (with the prospect it became), rejected with a reason, a duplicate, or back to pending.
  * @summary Decide Inbound Lead
  */
