@@ -18,12 +18,15 @@ import { useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Field, Page, PageHeader, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { AcceptFail } from "../review/AcceptFail";
 import { DraftTabs } from "../review/draft/DraftTabs";
-import { isNewFlowPiece } from "../pieces/newFlowFlag";
+import { parseDraft } from "../review/draft/parseDraft";
+import { parseDoc } from "../review/draft/structured";
 import { PieceFields } from "../pieces/PieceFields";
 import { CheckerPanel } from "../review/CheckerPanel";
 import { PieceHistory } from "../review/PieceHistory";
 import { kindLabel, STATUS } from "../review/pieces";
 import { stamp } from "../review/utcTime";
+import { isNewFlowPiece } from "../pieces/newFlowFlag";
+import { wantsRich } from "./wantsRich";
 import { CommentsPanel } from "./CommentsPanel";
 import { DraftView } from "./DraftView";
 import { type Anchor, commentData, commentsOf, openCount, useResolveComment } from "./commentModel";
@@ -43,7 +46,7 @@ import { usePieceDoor } from "./piecePageApi";
 
 const BACK = "/marketing/content/pieces";
 const RichTextField = lazy(() => import("../pieces/RichTextField").then((m) => ({ default: m.RichTextField }))); // loaded only when a rich draft is opened
-const PLAIN_KINDS = ["post", "founder_post", "newsletter"]; // LinkedIn and the newsletter: plain text with paragraphs and line breaks, no Markdown marks
+const PAGE_KINDS = ["page", "article", "comparison_page"]; // the kinds DraftTabs reads as a JSON page draft
 
 /** The piece page (Phase 1, M-2.10): review and approval on one page. The owner's view edits and sends for review; the approver's view reads, comments, approves or sends back (a note is needed). Every button calls the existing approval endpoints; this page decides nothing. Opens only for a channel on the new flow. Nothing is posted from here. */
 export default function PiecePage() {
@@ -91,7 +94,7 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
   const needsPerson = piece.can_edit && (piece.kind === "founder_post" || piece.chain.some((step) => step.role === "byline")); // the approval goes to the person it is written for
   const noAccount = (needsAccount && !piece.account) || (needsPerson && !piece.byline);
   const me = useMe();
-  const waitingOn = currentPerson(stepsOf(piece, attention, flow)) ?? piece.owner?.name ?? null;
+  const waitingOn = piece.waiting_on_author ? (piece.author?.name ?? "the author") : (currentPerson(stepsOf(piece, attention, flow)) ?? piece.owner?.name ?? null); // a reviewer's comment is open: it is with the author
   const asAdmin = piece.can_review && !!me.data?.id && piece.approver?.id !== me.data.id; // the Approve button is only for the approver; an admin who is not the approver sees it labelled
 
   const assetStep = assetStepOf(flow);
@@ -135,8 +138,8 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
           {assetStep ? <AssetLink key={piece.link ?? ""} piece={piece} step={assetStep} busy={busy} save={(link) => void run(() => change.mutateAsync({ pieceId: piece.id, data: { link } }), link ? "Asset link saved" : "Asset link removed")} /> : null}
           <Field label="Draft" hint={lock ?? undefined}>
             {piece.can_edit && editing ? (
-              piece.readable ? <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit rich={isNewFlowPiece(piece)} factNames={piece.fact_names} rival={piece.competitor} />
-              : isNewFlowPiece(piece) && !PLAIN_KINDS.includes(piece.kind) ? <Suspense fallback={<Skeleton className="h-40 w-full" />}><RichTextField label="Draft" value={text} onChange={setText} /></Suspense>
+              piece.readable && (PAGE_KINDS.includes(piece.kind) ? parseDraft(text, piece.competitor ?? "") : parseDoc(text)) ? <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit rich={isNewFlowPiece(piece)} factNames={piece.fact_names} rival={piece.competitor} />
+              : wantsRich(piece) ? <Suspense fallback={<Skeleton className="h-40 w-full" />}><RichTextField label="Draft" value={text} onChange={setText} /></Suspense>
               : <Textarea aria-label="Draft" rows={16} value={text} onChange={(event) => setText(event.target.value)} />
             ) : <DraftView text={text} onAnchor={piece.status === "draft" ? undefined : setAnchor} />}
           </Field>

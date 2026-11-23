@@ -41,7 +41,16 @@ export function currentPerson(steps: Step[]): string | null {
   return steps.find((step) => step.state === "current" || step.state === "attention")?.who ?? null;
 }
 
+/** An in-review piece with an open reviewer comment is with its author (the backend's waiting_on_author): the stepper puts "Now" on the author's own step, the earlier ones Done and the later ones waiting. */
 export function stepsOf(piece: ContentPieceDetail, attention?: string | null, flow?: FlowStep[]): Step[] {
+  const steps = baseSteps(piece, attention, flow);
+  if (piece.status !== "in_review" || !piece.waiting_on_author || steps.length === 0) return steps;
+  const mine = steps.findIndex((s) => !!piece.author?.name && s.who === piece.author.name && s.label !== "Ready to publish");
+  const at = mine >= 0 ? mine : 0;
+  return steps.map((s, i) => ({ ...s, state: i < at ? "done" : i === at ? "current" : "waiting", note: i === at ? "A reviewer's comment is open: with the author" : s.note }));
+}
+
+function baseSteps(piece: ContentPieceDetail, attention?: string | null, flow?: FlowStep[]): Step[] {
   if (flow && flow.length > 0) return flowSteps(piece, flow, attention);
   const status = piece.status;
   const drafting = status === "draft" || status === "sent_back";

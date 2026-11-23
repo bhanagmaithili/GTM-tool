@@ -64,6 +64,7 @@ export function PieceAttachments({ piece }: { piece: ContentPieceDetail }) {
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const admin = useCan("marketing_admin");
   const files = useListPieceFiles(piece.id, { query: { enabled: on, staleTime: 10_000 } });
   const usage = useGetPieceFilesUsage({ query: { enabled: on && admin, staleTime: 60_000 } });
@@ -76,19 +77,26 @@ export function PieceAttachments({ piece }: { piece: ContentPieceDetail }) {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: getListPieceFilesQueryKey(piece.id) }).then(() => queryClient.invalidateQueries({ queryKey: getGetContentPieceQueryKey(piece.id) }));
   const send = async (picked: File[]) => {
     let have = list.length;
+    const said: string[] = [];
+    let added = 0;
     for (const file of picked) {
       const why = refusal(file, have);
       if (why) {
         toast.error(why);
+        said.push(`${file.name}: ${why}`);
         continue;
       }
       try {
         await add.mutateAsync({ pieceId: piece.id, data: { file: asUpload(file) } });
         have += 1;
+        added += 1;
       } catch (error) {
         say(error);
+        said.push(`${file.name}: ${error instanceof Error ? error.message : "That didn't go through."}`);
       }
     }
+    if (added) toast.success(`Added ${added} file${added === 1 ? "" : "s"}`);
+    setResult(said.length ? { ok: false, text: said.join(" ") } : picked.length ? { ok: true, text: `Added ${added} file${added === 1 ? "" : "s"}.` } : null); // stays on the page: a toast alone is easy to miss
     refresh();
   };
   return (
@@ -117,6 +125,7 @@ export function PieceAttachments({ piece }: { piece: ContentPieceDetail }) {
           <span className="text-fg-muted">or drop them here. PNG, JPEG, WebP or PDF, up to 5 MB each, {MAX_FILES} at most.</span>
         </div>
       ) : null}
+      {result ? <p role={result.ok ? "status" : "alert"} className={`text-sm ${result.ok ? "text-fg-muted" : "text-danger"}`}>{result.text}</p> : null}
       {list.length === 0 ? <p className="text-sm text-fg-muted">No files yet.</p> : null}
       <ul className="flex flex-col gap-1">
         {list.map((item) => (
