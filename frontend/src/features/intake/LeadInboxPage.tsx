@@ -48,7 +48,7 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const to = params.get("to") ?? "";
   const importance = params.get("importance") ?? "";
   const sort = params.get("sort") === "importance" ? "importance" : "newest";
-  const queue = !partner && tab === "new" && params.get("side") === "unclear" ? "unclear" : "sales"; // only New has the Sales / Unclear queues; Assigned, Closed and Duplicates have no sub tabs
+  const queue = !partner && tab === "new" && params.get("side") === "unclear" ? "unclear" : "sales"; // only New has the Sales / Unclear queues; Assigned, Not a fit and Duplicates have no sub tabs
   const side: InboxSide = partner ? "partnership" : queue;
   const unclear = (useGetLeadInbox({ side: "unclear", tab: "new", limit: 1 } as GetLeadInboxParams, { query: { staleTime: 60_000, enabled: !partner } }).data as TabCounts | undefined)?.tab_counts?.new ?? 0;
   const inbox = useGetLeadInbox({ side, tab, tests, tag: tag || undefined, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, importance: importance || undefined, sort: sort === "importance" ? "importance" : undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
@@ -249,7 +249,7 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
         ) : !items.length ? (
           <EmptyState
             icon={Inbox}
-            title={partner && tab === "new" && !q ? "No partnership leads waiting" : q || company || designation || from || to || importance || tag ? "No leads match" : tab === "new" ? "No leads waiting" : `No ${TABS.find((t) => t.value === tab)?.label.toLowerCase()} leads`}
+            title={partner && tab === "new" && !q ? "No partnership leads waiting" : q || company || designation || from || to || importance || tag ? "No leads match" : tab === "new" ? "No leads waiting" : tab === "closed" ? "Nothing marked not a fit" : `No ${TABS.find((t) => t.value === tab)?.label.toLowerCase()} leads`}
             description={
               tab === "new" && !q && !company && !designation && !importance
                 ? admin

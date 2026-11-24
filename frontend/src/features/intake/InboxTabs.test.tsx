@@ -31,9 +31,9 @@ describe("the four tabs", () => {
     api.inbox.mockReturnValue({ isPending: false, isError: false, data: { items: [], counts: {}, tab_counts: { new: 3, assigned: 5, closed: 2, duplicates: 1 }, tag_counts: { pending: 2, active: 3 }, can_approve: true } });
   });
 
-  it("shows New, Assigned, Closed and Duplicates with their counts, and no Tests tab", () => {
+  it("shows New, Assigned, Not a fit and Duplicates with their counts, and no Tests tab", () => {
     view("/marketing-inbound");
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["New 3", "Assigned 5", "Closed 2", "Duplicates 1"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["New 3", "Assigned 5", "Not a fit 2", "Duplicates 1"]);
   });
 
   it("asks the server for the tab, hiding tests, and keeps New's Sales, Partners and Unclear queues", () => {
@@ -61,7 +61,7 @@ describe("the four tabs", () => {
 
   it("gives Partnerships the same tabs, asking for its own side", () => {
     view("/partners/marketing-inbound?tab=closed", "partner");
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\s*\d+$/, ""))).toEqual(["New", "Assigned", "Closed", "Duplicates"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\s*\d+$/, ""))).toEqual(["New", "Assigned", "Not a fit", "Duplicates"]);
     expect(api.inbox).toHaveBeenCalledWith(expect.objectContaining({ tab: "closed", side: "partnership" }));
   });
 });
@@ -90,10 +90,10 @@ describe("an Assigned row", () => {
   });
 });
 
-describe("a Closed row", () => {
+describe("a Not a fit row", () => {
   it("says who closed it and why, and has one Reopen action for Not a fit and Rejected alike", () => {
-    expect(closedLine({ closed_by: "agent", reason: "Not a target account", decided_by: null })).toBe("Closed by the qualifying agent: Not a target account");
-    expect(closedLine({ closed_by: "person", reason: "Competitor", decided_by: { id: "u", name: "Annie" } })).toBe("Closed by Annie: Competitor");
+    expect(closedLine({ closed_by: "agent", reason: "Not a target account", decided_by: null })).toBe("Not a fit, by the qualifying agent: Not a target account");
+    expect(closedLine({ closed_by: "person", reason: "Competitor", decided_by: { id: "u", name: "Annie" } })).toBe("Not a fit, by Annie: Competitor");
     for (const status of ["not_a_fit", "rejected"]) {
       const on = vi.fn();
       const { unmount } = rows({ status, closed_by: status === "rejected" ? "person" : "agent", reason: "Spam", decided_by: status === "rejected" ? { id: "u", name: "Annie" } : null }, on);

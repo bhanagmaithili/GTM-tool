@@ -14,7 +14,7 @@ export type TestsFilter = "hide" | "include" | "only";
 export const TABS: { value: InboxTab; label: string }[] = [
   { value: "new", label: "New" },
   { value: "assigned", label: "Assigned" },
-  { value: "closed", label: "Closed" },
+  { value: "closed", label: "Not a fit" },
   { value: "duplicates", label: "Duplicates" },
 ];
 
@@ -33,7 +33,7 @@ export interface TabFields {
   /** You may approve this lead's account from here (Account Research's own approval). */
   can_activate?: boolean;
   activation_section?: "sales" | "partner" | null;
-  /** Closed tab: the qualifying agent's verdict or a person's decision. */
+  /** Not a fit tab: the qualifying agent's verdict or a person's decision. */
   closed_by?: "agent" | "person" | null;
 }
 export type TabLead = InboundLead & TabFields;
@@ -59,8 +59,8 @@ export function holders(lead: TabFields): string | null {
   return parts.length ? parts.join(" · ") : null;
 }
 
-/** Closed tab: who closed it and why. */
+/** Not a fit tab (key "closed"): who closed it and why. */
 export function closedLine(lead: TabFields & Pick<InboundLead, "reason" | "decided_by">): string {
-  const who = lead.closed_by === "agent" ? "Closed by the qualifying agent" : lead.decided_by ? `Closed by ${lead.decided_by.name}` : "Closed";
+  const who = lead.closed_by === "agent" ? "Not a fit, by the qualifying agent" : lead.decided_by ? `Not a fit, by ${lead.decided_by.name}` : "Not a fit";
   return lead.reason ? `${who}: ${lead.reason}` : who;
 }
