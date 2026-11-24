@@ -8,7 +8,7 @@ TRACK F (find people): an account that is not do-not-contact and has 3 or fewer 
 PROSPECTS, first tier that fits: P1 in an active or queued sequence, P2 the account has an open deal, P6 the account is not a fit / do-not-contact / closed-lost only or the person is do-not-contact,
 P3 owned by a rep, P4 everything else (P4 and P5 are one tier). RUN order: P1, P2, P3, P4, T, P6. T = the people Apollo answered 'none' for a LinkedIn address in the last 30 days (and still lack one): asked in their own
 tier when that comes earlier, otherwise here, before P6; a person asked before is skipped by the RECHECK rule, so nobody is asked twice.
-GAP-FILL ONLY (the key Rakesh entered returns profile data, not emails or phones): a person is sent only when the CRM lacks a LinkedIn address, a title or a seniority. Someone with all three is never sent, and someone who only lacks
+GAP-FILL ONLY (the key Rakesh entered returns profile data, not emails or phones): a person is sent only when the CRM lacks a LinkedIn address (found by a name and company search) or a title (person enrich, 1 credit). Seniority is NOT a gap (the CRM's title rule derives it), nor are past companies. Someone with both is never sent, and someone who only lacks
 an email or phone is never sent. Someone asked of Crustdata inside RECHECK days is skipped, unless --force.
 """
 from __future__ import annotations
@@ -92,8 +92,8 @@ class PersonFacts:
     apollo_none: set[str] = field(default_factory=set)  # fields Apollo answered 'none' for in the last 30 days
 
     def gaps(self) -> set[str]:
-        """What the CRM lacks that Crustdata can give with this key: a LinkedIn address, a title, a seniority (never an email or phone)."""
-        return {name for name in ("linkedin_url", "title", "seniority") if not str(getattr(self, name) or "").strip()}
+        """What the CRM lacks that Crustdata can give with this key: a LinkedIn address or a title. Seniority is not a gap (the CRM's title rule derives it), nor are past companies, nor an email or phone."""
+        return {name for name in ("linkedin_url", "title") if not str(getattr(self, name) or "").strip()}
 
 
 def person_tier(f: PersonFacts) -> str:
@@ -250,9 +250,12 @@ FIND_UP_TO = 3  # an account with this many prospects or fewer is looked up for 
 FIND_LIMIT_FACTOR = 2  # results asked for per prospect still missing, so duplicates and wrong people can be dropped
 
 
-def account_cost(technographics: bool = True) -> float:
-    """The most one company call costs: the record (2) and, for the tech stack, technographics (+2): 4 by default."""
-    return PRICES["company"] + (PRICES["technographics"] if technographics else 0.0)
+MULTI_MATCH = 1.25  # a domain can return several companies and each is billed (notion.so returned 3 = 6 credits): the plan counts 2.5 an account, the ledger the real charge
+
+
+def account_cost(technographics: bool = False) -> float:
+    """What the plan counts for one company call: the record (2) times a multi-match allowance (2.5). Technographics (+2) needs a field grant this key lacks, so it is not asked unless a later key has it."""
+    return round(PRICES["company"] * MULTI_MATCH + (PRICES["technographics"] if technographics else 0.0), 2)
 
 
 def find_slots(f: AccountFacts) -> int:

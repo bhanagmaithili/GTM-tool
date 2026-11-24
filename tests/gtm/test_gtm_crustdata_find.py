@@ -192,14 +192,14 @@ async def test_find_creates_prospects_through_the_existing_path_enriched_in_the_
     people = (await tool.scalars(select(ProspectRecord).where(ProspectRecord.company_id == co, ProspectRecord.first_name != "Ada"))).all()
     assert sorted(p.first_name for p in people) == ["Alan", "Grace"]  # Ada is already there (same LinkedIn address)
     assert all(p.email is None and p.phone is None and p.assigned_to_id is not None and p.linkedin_url for p in people)  # no emails or phones: this key has none
-    assert {(p.first_name, p.title, p.seniority) for p in people} == {("Grace", "COO", "c_suite"), ("Alan", "Chief Customer Officer", "c_suite")}  # the search result's own title is kept; the missing seniority came from person enrich
+    assert {(p.first_name, p.title) for p in people} == {("Grace", "COO"), ("Alan", "Chief Customer Officer")}  # created from the search result itself: its title is kept
     enrolled = [(await tool.execute(text("SELECT count(*) FROM enrollments WHERE contact_id = :c"), {"c": p.id})).scalar() for p in people]
     assert enrolled == [0, 0]  # no enrollment, nothing sent
-    assert crust.paths() == ["/person/search", "/person/enrich"] and len(json.loads(crust.seen[-1].content)["professional_network_profile_urls"]) == 2  # both people in ONE enrich request
+    assert crust.paths() == ["/person/search"]  # both results carry a title: no person enrich (seniority is not asked for: the CRM derives it from the title)
     account = await tool.get(AccountRecord, co, populate_existing=True)
     assert account.enrichment_sources["crustdata_find"]["created"] == 2 and account.enrichment_sources["crustdata_find"]["titles_from"].startswith("the default titles for M1")
     log = (await tool.execute(text("SELECT field, outcome, credits FROM enrichment_provider_calls WHERE provider = 'crustdata'"))).all()
-    assert log == [("find", "found", 3)]  # 0.69 for the search + 2 for the two person enrichments, rounded up
+    assert log == [("find", "found", 1)]  # 0.69 for the search, rounded up
     # Looked up once: the next plan leaves the account out; a resume of the same journal asks nothing.
     _, _, again = await cli.account_plans(False)
     assert all(not rows for rows in again.values()) and journal.done_ids(path) == {str(co)}
@@ -291,3 +291,21 @@ def test_company_news_becomes_a_recent_news_signal_only_when_it_is_recent():
     found = signals.candidates(raw, datetime(2026, 11, 24).date())
     assert [(k, d) for k, _p, _s, d in found if k == "news"] == [("news", "1 recent news item: Acme raises a round")]
     assert not [k for k, *_ in signals.candidates(raw, datetime(2027, 6, 1).date()) if k == "news"]
+
+
+async def test_person_enrich_is_bought_only_for_a_found_person_whose_result_has_no_title(tool, tmp_path):  # noqa: F811
+    await _find_setup(tool)
+    _, _, planned = await cli.account_plans(False)
+    seen_urls: list[list[str]] = []
+
+    def answers(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/person/search":
+            found = [{**profile(2, "Grace Hopper", "grace-hopper"), "experience": {}}, profile(3, "Alan Turing", "alan-turing", "Chief Customer Officer")]  # Grace's result has no title
+            return httpx.Response(200, json={"profiles": found, "next_cursor": None, "total_count": 2}, headers={"x-credits-used": "0.46"})
+        seen_urls.append(json.loads(request.content)["professional_network_profile_urls"])
+        return people_answers(request)
+
+    code = await find.apply_find(planned, ["A2"], size=25, ceiling=100, started_by="boss@beacon.test", path=str(tmp_path / "t.jsonl"), make_client=Crust(people=answers).factory())
+    assert code == 0 and seen_urls == [["https://www.linkedin.com/in/grace-hopper"]]  # one enrich, for her alone
+    made = dict((await tool.execute(text("SELECT first_name, title FROM contacts WHERE first_name IN ('Grace', 'Alan')"))).all())
+    assert made == {"Grace": "Chief Operating Officer", "Alan": "Chief Customer Officer"}

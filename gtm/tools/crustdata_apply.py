@@ -31,7 +31,7 @@ from gtm.tools.crustdata_limits import Ledger
 from gtm.tools.crustdata_tiers import AccountFacts, PersonFacts, account_cost, person_cost
 
 ACCOUNT_PRIOR = ("industry", "employee_count", "headquarters", "description", "funding_stage", "tech_stack", "arr_estimate", "motion")
-PERSON_PRIOR = ("linkedin_url", "title", "seniority")
+PERSON_PRIOR = ("linkedin_url", "title")
 ClientFactory = Callable[[str], CrustdataClient]
 MAX_PER_ACCOUNT = 5.0  # a company call (2) with technographics (2) is 4: a batch that really costs more than 5 an account stops the run
 
@@ -77,7 +77,7 @@ async def _gate(ledger: Ledger, client: CrustdataClient, worst: float) -> str | 
     return None
 
 
-async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str], *, size: int, ceiling: float, started_by: str, path: str | None, make_client: ClientFactory = CrustdataClient, technographics: bool = True, ledger: Ledger | None = None, client: CrustdataClient | None = None, first_batch: int = 5) -> int:
+async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str], *, size: int, ceiling: float, started_by: str, path: str | None, make_client: ClientFactory = CrustdataClient, technographics: bool = False, ledger: Ledger | None = None, client: CrustdataClient | None = None, first_batch: int = 5) -> int:
     """Ask Crustdata for each account (25 domains a request), write what comes back, a motion where there is none (Sales only), and the intent signals. Returns 0 on a clean stop or finish, 1 on an error stop."""
     user_id, key = await _start(started_by, path)
     client = client or make_client(key)

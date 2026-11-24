@@ -1,4 +1,4 @@
-"""Gap-fill for existing prospects: ask Crustdata only for what the CRM lacks and Crustdata can give with this key (a LinkedIn address, a title, a seniority; past companies are kept with the raw answer).
+"""Gap-fill for existing prospects: ask Crustdata only for what the CRM lacks and Crustdata can give with this key (a LinkedIn address or a title; seniority is derived from the title by the CRM's own rule and past companies are kept with the raw answer, so neither is a gap).
 
 The key Rakesh entered returns profile data, not emails or phones, so a person who has a title and a LinkedIn address is never sent. A person with a LinkedIn address goes straight to person enrich (1 credit, 25 to a request);
 one without is first found: by a name and company-domain search, else identified by email (the address must then pass the identity guard). A person whose answer is somebody else is dropped (mismatch), a person's own
@@ -22,12 +22,12 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.errors import Unprocessable
 
 PROVIDER = crustdata_fill.PROVIDER
-GAPS = ("linkedin_url", "title", "seniority")
+GAPS = ("linkedin_url", "title")
 PROFILE = "profile"
 
 
 def gaps_of(person: Any) -> set[str]:
-    """What the CRM lacks that Crustdata can give: a LinkedIn address, a title, a seniority."""
+    """What the CRM lacks that Crustdata can give: a LinkedIn address or a title."""
     return {name for name in GAPS if not str(getattr(person, name, None) or "").strip()}
 
 

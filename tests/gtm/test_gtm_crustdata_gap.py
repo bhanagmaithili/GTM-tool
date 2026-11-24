@@ -1,4 +1,4 @@
-"""Gap-fill of existing prospects by the backfill: only a missing LinkedIn address, title or seniority is sent; the address is found first when missing; the identity guard; never an email or phone. MockTransport only."""
+"""Gap-fill of existing prospects by the backfill: only a missing LinkedIn address or title is sent; the address is found first when missing; the identity guard; never an email or phone. MockTransport only."""
 from __future__ import annotations
 
 import json
@@ -63,19 +63,19 @@ async def test_people_are_gap_filled_a_batch_a_request_with_the_address_found_fi
     co, ada, grace, done = await _people(tool)
     planned, skipped = await cli.people_plan(False, False)
     got = {f.id: w for f, w in planned["P3"]}
-    assert set(got) == {ada, grace} and got[ada] == {"title", "seniority"} and got[grace] == {"linkedin_url", "seniority"}  # the complete person is not even listed
+    assert set(got) == {ada, grace} and got[ada] == {"title"} and got[grace] == {"linkedin_url"}  # the complete person is not even listed; seniority is no gap
     crust = PeopleCrust(people=enrich_server())
     path = str(tmp_path / "p.jsonl")
     code, spent = await apply.apply_people(planned["P3"], "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=path, make_client=crust.factory())
-    assert code == 0 and crust.paths() == ["/person/search", "/person/enrich"]  # one search for Grace, then ONE enrich request for both
-    assert json.loads(crust.seen[-1].content)["fields"] == ["basic_profile", "experience"] and len(json.loads(crust.seen[-1].content)["professional_network_profile_urls"]) == 2
+    assert code == 0 and crust.paths() == ["/person/search", "/person/enrich"]  # one search for Grace, then ONE enrich request, for Ada alone: Grace's search result already has her title
+    assert json.loads(crust.seen[-1].content)["fields"] == ["basic_profile", "experience"] and json.loads(crust.seen[-1].content)["professional_network_profile_urls"] == [URL]
     a, g, d = [await tool.get(ProspectRecord, i, populate_existing=True) for i in (ada, grace, done)]
-    assert (a.title, a.seniority, a.linkedin_url) == ("VP Delivery", "vp", URL)
-    assert (g.linkedin_url, g.title, g.seniority) == ("https://www.linkedin.com/in/grace-hopper", "Rear Admiral", "c_suite")  # her own title stays; the gaps fill; "CXO" is the CRM's c_suite
+    assert (a.title, a.seniority, a.linkedin_url) == ("VP Delivery", None, URL)  # the title filled; seniority is never written (the CRM derives it)
+    assert (g.linkedin_url, g.title, g.seniority) == ("https://www.linkedin.com/in/grace-hopper", "Rear Admiral", None)  # her own title stays; the address filled
     assert (d.title, d.seniority) == ("VP", "vp") and a.email is None and a.phone is None  # nothing about emails or phones is ever asked or written
     assert all("contact" not in p for p in crust.paths()) and a.enrichment_data["providers"]["crustdata"]["past_companies"] == ["Navy"]
     units = [e for e in journal.read(path) if e["event"] == "unit"]
-    assert len(units) == 2 and all(e["prior"]["seniority"] is None for e in units) and spent > 0
+    assert len(units) == 2 and all(set(e["prior"]) == {"linkedin_url", "title"} for e in units) and spent > 0
     log = (await tool.execute(text("SELECT field, outcome FROM enrichment_provider_calls WHERE provider = 'crustdata' ORDER BY field"))).all()
     assert sorted(log) == [("linkedin_url", "found"), ("profile", "found"), ("profile", "found")]
     again, _ = await cli.people_plan(False, False)

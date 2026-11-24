@@ -73,16 +73,16 @@ async def test_up_to_25_domains_go_in_one_request_and_an_unmatched_one_is_free()
     source = server.source()
     got = await source.enrich_many(["https://www.Retool.com/", "nobody.example", "retool.com"])
     body = json.loads(server.seen[0].content)
-    assert body == {"domains": ["retool.com", "nobody.example"], "fields": [*FIELDS, "technographics"], "exact_match": True}
+    assert body == {"domains": ["retool.com", "nobody.example"], "fields": list(FIELDS), "exact_match": True}
     assert got["retool.com"].employee_count == 416 and got["nobody.example"] is None
-    assert source.spent == 4.0 and source.reported is False  # one match at the documented 2 + 2 for technographics; the unmatched one costs nothing
+    assert source.spent == 2.0 and source.reported is False  # one match at 2 credits (no technographics: this key lacks the grant); the unmatched one costs nothing
     paid = Server(charged="3.5").source()
     await paid.enrich_many(["a.com"])
     assert paid.spent == 3.5  # what Crustdata said it charged beats the estimate
-    cheap = Server()
-    plain = cheap.source(technographics=False)
-    await plain.enrich_many(["a.com"])
-    assert "technographics" not in json.loads(cheap.seen[0].content)["fields"] and plain.spent == 2.0 and "news" in json.loads(cheap.seen[0].content)["fields"]
+    with_tech = Server()
+    tech = with_tech.source(technographics=True)  # a later key that has the grant
+    await tech.enrich_many(["a.com"])
+    assert "technographics" in json.loads(with_tech.seen[0].content)["fields"] and tech.spent == 4.0 and "news" in json.loads(with_tech.seen[0].content)["fields"]
 
 
 async def test_out_of_credits_is_a_plain_error_without_the_key_or_the_body():
@@ -131,8 +131,59 @@ async def test_the_third_step_for_an_account_asks_only_when_the_switch_is_on_and
     assert server.seen == [] and (await db_session.scalars(select(ProviderCallRecord.reason))).one().startswith("Crustdata isn't connected")  # on, but no key: said in the log
     monkeypatch.setattr(crustdata_fill, "saved_key", key)
     facts, spent = await crustdata_accounts.ask(db_session, "retool.com", NOW)
-    assert facts.employee_count == 416 and spent == 4.0 and len(server.seen) == 1
+    assert facts.employee_count == 416 and spent == 2.0 and len(server.seen) == 1
     await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, crustdata_daily_cap=1)
     providers.record(db_session, "crustdata", "company", None, "found", NOW, credits=2, estimated=False)
     await db_session.commit()
     assert await crustdata_accounts.ask(db_session, "retool.com", NOW) == (None, 0.0) and len(server.seen) == 1  # over the daily cap: not asked
+
+
+def refusing(*names: str):
+    """A server that refuses a request naming any of ``names`` among its fields with the 403 Crustdata sends for a field the key lacks; every other request is answered."""
+
+    class Refuser(Server):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content)
+            asked = [n for n in names if n in body["fields"]]
+            if asked:
+                self.seen.append(request)
+                return httpx.Response(403, json={"error": {"type": "permission_error", "message": f"Access denied to fields: {asked} secret-detail KEY", "metadata": [{"denied_fields": asked}]}})
+            return super().__call__(request)
+
+    return Refuser
+
+
+async def test_a_refused_field_group_is_dropped_for_the_rest_of_the_run_and_never_stops_the_batch():
+    server = refusing("technographics")()
+    source = server.source(technographics=True)
+    got = await source.enrich_many(["a.com"])
+    assert got["a.com"].employee_count == 416 and source.denied_groups == {"technographics"}
+    first, second = json.loads(server.seen[0].content)["fields"], json.loads(server.seen[1].content)["fields"]
+    assert "technographics" in first and "technographics" not in second  # a refused call is free: asked again at once without it
+    await source.enrich_many(["b.com"])
+    assert all("technographics" not in json.loads(r.content)["fields"] for r in server.seen[2:]) and len(server.seen) == 3  # remembered: not tried again
+
+
+async def test_a_403_that_names_no_field_drops_technographics_if_it_was_asked_and_stops_when_the_endpoint_itself_is_refused():
+    original = refusing("technographics")().__call__
+
+    def no_names(request: httpx.Request) -> httpx.Response:
+        reply = original(request)
+        return httpx.Response(reply.status_code, json={"error": {"type": "permission_error", "message": "denied", "metadata": []}}) if reply.status_code == 403 else reply
+
+    plain = CrustdataSource(CrustdataClient("KEY", transport=httpx.MockTransport(no_names)), technographics=True)
+    assert (await plain.enrich_many(["a.com"]))["a.com"] is not None and plain.denied_groups == {"technographics"}  # the 403 named nothing: the one group that needs a grant is the one dropped
+    refused = Server(status=403)
+    with pytest.raises(ProviderUnavailable) as caught:
+        await refused.source().enrich_many(["a.com"])  # no technographics asked and nothing named: the endpoint itself is refused
+    assert "not allowed" in str(caught.value) and "KEY" not in str(caught.value) and "secret" not in str(caught.value)
+
+
+async def test_only_the_best_confidence_match_per_domain_is_used_though_every_match_is_billed():
+    low = {**RETOOL, "basic_info": {**RETOOL["basic_info"], "name": "Other Co"}, "headcount": {"total": 5}}
+    rows = [{"matched_on": "notion.so", "match_type": "domain", "matches": [{"confidence_score": 0.4, "company_data": low}, {"confidence_score": 0.99, "company_data": RETOOL}, {"confidence_score": 0.7, "company_data": low}]}]
+    server = Server(rows=rows)
+    source = server.source()
+    got = await source.enrich_many(["notion.so"])
+    assert got["notion.so"].employee_count == 416  # the 0.99 match, not the first
+    assert source.spent == 6.0 and source.reported is False  # three matches billed at 2 each when the answer didn't say

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+import re
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -44,10 +45,11 @@ _FRIENDLY = {
 class CrustdataError(ToolError):
     """A Crustdata call failed. ``status`` is the HTTP status (502 when it could not be reached); ``out_of_credits`` is a 402; ``access`` (from ToolError) a 401 or 403."""
 
-    def __init__(self, status: int, message: str) -> None:
+    def __init__(self, status: int, message: str, denied_fields: tuple[str, ...] = ()) -> None:
         super().__init__(message, access=status in (401, 403))
         self.status = status
         self.out_of_credits = status == 402
+        self.denied_fields = denied_fields  # field names Crustdata said the key may not receive (a 403 on a field, not on the endpoint); names only, never the body
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,19 @@ def _wait(response: httpx.Response, attempt: int) -> float:
     given = _number(response.headers.get("retry-after")) or _number(response.headers.get("x-ratelimit-reset"))
     base = given if given is not None else float(2**attempt)
     return min(max(base, 0.0), MAX_WAIT) + random.uniform(0.0, 0.5)
+
+
+_FIELD_NAME = re.compile(r"^[A-Za-z0-9_.]{1,80}$")
+
+
+def _denied_fields(response: httpx.Response) -> tuple[str, ...]:
+    """The field names a 403 says were refused (``error.metadata[].denied_fields``): only well-formed names are kept, so nothing else from the body can travel."""
+    try:
+        metadata = (response.json().get("error") or {}).get("metadata") or []
+    except (ValueError, AttributeError):
+        return ()
+    names = [n for item in metadata if isinstance(item, dict) for n in (item.get("denied_fields") or []) if isinstance(n, str) and _FIELD_NAME.match(n)]
+    return tuple(dict.fromkeys(names))
 
 
 def _one_kind(values: Sequence[str], what: str) -> list[str]:
@@ -117,7 +132,7 @@ class CrustdataClient:
                     await self._sleep(_wait(response, attempt))
                     continue
                 if response.status_code >= 400:
-                    raise CrustdataError(response.status_code, _FRIENDLY.get(response.status_code, "Crustdata returned an error."))
+                    raise CrustdataError(response.status_code, _FRIENDLY.get(response.status_code, "Crustdata returned an error."), _denied_fields(response) if response.status_code == 403 else ())
                 try:
                     data = response.json()
                 except ValueError:

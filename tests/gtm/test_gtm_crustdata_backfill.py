@@ -64,9 +64,10 @@ def P(**kw) -> tiers.PersonFacts:
 COMPLETE = dict(linkedin_url="https://www.linkedin.com/in/x", title="VP", seniority="vp")
 
 
-def test_gap_fill_sends_only_people_missing_a_linkedin_address_a_title_or_a_seniority():
-    assert P().gaps() == {"linkedin_url", "title", "seniority"} and P(**COMPLETE).gaps() == set()
-    assert P(**{**COMPLETE, "title": "  "}).gaps() == {"title"} and P(**{**COMPLETE, "seniority": None}).gaps() == {"seniority"}
+def test_gap_fill_sends_only_people_missing_a_linkedin_address_or_a_title():
+    assert P().gaps() == {"linkedin_url", "title"} and P(**COMPLETE).gaps() == set()
+    assert P(**{**COMPLETE, "title": "  "}).gaps() == {"title"} and P(**{**COMPLETE, "linkedin_url": None}).gaps() == {"linkedin_url"}
+    assert P(**{**COMPLETE, "seniority": None}).gaps() == set()  # seniority is not a gap: the CRM's title rule derives it
     planned, _ = tiers.plan_people([P(**COMPLETE, owned=True), P(**COMPLETE, owned=True, email=None, phone=None)], force=False)
     assert all(not rows for rows in planned.values())  # missing only an email or a phone: never sent (this key has no contact data)
 
@@ -92,7 +93,7 @@ def test_a_person_asked_of_crustdata_inside_30_days_is_skipped_and_counted():
 def test_a_persons_worst_case_cost_uses_this_keys_prices():
     assert tiers.PRICES == {"company": 2.0, "technographics": 2.0, "enrich": 1.0, "identify": 1.0, "search_result": 0.23}
     assert tiers.person_cost(P(linkedin_url="u")) == 1.0 and tiers.person_cost(P()) == pytest.approx(1.23) and tiers.person_cost(P(email="a@b.c")) == pytest.approx(2.23)
-    assert tiers.account_cost() == 4.0 and tiers.account_cost(technographics=False) == 2.0  # a company call with its tech stack: 4 credits worst case
+    assert tiers.account_cost() == 2.5 and tiers.account_cost(technographics=True) == 4.5  # 2 a match with an allowance for a domain that returns several (each billed); technographics needs a grant this key lacks
 
 
 def test_the_accounts_real_prices_replace_the_defaults_and_are_restored_by_the_caller():
@@ -231,7 +232,7 @@ async def test_the_dry_run_reads_the_real_tables_and_changes_nothing(tool, tmp_p
     table = list(csv.DictReader(out.open()))
     assert {"phase", "track", "tier", "id", "name_or_domain", "asks", "worst_case_credits", "workspace", "motion"} == set(table[0]) and any(r["workspace"] == "partner" for r in table)
     assert {r["phase"] for r in table if r["tier"] == "A2"} == {"1"} and all(r["track"] == "A" for r in table)
-    assert next(r for r in rows if r["tier"] == "A2")["credits_worst_case"] == 8.0  # two accounts at 4 (company + technographics)
+    assert next(r for r in rows if r["tier"] == "A2")["credits_worst_case"] == 5.0  # two accounts at 2.5 (2 a match, with the multi-match allowance)
     assert (await tool.get(AccountRecord, live_co)).employee_count is None  # a plan writes nothing
 
 

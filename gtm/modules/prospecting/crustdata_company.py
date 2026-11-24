@@ -74,10 +74,10 @@ class CrustdataSource:
     name = "crustdata"
     is_demo = False
 
-    def __init__(self, client: CrustdataClient, *, technographics: bool = True, fields: tuple[str, ...] = FIELDS) -> None:
+    def __init__(self, client: CrustdataClient, *, technographics: bool = False, fields: tuple[str, ...] = FIELDS) -> None:
         self._client = client
         self._fields = (*fields, "technographics") if technographics else fields
-        self._price = PER_RECORD + (TECH_EXTRA if technographics else 0.0)
+        self.denied_groups: set[str] = set()  # field groups this key was refused on, left out of every later request
         self.spent = 0.0  # credits charged by this source's calls so far
         self.reported = True  # whether the last call's answer said what it charged (X-Credits-Used); when not, ``spent`` holds an estimate the caller replaces with the balance's change
 
@@ -86,22 +86,37 @@ class CrustdataSource:
         wanted = list(dict.fromkeys(d for d in (normalize_domain(x) for x in domains) if d))
         if not wanted:
             return {}
-        try:
-            reply = await self._client.company_enrich(domains=wanted, fields=self._fields)
-        except CrustdataError as error:
-            raise ProviderUnavailable(str(error)) from None
+        reply = None
+        while reply is None:
+            try:
+                reply = await self._client.company_enrich(domains=wanted, fields=self._fields)
+            except CrustdataError as error:
+                dropped = self._refused_groups(error)
+                if not dropped:
+                    raise ProviderUnavailable(str(error)) from None  # the endpoint itself was refused, or something else: stop
+                self.denied_groups |= dropped  # one field group refused: the batch is asked again without it (a refused call is free), and the group is left out for the rest of the run
+                self._fields = tuple(g for g in self._fields if g not in dropped)
         rows = [r for r in reply.data if isinstance(r, dict)] if isinstance(reply.data, list) else []
         found: dict[str, CompanyFacts | None] = {d: None for d in wanted}
-        matched = 0
+        billed = 0  # every match is billed, though only the best one per domain is used
         for row in rows:
             asked = normalize_domain(str(row.get("matched_on") or ""))
-            match = next((m for m in row.get("matches") or [] if isinstance(m, dict) and isinstance(m.get("company_data"), dict)), None)
+            candidates = [m for m in row.get("matches") or [] if isinstance(m, dict) and isinstance(m.get("company_data"), dict)]
+            match = max(candidates, key=lambda m: m.get("confidence_score") if isinstance(m.get("confidence_score"), int | float) else -1.0, default=None)  # a domain can match several companies (each billed): only the best-confidence one is used
+            billed += len(candidates)
             if match is not None and asked in found:
                 found[asked] = facts_from_company(match["company_data"])
-                matched += 1
         self.reported = reply.credits is not None
-        self.spent += reply.credits if reply.credits is not None else matched * self._price
+        self.spent += reply.credits if reply.credits is not None else billed * (PER_RECORD + (TECH_EXTRA if "technographics" in self._fields else 0.0))
         return found
+
+    def _refused_groups(self, error: CrustdataError) -> set[str]:
+        """The asked-for field groups a 403 refused: the ones it names, else technographics (the one group that needs a grant) if it was asked. Empty when the endpoint itself is refused or only basic_info is left."""
+        if error.status != 403:
+            return set()
+        named = {name.split(".")[0] for name in error.denied_fields} & set(self._fields)
+        found = named or ({"technographics"} & set(self._fields))
+        return found if found and set(self._fields) - found else set()
 
     async def search(self, criteria: Any) -> tuple[list[Any], int]:
         raise ProviderUnavailable("Crustdata isn't used to search for new companies here.")
