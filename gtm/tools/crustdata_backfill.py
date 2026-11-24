@@ -3,6 +3,8 @@
     python -m gtm.tools.crustdata_backfill accounts      [--plan-csv F.csv] [--xlsx F.xlsx]        # account research + intent signals, one company call each, tiers A1..A5
     python -m gtm.tools.crustdata_backfill prospects     [--plan-csv F.csv] [--xlsx F.xlsx]        # missing email, LinkedIn, phone, tiers P1, P2, P3, P4, T, P6
     python -m gtm.tools.crustdata_backfill third-source  [--plan-csv F.csv]                        # the people Apollo answered 'none' for in the last 30 days (T on its own)
+    python -m gtm.tools.crustdata_backfill find          [--plan-csv F.csv] [--with-phone]         # track F: find people for accounts with 3 or fewer prospects, up to 5, create them as prospects
+    python -m gtm.tools.crustdata_backfill run-all       [--plan-csv F.csv]                        # tracks A, P and F in the three phases (gtm/tools/crustdata_runall.py), one ceiling
 
 The plan lists, per tier, how many and the most they could cost in Crustdata credits (an account 2; a person: a name search 0.13 when there is no LinkedIn address, a business email 1, a phone 2, each only if found),
 and how many are skipped because Crustdata was asked inside the last 30 days. The tiers and their order are in gtm/tools/crustdata_tiers.py.
@@ -22,20 +24,30 @@ import sys
 from typing import Any
 
 import gtm.app  # noqa: F401  so every table is known
+from gtm.integrations.crustdata import CrustdataClient
 from gtm.platform.db import get_engine, get_session_factory
 from gtm.platform.types import utc_now_naive
 from gtm.tools import crustdata_apply as apply
+from gtm.tools import crustdata_find as find
+from gtm.tools import crustdata_runall as runall
 from gtm.tools import crustdata_tiers as tiers
+from gtm.tools.crustdata_limits import Buckets, Ledger
 
-SUBCOMMANDS = ("accounts", "prospects", "third-source")
+SUBCOMMANDS = ("accounts", "prospects", "third-source", "find", "run-all")
 
 
-async def account_plan(force: bool) -> tuple[dict[str, list[Any]], dict[str, int]]:
+async def account_plans(force: bool) -> tuple[dict[str, list[Any]], dict[str, int], dict[str, list[Any]]]:
+    """Track A's plan, what it skipped, and track F's plan: one read of the accounts."""
     async with get_session_factory()() as session:
         facts = await tiers.account_facts(session)
     now = utc_now_naive()
     planned = tiers.plan_accounts(facts, now, force=force)
     skipped = {name: sum(1 for f in facts if tiers.account_tier(f) == name) - len(planned[name]) for name in tiers.ACCOUNT_RUN_ORDER}
+    return planned, skipped, tiers.plan_find(facts, now, force=force)
+
+
+async def account_plan(force: bool) -> tuple[dict[str, list[Any]], dict[str, int]]:
+    planned, skipped, _ = await account_plans(force)
     return planned, skipped
 
 
@@ -47,27 +59,42 @@ async def people_plan(force: bool, third_only: bool) -> tuple[dict[str, list[Any
     return tiers.plan_people(facts, force=force)
 
 
-def print_plan(kind: str, planned: dict[str, list[Any]], skipped: dict[str, int], cost: Any) -> list[dict[str, Any]]:
+TRACK_OF = {"accounts": "A", "prospects": "P", "third-source": "P", "find": "F"}
+
+
+def print_plan(kind: str, planned: dict[str, list[Any]], skipped: dict[str, int], cost: Any, track: str | None = None) -> list[dict[str, Any]]:
     rows = tiers.summary_rows(planned, cost)
-    print(f"Crustdata {kind} plan, {utc_now_naive():%Y-%m-%d %H:%M} UTC (nothing is changed)")
-    print(f"{'tier':<6}{'to ask':>8}{'skipped (asked < 30 days)':>28}{'most credits':>16}")
+    track = track or TRACK_OF.get(kind, "")
     for row in rows:
-        print(f"{row['tier']:<6}{row['count']:>8}{skipped.get(row['tier'], 0):>28}{row['credits_worst_case']:>16}")
-    print(f"{'total':<6}{sum(r['count'] for r in rows):>8}{sum(skipped.values()):>28}{round(sum(r['credits_worst_case'] for r in rows), 2):>16}")
+        row["track"], row["phase"] = track, 2 if track == "F" else runall.phase_of(track, row["tier"])
+    print(f"Crustdata {kind} plan, {utc_now_naive():%Y-%m-%d %H:%M} UTC (nothing is changed)")
+    print(f"{'phase':<7}{'tier':<6}{'to ask':>8}{'skipped (asked < 30 days)':>28}{'most credits':>16}")
+    for row in rows:
+        print(f"{row['phase']:<7}{row['tier']:<6}{row['count']:>8}{skipped.get(row['tier'], 0):>28}{row['credits_worst_case']:>16}")
+    print(f"{'total':<13}{sum(r['count'] for r in rows):>8}{sum(skipped.values()):>28}{round(sum(r['credits_worst_case'] for r in rows), 2):>16}")
     return rows
 
 
-def write_csv(path: str, kind: str, planned: dict[str, list[Any]]) -> None:
+def csv_rows(track: str, planned: dict[str, list[Any]], with_phone: bool = False) -> list[list[Any]]:
+    out = []
+    for name, rows in planned.items():
+        phase = 2 if track == "F" else runall.phase_of(track, name)
+        for row in rows:
+            if track == "P":
+                f, wanted = row
+                out.append([phase, track, name, f.id, f.name, "+".join(sorted(wanted)), round(tiers.person_cost(f, wanted), 2), "partner" if f.partner else "sales", ""])
+            else:
+                asks, cost = ("company", tiers.ACCOUNT_PRICE) if track == "A" else (f"find {tiers.find_slots(row)} people", tiers.find_cost(row, with_phone))
+                out.append([phase, track, name, row.id, row.domain, asks, cost, "partner" if row.partner else "sales", row.motion or ""])
+    return out
+
+
+def write_csv(path: str, plans: dict[str, dict[str, list[Any]]], with_phone: bool = False) -> None:
     with open(path, "w", newline="") as handle:
         out = csv.writer(handle)
-        out.writerow(["tier", "id", "name_or_domain", "asks", "worst_case_credits", "workspace", "motion"])
-        for name, rows in planned.items():
-            for row in rows:
-                if kind == "accounts":
-                    out.writerow([name, row.id, row.domain, "company", tiers.ACCOUNT_PRICE, "partner" if row.partner else "sales", row.motion or ""])
-                else:
-                    f, wanted = row
-                    out.writerow([name, f.id, f.name, "+".join(sorted(wanted)), round(tiers.person_cost(f, wanted), 2), "partner" if f.partner else "sales", ""])
+        out.writerow(["phase", "track", "tier", "id", "name_or_domain", "asks", "worst_case_credits", "workspace", "motion"])
+        for track, planned in plans.items():
+            out.writerows(csv_rows(track, planned, with_phone))
 
 
 def write_xlsx(path: str, rows: list[dict[str, Any]]) -> None:
@@ -76,9 +103,9 @@ def write_xlsx(path: str, rows: list[dict[str, Any]]) -> None:
     book = Workbook()
     sheet = book.active
     sheet.title = "Summary"
-    sheet.append(["tier", "count", "credits_worst_case"])
+    sheet.append(["phase", "track", "tier", "count", "credits_worst_case"])
     for row in rows:
-        sheet.append([row["tier"], row["count"], row["credits_worst_case"]])
+        sheet.append([row["phase"], row["track"], row["tier"], row["count"], row["credits_worst_case"]])
     book.save(path)
 
 
@@ -94,41 +121,87 @@ def refuse_unless_ready(args: argparse.Namespace) -> None:
         raise SystemExit("Refused: --apply spends Crustdata credits and needs --i-have-rakeshs-word (only on his typed word).")
     if not args.started_by:
         raise SystemExit("Refused: --apply needs --started-by EMAIL.")
-    if not args.tier:
+    if args.command == "run-all":
+        runall.parse_phases(args.phases)
+    elif not args.tier:
         raise SystemExit("Refused: --apply needs --tier (for example --tier A1,A2).")
     if args.ceiling <= 0:
         raise SystemExit("Refused: --apply needs a positive --ceiling (credits).")
 
 
+async def shared_client(make: Any = CrustdataClient) -> tuple[CrustdataClient, Buckets]:
+    """One client for every track: per-endpoint buckets from the account's own limits, adapting to the rate-limit headers."""
+    async with get_session_factory()() as session:
+        from gtm.modules.enrichment import crustdata_fill
+
+        key = await crustdata_fill.saved_key(session)
+    if not key:
+        raise SystemExit("No Crustdata API key is saved: enter it on Settings > Integrations first.")
+    try:
+        buckets = Buckets.from_endpoints((await make(key).account_endpoints()).data)
+    except Exception:  # noqa: BLE001 - without the account's limits the buckets run at a slow default
+        buckets = Buckets()
+    return make(key, throttle=buckets.acquire, observe=buckets.observe), buckets
+
+
+async def run_all_apply(args: argparse.Namespace, plans: dict[str, dict[str, list[Any]]], make: Any = CrustdataClient) -> int:
+    client, _ = await shared_client(make)
+    ledger = Ledger(args.ceiling)
+    directory = args.journal_dir or f"/data/crustdata-journals/run-all-{utc_now_naive():%Y%m%d-%H%M}"
+    print(f"Journals: {directory}")
+    common = dict(size=args.batch, ceiling=args.ceiling, started_by=args.started_by, ledger=ledger, client=client)
+
+    async def runner(phase: int, track: str, order: list[str], path: str) -> int:
+        if track == "A":
+            return await apply.apply_accounts(plans["A"], order, path=path, **common)
+        if track == "F":
+            return await find.apply_find(plans["F"], order, path=path, with_phone=args.with_phone, **common)
+        code = 0
+        for tier in order:
+            code, _ = await apply.apply_people(plans["P"][tier], tier, path=path, force=args.force, pause=0.0, **common)  # the buckets pace the searches
+            if code or ledger.halted:
+                break
+        return code
+
+    return await runall.run_all(runner, runall.parse_phases(args.phases), journal_dir=directory, ledger=ledger, go_on_after_stop=args.go_on_after_stop)
+
+
 async def run(args: argparse.Namespace) -> int:
     args.batch = max(1, min(args.batch, 25))  # Crustdata takes 25 at most in one request
-    kind = "accounts" if args.command == "accounts" else "prospects"
-    if args.command == "accounts":
-        planned, skipped = await account_plan(args.force)
-        cost: Any = lambda _row: tiers.ACCOUNT_PRICE  # noqa: E731
-        allowed = tiers.ACCOUNT_RUN_ORDER
-    else:
-        planned, skipped = await people_plan(args.force, args.command == "third-source")
-        cost = lambda row: tiers.person_cost(*row)  # noqa: E731
-        allowed = ("T",) if args.command == "third-source" else tiers.PROSPECT_RUN_ORDER
-    summary = print_plan(kind, planned, skipped, cost)
+    cmd, plans, skipped, summary = args.command, {}, {}, []
+    if cmd in ("accounts", "find", "run-all"):
+        plans["A"], skipped["A"], plans["F"] = await account_plans(args.force)
+    if cmd in ("prospects", "third-source", "run-all"):
+        plans["P"], skipped["P"] = await people_plan(args.force, cmd == "third-source")
+    costs = {"A": lambda _row: tiers.ACCOUNT_PRICE, "P": lambda row: tiers.person_cost(*row), "F": lambda row: tiers.find_cost(row, args.with_phone)}
+    for track in [t for t in ("A", "P", "F") if t in plans]:
+        if cmd != "run-all" and track != TRACK_OF[cmd]:
+            continue
+        label = {"A": "accounts", "P": "prospects", "F": "find"}[track]
+        summary += print_plan(label if cmd != "run-all" else f"{label} (run-all)", plans[track], skipped.get(track, {}), costs[track], track)
     if args.plan_csv:
-        write_csv(args.plan_csv, kind, planned)
+        write_csv(args.plan_csv, {t: p for t, p in plans.items() if cmd == "run-all" or t == TRACK_OF[cmd]}, args.with_phone)
     if getattr(args, "xlsx", None):
         write_xlsx(args.xlsx, summary)
     if not args.apply:
         return 0
     refuse_unless_ready(args)
-    order = chosen_tiers(args.tier, allowed)
-    path = args.journal or f"/data/crustdata-journals/{args.command}-{utc_now_naive():%Y%m%d-%H%M}.jsonl"
+    if cmd == "run-all":
+        return await run_all_apply(args, plans)
+    track = TRACK_OF[cmd]
+    order = chosen_tiers(args.tier, ("T",) if cmd == "third-source" else tiers.PROSPECT_RUN_ORDER if track == "P" else tiers.ACCOUNT_RUN_ORDER)
+    path = args.journal or f"/data/crustdata-journals/{cmd}-{utc_now_naive():%Y%m%d-%H%M}.jsonl"
     print(f"Journal: {path}")
-    if args.command == "accounts":
-        return await apply.apply_accounts(planned, order, size=args.batch, ceiling=args.ceiling, started_by=args.started_by, path=path, technographics=args.technographics)
-    spent, code = 0.0, 0
+    ledger = Ledger(args.ceiling)
+    common = dict(size=args.batch, ceiling=args.ceiling, started_by=args.started_by, path=path, ledger=ledger)
+    if track == "A":
+        return await apply.apply_accounts(plans["A"], order, technographics=args.technographics, **common)
+    if track == "F":
+        return await find.apply_find(plans["F"], order, with_phone=args.with_phone, **common)
+    code = 0
     for tier in order:
-        code, used = await apply.apply_people(planned[tier], tier, size=args.batch, ceiling=args.ceiling, started_by=args.started_by, path=path, force=args.force, pause=args.pause, spent_before=spent)
-        spent += used
-        if code:
+        code, _ = await apply.apply_people(plans["P"][tier], tier, force=args.force, pause=args.pause, **common)
+        if code or ledger.halted:
             break
     return code
 
@@ -141,16 +214,21 @@ def parser() -> argparse.ArgumentParser:
         p.add_argument("--apply", action="store_true")
         p.add_argument("--i-have-rakeshs-word", action="store_true", dest="i_have_rakeshs_word")
         p.add_argument("--started-by", default="")
-        p.add_argument("--tier", default="", help="Named tiers to run, comma separated (always run in the tool's order)")
-        p.add_argument("--ceiling", type=float, default=0.0, help="Credits this run may add up to, as estimated (worst case of the next batch included)")
+        p.add_argument("--tier", default="", help="Named tiers to run, comma separated (always run in the tool's order); run-all takes --phases instead")
+        p.add_argument("--ceiling", type=float, default=0.0, help="Credits this run may add up to across every track, as estimated (worst case of the next batch included)")
         p.add_argument("--batch", type=int, default=25)
         p.add_argument("--journal", default=None)
         p.add_argument("--plan-csv", default=None)
         p.add_argument("--force", action="store_true", help="Ask again people and accounts asked of Crustdata inside the last 30 days")
-        p.add_argument("--pause", type=float, default=2.0, help="Seconds between people who need a name search (the search endpoint's rate limit)")
+        p.add_argument("--pause", type=float, default=2.0, help="Seconds between people who need a name search (single tracks; run-all is paced by the per-endpoint buckets)")
         p.add_argument("--xlsx", default=None)
+        p.add_argument("--with-phone", action="store_true", dest="with_phone", help="Track F: also fetch a phone for each person found (+2 credits each): the optional second pass")
         if name == "accounts":
             p.add_argument("--technographics", action="store_true", help="Also ask for the tech stack (+2 credits an account)")
+        if name == "run-all":
+            p.add_argument("--phases", default="", help="Named phases to run, in order, for example 1,2,3 (never 'all')")
+            p.add_argument("--journal-dir", default=None)
+            p.add_argument("--go-on-after-stop", action="store_true", dest="go_on_after_stop", help="Start the next phase even though a track of the last one stopped on a failure threshold")
     return top
 
 

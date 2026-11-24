@@ -41,8 +41,8 @@ def test_an_account_lands_in_the_first_tier_that_fits():
     assert tiers.account_tier(A(stages=["qualified_lead"])) == "A2" and tiers.account_tier(A(stages=["poc_wip", "cold"])) == "A2"
     assert tiers.account_tier(A(partner=True, stages=["partner_discovery"])) == "A2"  # a partner account: any open deal
     assert tiers.account_tier(A(stages=["closed_won"], assigned=True)) == "A3" and tiers.account_tier(A(assigned=True)) == "A3"
-    assert tiers.account_tier(A(account_status="not_a_fit", assigned=True)) == "A4" and tiers.account_tier(A(account_status="dnd")) == "A4"
-    assert tiers.account_tier(A(stages=["on_hold"], assigned=True)) == "A4" and tiers.account_tier(A(stages=["not_a_fit"])) == "A4" and tiers.account_tier(A(do_not_target=True, stages=["cold"])) == "A4"
+    assert tiers.account_tier(A(account_status="not_a_fit", assigned=True)) == "A5" and tiers.account_tier(A(account_status="dnd")) == "A5"  # not a fit and do-not-contact go LAST
+    assert tiers.account_tier(A(stages=["on_hold"], assigned=True)) == "A4" and tiers.account_tier(A(stages=["not_a_fit"])) == "A5" and tiers.account_tier(A(do_not_target=True, stages=["cold"])) == "A5"
     assert tiers.account_tier(A(stages=["cold", "nurture"], assigned=True)) == "A5"  # only parked deals, though a rep owns it
     assert tiers.account_tier(A(stages=["cold", "closed_lost"])) == "A5" and tiers.account_tier(A()) == "A4"
 
@@ -94,10 +94,15 @@ def test_apply_is_refused_without_every_condition_and_batches_never_pass_25():
     import argparse
 
     base = dict(i_have_rakeshs_word=True, started_by="a@b.c", tier="A1", ceiling=100.0)
+    base["command"] = "accounts"
     for bad in ({"i_have_rakeshs_word": False}, {"started_by": ""}, {"tier": ""}, {"ceiling": 0.0}):
         with pytest.raises(SystemExit):
             cli.refuse_unless_ready(argparse.Namespace(**{**base, **bad}))
     cli.refuse_unless_ready(argparse.Namespace(**base))
+    for bad_phases in ("", "all", "4"):
+        with pytest.raises(SystemExit):  # run-all names its phases, never "all"
+            cli.refuse_unless_ready(argparse.Namespace(**{**base, "command": "run-all", "tier": "", "phases": bad_phases}))
+    cli.refuse_unless_ready(argparse.Namespace(**{**base, "command": "run-all", "tier": "", "phases": "1,2,3"}))
     assert cli.chosen_tiers("A2, a1", tiers.ACCOUNT_RUN_ORDER) == ["A1", "A2"]  # always the tool's order
     for bad in ("", "all", "A9", "P1"):
         with pytest.raises(SystemExit):
@@ -193,9 +198,10 @@ async def test_the_dry_run_reads_the_real_tables_and_changes_nothing(tool, tmp_p
     assert [f.partner for f in planned["A2"] if f.domain == "partnerco.example"] == [True]
     out = tmp_path / "plan.csv"
     rows = cli.print_plan("accounts", planned, skipped, lambda _r: tiers.ACCOUNT_PRICE)
-    cli.write_csv(str(out), "accounts", planned)
+    cli.write_csv(str(out), {"A": planned})
     table = list(csv.DictReader(out.open()))
-    assert {"tier", "id", "name_or_domain", "asks", "worst_case_credits", "workspace", "motion"} == set(table[0]) and any(r["workspace"] == "partner" for r in table)
+    assert {"phase", "track", "tier", "id", "name_or_domain", "asks", "worst_case_credits", "workspace", "motion"} == set(table[0]) and any(r["workspace"] == "partner" for r in table)
+    assert {r["phase"] for r in table if r["tier"] == "A2"} == {"1"} and all(r["track"] == "A" for r in table)
     assert next(r for r in rows if r["tier"] == "A2")["credits_worst_case"] == 4.0
     assert (await tool.get(AccountRecord, live_co)).employee_count is None  # a plan writes nothing
 

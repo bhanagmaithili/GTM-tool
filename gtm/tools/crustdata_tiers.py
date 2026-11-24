@@ -1,9 +1,10 @@
 """Who goes to Crustdata, and in what order (Rakesh's priority order, 24 Nov 2026: /data/handover/CRUSTDATA-CONTRACT-24NOV.md). Reads only; writes nothing.
 
 ACCOUNTS (one company call each; research and intent signals come from the same answer). Each account lands in the FIRST tier that fits:
-  A1 prospects in an ACTIVE or queued campaign   A2 a deal in a LIVE stage (a partner account: any open deal)   A4 not a fit / do-not-contact / on hold (by status or deal)
-  A5 its only open deals are in a PARKED stage (cold, reprospect, backlog, nurture, churned)   A3 assigned to an AE or SDR   A4 everything else sourced (backlog, marketing leads, imports)
-The tiers RUN in the order A1, A2, A3, A4, A5. Inside a tier an account with no motion goes first.
+  A1 prospects in an ACTIVE or queued campaign   A2 a deal in a LIVE stage (a partner account: any open deal)   A5 NOT A FIT / do-not-contact (by status or deal), LAST
+  A4 ON HOLD (a deal on hold)   A5 its only open deals are in a PARKED stage (cold, reprospect, backlog, nurture, churned)   A3 assigned to an AE or SDR   A4 everything else sourced (backlog, marketing leads, imports)
+The tiers RUN in the order A1, A2, A3, A4, A5 (A1 to A4 in phase 1, A5 in phase 3). Inside a tier an account with no motion goes first.
+TRACK F (find people): an account that is not do-not-contact and has 3 or fewer prospects is looked up for up to 5, in the same A-order, in phase 2.
 PROSPECTS, first tier that fits: P1 in an active or queued sequence, P2 the account has an open deal, P6 the account is not a fit / do-not-contact / closed-lost only or the person is do-not-contact,
 P3 owned by a rep, P4 everything else (P4 and P5 are one tier). RUN order: P1, P2, P3, P4, T, P6. T = people Apollo answered 'none' for in the last 30 days (still missing that field): asked in their own tier
 when that comes earlier, otherwise here, before P6; a person asked before is skipped by the RECHECK rule, so nobody is asked twice.
@@ -28,7 +29,6 @@ ACCOUNT_RUN_ORDER = ("A1", "A2", "A3", "A4", "A5")
 PROSPECT_RUN_ORDER = ("P1", "P2", "P3", "P4", "T", "P6")
 CLOSED = frozenset({"closed_won", "closed_lost", "p_lost"})
 PARKED = frozenset({"cold", "reprospect", "backlog", "nurture", "churned"})
-HELD = frozenset({"not_a_fit", "on_hold"})
 ACCOUNT_PRICE = 2.0  # credits per matched company (worst case: every one matches)
 SEARCH_PRICE, EMAIL_PRICE, PHONE_PRICE = 0.13, 1.0, 2.0  # worst case per person: a name search, a business email, a phone
 
@@ -46,6 +46,9 @@ class AccountFacts:
     motion: str | None
     fetched_at: str | None  # when Crustdata was last asked about it (enrichment_sources["crustdata"].fetched_at)
     name: str = ""
+    prospects: int = 0  # contacts of the account
+    personas: Any = None  # the account's own research personas (sourcing_accounts.research["personas"])
+    found_at: str | None = None  # when people were last looked for (enrichment_sources["crustdata_find"].fetched_at)
 
     def open_stages(self) -> list[str]:
         return [stage for stage in self.stages if stage not in CLOSED]
@@ -57,7 +60,9 @@ def account_tier(f: AccountFacts) -> str:
         return "A1"
     if live:
         return "A2"
-    if f.account_status in ("not_a_fit", "dnd") or f.do_not_target or any(stage in HELD for stage in f.stages):
+    if f.account_status in ("not_a_fit", "dnd") or f.do_not_target or "not_a_fit" in f.stages:
+        return "A5"  # not a fit and do-not-contact accounts go last
+    if "on_hold" in f.stages:
         return "A4"
     if f.open_stages() and all(stage in PARKED for stage in f.open_stages()):
         return "A5"
@@ -110,7 +115,9 @@ SELECT c.id, c.name, c.domain, c.account_status, c.assigned_to_id IS NOT NULL AS
   EXISTS (SELECT 1 FROM enrollments e JOIN contacts p ON p.id = e.contact_id WHERE p.company_id = c.id AND e.status IN ('active', 'queued')) AS active_sequence,
   COALESCE((SELECT array_agg(d.stage) FROM deals d WHERE d.company_id = c.id AND d.deleted_at IS NULL), '{}') AS stages,
   COALESCE((SELECT bool_or(d.do_not_target) FROM deals d WHERE d.company_id = c.id AND d.deleted_at IS NULL), false) AS dnt,
-  c.enrichment_sources -> 'crustdata' ->> 'fetched_at' AS fetched_at
+  c.enrichment_sources -> 'crustdata' ->> 'fetched_at' AS fetched_at, c.enrichment_sources -> 'crustdata_find' ->> 'fetched_at' AS found_at,
+  (SELECT count(*) FROM contacts p WHERE p.company_id = c.id) AS prospect_count,
+  (SELECT s.research -> 'personas' FROM sourcing_accounts s WHERE s.company_id = c.id AND s.is_test IS NOT TRUE ORDER BY s.updated_at DESC LIMIT 1) AS personas
 FROM companies c WHERE c.deleted_at IS NULL AND c.merged_into_id IS NULL AND c.domain NOT LIKE :unresolved
 """
 
@@ -119,7 +126,8 @@ async def account_facts(session: AsyncSession) -> list[AccountFacts]:
     rows = (await session.execute(text(_ACCOUNTS), {"unresolved": f"%{UNRESOLVED_DOMAIN_SUFFIX}"})).mappings().all()
     return [
         AccountFacts(id=r["id"], name=r["name"], domain=r["domain"], partner=r["partner"], active_sequence=r["active_sequence"], stages=list(r["stages"] or []), do_not_target=bool(r["dnt"]),
-                     account_status=r["account_status"], assigned=r["assigned"], motion=(r["partner_motion"] if r["partner"] and not r["motion"] else r["motion"]), fetched_at=r["fetched_at"])
+                     account_status=r["account_status"], assigned=r["assigned"], motion=(r["partner_motion"] if r["partner"] and not r["motion"] else r["motion"]), fetched_at=r["fetched_at"],
+                     prospects=int(r["prospect_count"] or 0), personas=r["personas"], found_at=r["found_at"])
         for r in rows
         if (r["domain"] or "").strip()
     ]  # fmt: skip
@@ -204,3 +212,35 @@ def third_source_people(facts: list[PersonFacts], *, force: bool = False) -> lis
 
 def summary_rows(tiers: dict[str, list[Any]], cost: Any) -> list[dict[str, Any]]:
     return [{"tier": name, "count": len(rows), "credits_worst_case": round(sum(cost(row) for row in rows), 2)} for name, rows in tiers.items()]
+
+
+TARGET = 5
+FIND_UP_TO = 3  # an account with this many prospects or fewer is looked up for more
+SEARCH_RESULT_PRICE = 0.23  # a search result with the experience filter and field (0.03 + 0.1 + 0.1)
+FIND_LIMIT_FACTOR = 3  # results asked for per prospect still missing, so duplicates and wrong people can be dropped
+
+
+def find_slots(f: AccountFacts) -> int:
+    return max(0, TARGET - f.prospects)
+
+
+def find_search_limit(f: AccountFacts) -> int:
+    return min(25, find_slots(f) * FIND_LIMIT_FACTOR)
+
+
+def find_cost(f: AccountFacts, with_phone: bool = False) -> float:
+    """The most one account's find can cost: the search results asked for, then a business email (and a phone if asked) for each person kept."""
+    return round(find_search_limit(f) * SEARCH_RESULT_PRICE + find_slots(f) * (EMAIL_PRICE + (PHONE_PRICE if with_phone else 0.0)), 2)
+
+
+def plan_find(facts: list[AccountFacts], now: datetime, *, force: bool = False) -> dict[str, list[AccountFacts]]:
+    """Track F: accounts (not do-not-contact) with 3 or fewer prospects, by the account tier order, no motion first. One looked up inside RECHECK days is left out."""
+    tiers: dict[str, list[AccountFacts]] = {name: [] for name in ACCOUNT_RUN_ORDER}
+    for f in facts:
+        if f.account_status == "dnd" or f.prospects > FIND_UP_TO or not find_slots(f):
+            continue
+        if force or not rechecked(f.found_at, now):
+            tiers[account_tier(f)].append(f)
+    for rows in tiers.values():
+        rows.sort(key=lambda f: (bool((f.motion or "").strip()), f.name.lower()))
+    return tiers

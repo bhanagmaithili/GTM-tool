@@ -28,6 +28,7 @@ from gtm.platform.db import get_session_factory
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 from gtm.tools import crustdata_journal as journal
+from gtm.tools.crustdata_limits import Ledger
 from gtm.tools.crustdata_tiers import ACCOUNT_PRICE, AccountFacts, PersonFacts, person_cost
 
 ACCOUNT_PRIOR = ("industry", "employee_count", "headquarters", "description", "funding_stage", "tech_stack", "arr_estimate", "motion")
@@ -58,32 +59,43 @@ def _chunks(rows: list[Any], size: int) -> list[list[Any]]:
     return [rows[i : i + size] for i in range(0, len(rows), size)]
 
 
-def _blocked(spent: float, worst: float, ceiling: float, balance: float | None) -> str | None:
-    if spent + worst > ceiling:
-        return f"the ceiling would be passed: {spent:g} spent + {worst:g} worst case for the next batch > {ceiling:g}"
+def _balance_short(balance: float | None, worst: float) -> str | None:
     if balance is not None and balance < worst:
         return f"Crustdata's balance is {balance:g}, under the {worst:g} the next batch could cost"
     return None
 
 
-async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str], *, size: int, ceiling: float, started_by: str, path: str | None, make_client: ClientFactory = CrustdataClient, technographics: bool = False) -> int:
+async def _gate(ledger: Ledger, client: CrustdataClient, worst: float) -> str | None:
+    """Set the batch's worst case aside in the shared ledger and check the live balance; None means go. A refusal gives the credits back."""
+    if why := ledger.reserve(worst):
+        return why
+    if why := _balance_short(await _balance(client), worst):
+        ledger.settle(worst, 0.0)
+        return why
+    return None
+
+
+async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str], *, size: int, ceiling: float, started_by: str, path: str | None, make_client: ClientFactory = CrustdataClient, technographics: bool = False, ledger: Ledger | None = None, client: CrustdataClient | None = None) -> int:
     """Ask Crustdata for each account (25 domains a request), write what comes back, a motion where there is none (Sales only), and the intent signals. Returns 0 on a clean stop or finish, 1 on an error stop."""
     user_id, key = await _start(started_by, path)
-    client = make_client(key)
+    client = client or make_client(key)
+    ledger = ledger or Ledger(ceiling)
     source = CrustdataSource(client, technographics=technographics)
     done = journal.done_ids(path) if path else set()
-    journal.write(path, {"event": "start", "kind": "accounts", "tiers": {t: len(tiers[t]) for t in order}, "ceiling": ceiling, "by": started_by, "balance": await _balance(client)})
+    journal.write(path, {"event": "start", "kind": "accounts", "tiers": {t: len(tiers[t]) for t in order}, "ceiling": ledger.ceiling, "by": started_by, "balance": await _balance(client)})
     for tier in order:
         for number, batch in enumerate(_chunks([f for f in tiers[tier] if str(f.id) not in done], size), 1):
             worst = len(batch) * ACCOUNT_PRICE * (2 if technographics else 1)
-            balance = await _balance(client)
-            if why := _blocked(source.spent, worst, ceiling, balance):
+            if why := await _gate(ledger, client, worst):
                 journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
                 return 0
             before = source.spent
             try:
                 found = await source.enrich_many([f.domain for f in batch])
             except ProviderUnavailable as error:
+                ledger.settle(worst, source.spent - before)
+                if "out of credits" in str(error):
+                    ledger.halt(str(error))
                 journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": str(error)})
                 return 1
             matched = sum(1 for f in batch if found.get(normalize_domain(f.domain)))
@@ -99,7 +111,8 @@ async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str],
                         line = {"outcome": "error", "why": type(error).__name__}
                     journal.write(path, {"event": "unit", "kind": "account", "tier": tier, "id": str(f.id), "domain": f.domain, **line})
                 await session.commit()
-            journal.write(path, {"event": "batch", "tier": tier, "batch": number, "accounts": len(batch), "matched": matched, "credits": round(source.spent - before, 2), "spent_total": round(source.spent, 2)})
+            ledger.settle(worst, source.spent - before)
+            journal.write(path, {"event": "batch", "tier": tier, "batch": number, "accounts": len(batch), "matched": matched, "credits": round(source.spent - before, 2), "spent_total": round(ledger.spent, 2)})
             if errors > journal.MAX_ERRORS or errors / len(batch) > journal.MAX_ERROR_SHARE:
                 journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": f"{errors} of {len(batch)} accounts failed to write"})
                 return 1
@@ -131,17 +144,18 @@ async def _write_account(session: Any, f: AccountFacts, facts: Any, user_id: uui
     return {"outcome": "found", "changed": changed, "motion_set": motion, "note": note, "signals": [str(s) for s in signals], "prior": prior}
 
 
-async def apply_people(rows: list[tuple[PersonFacts, set[str]]], tier: str, *, size: int, ceiling: float, started_by: str, path: str | None, force: bool = False, pause: float = 2.0, make_client: ClientFactory = CrustdataClient, spent_before: float = 0.0) -> tuple[int, float]:
+async def apply_people(rows: list[tuple[PersonFacts, set[str]]], tier: str, *, size: int, ceiling: float, started_by: str, path: str | None, force: bool = False, pause: float = 2.0, make_client: ClientFactory = CrustdataClient, ledger: Ledger | None = None, client: CrustdataClient | None = None) -> tuple[int, float]:
     """Ask Crustdata for each person's missing fields (contact data for 25 LinkedIn addresses in one request), through the same fill the chain uses. Returns (exit code, credits this call spent)."""
     user_id, key = await _start(started_by, path)
-    client = make_client(key)
+    client = client or make_client(key)
+    ledger = ledger or Ledger(ceiling)
     source = CrustdataPeople(client)
     done = journal.done_ids(path) if path else set()
     todo = [(f, w) for f, w in rows if str(f.id) not in done]
-    journal.write(path, {"event": "start", "kind": "prospects", "tier": tier, "people": len(todo), "ceiling": ceiling, "by": started_by, "balance": await _balance(client)})
+    journal.write(path, {"event": "start", "kind": "prospects", "tier": tier, "people": len(todo), "ceiling": ledger.ceiling, "by": started_by, "balance": await _balance(client)})
     for number, batch in enumerate(_chunks(todo, size), 1):
         worst = sum(person_cost(f, w) for f, w in batch)
-        if why := _blocked(spent_before + source.spent, worst, ceiling, await _balance(client)):
+        if why := await _gate(ledger, client, worst):
             journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
             return 0, source.spent
         before, started = source.spent, utc_now_naive()
@@ -163,8 +177,11 @@ async def apply_people(rows: list[tuple[PersonFacts, set[str]]], tier: str, *, s
             await session.commit()
             rows_now = (await session.execute(select(ProviderCallRecord.outcome).where(ProviderCallRecord.provider == "crustdata", ProviderCallRecord.at >= started, ProviderCallRecord.contact_id.in_([f.id for f, _ in batch])))).scalars().all()
         calls, errors, mismatches = len(rows_now), sum(1 for o in rows_now if o in ("error", "out_of_credits")), sum(1 for o in rows_now if o == "mismatch")
-        journal.write(path, {"event": "batch", "tier": tier, "batch": number, "people": len(batch), "calls": calls, "errors": errors, "mismatches": mismatches, "credits": round(source.spent - before, 2), "spent_total": round(spent_before + source.spent, 2)})
+        ledger.settle(worst, source.spent - before)
+        journal.write(path, {"event": "batch", "tier": tier, "batch": number, "people": len(batch), "calls": calls, "errors": errors, "mismatches": mismatches, "credits": round(source.spent - before, 2), "spent_total": round(ledger.spent, 2)})
         if why := journal.stop_reason(calls, errors, mismatches, source.out_of_credits or "out_of_credits" in rows_now):
+            if source.out_of_credits or "out_of_credits" in rows_now:
+                ledger.halt(why)
             journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
             return 1, source.spent
     journal.write(path, {"event": "done", "tier": tier, "credits": round(source.spent, 2)})

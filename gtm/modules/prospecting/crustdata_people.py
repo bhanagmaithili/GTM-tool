@@ -14,7 +14,7 @@ from gtm.modules.prospecting.sources import ProviderUnavailable
 from gtm.modules.prospects.commands import PersonFacts
 
 # What Crustdata's documentation says each call costs, used only when a reply carries no X-Credits-Used.
-PRICE = {"search": 0.13, "identify": 1.0, "contact_email": 1.0, "contact_phone": 2.0, "enrich": 1.0}
+PRICE = {"search": 0.13, "search_result": 0.23, "identify": 1.0, "contact_email": 1.0, "contact_phone": 2.0, "enrich": 1.0}
 _URL = "social_handles.professional_network_identifier.profile_url"
 _FIELDS = ["basic_profile.name", "basic_profile.first_name", "basic_profile.last_name", "basic_profile.headline", "experience.employment_details.current.title", _URL]
 _VERIFIED = {"deliverable", "verified", "valid"}
@@ -113,6 +113,34 @@ class CrustdataPeople:
         data, share = self._contact.pop(url)
         self.spent += share
         return data
+
+    async def find_people(self, domain: str, titles: list[str], limit: int) -> list[PersonFacts]:
+        """People who work at ``domain`` now with one of ``titles`` (people search, 0.03 a result plus the 0.1 experience charges): name, title and LinkedIn address, no contact data yet.
+        Raises ProviderUnavailable when Crustdata refused, ran out of credits or couldn't be reached."""
+        current = "experience.employment_details.current"
+        conditions: list[dict[str, Any]] = [{"field": f"{current}.company_website_domain", "type": "=", "value": domain}]
+        if titles:
+            conditions.append({"op": "or", "conditions": [{"field": f"{current}.title", "type": "(.)", "value": title} for title in titles]})
+        try:
+            reply = await self._client.person_search({"op": "and", "conditions": conditions}, fields=_FIELDS, limit=max(1, min(limit, 25)))
+        except CrustdataError as error:
+            self.out_of_credits = error.out_of_credits
+            raise ProviderUnavailable(str(error)) from None
+        profiles = [p for p in (reply.data.get("profiles") if isinstance(reply.data, dict) else None) or [] if isinstance(p, dict)]
+        self._charge(reply.credits, PRICE["search_result"] * len(profiles))
+        found = [facts_from_crustdata(p) for p in profiles]
+        return [f for f in found if f.first_name and f.linkedin_url]
+
+    async def contact_facts(self, url: str, want: frozenset[str]) -> PersonFacts | None:
+        """Business email (and phone when wanted) for one LinkedIn address, from the batch fetched ahead (``prefetch_contacts``) or one request. None when Crustdata has nothing or this key may not."""
+        if not want & {"email", "phone"} or "contact" in self.denied:
+            return None
+        try:
+            data = await self._contact_of(url, want)
+        except CrustdataError as error:
+            self.out_of_credits = error.out_of_credits
+            raise ProviderUnavailable(str(error)) from None
+        return facts_from_crustdata(data) if isinstance(data, dict) else None
 
     async def _identify(self, email: str) -> dict[str, Any] | None:
         reply = await self._client.person_identify(emails=[email])

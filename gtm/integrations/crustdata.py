@@ -88,14 +88,20 @@ class CrustdataClient:
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         max_retries: int = MAX_RETRIES,
+        throttle: Callable[[str], Awaitable[None]] | None = None,
+        observe: Callable[[str, httpx.Headers], None] | None = None,
     ) -> None:
         self._headers = {"Authorization": f"Bearer {token}", "x-api-version": API_VERSION, "content-type": "application/json", "accept": "application/json"}
         self._timeout, self._transport, self._sleep, self._max_retries = timeout, transport, sleep, max_retries
+        # A backfill running several tracks at once shares one client: ``throttle(path)`` waits for that endpoint's turn before each request, ``observe(path, headers)`` sees every answer's rate-limit headers.
+        self._throttle, self._observe = throttle, observe
 
     async def _send(self, method: str, path: str, body: dict[str, Any] | None = None, params: dict[str, str] | None = None) -> Reply:
         attempt = 0
         async with httpx.AsyncClient(base_url=BASE_URL, headers=self._headers, timeout=self._timeout, transport=self._transport) as http:
             while True:
+                if self._throttle is not None:
+                    await self._throttle(path)
                 try:
                     response = await http.request(method, path, json=body, params=params)
                 except httpx.HTTPError:
@@ -104,6 +110,8 @@ class CrustdataClient:
                         await self._sleep(_wait_default(attempt))
                         continue
                     raise CrustdataError(502, "Couldn't reach Crustdata. Try again shortly.") from None
+                if self._observe is not None:
+                    self._observe(path, response.headers)
                 if response.status_code in (429, 503) and attempt < self._max_retries:
                     attempt += 1
                     await self._sleep(_wait(response, attempt))
