@@ -1,7 +1,7 @@
 """Events logistics: a section of an event's Logistics tab can be marked Not Applicable.
 
 Revision ID: 916
-Revises: 911
+Revises: 913
 Create Date: 2026-11-24
 
 Schema only, additive, reversible, no backfill, no seed, no switch:
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "916"
-down_revision = "911"
+down_revision = "913"
 branch_labels = None
 depends_on = None
 
