@@ -33,7 +33,7 @@ from gtm.modules.prospects.schemas import (
 )
 from gtm.modules.prospects.vocabulary import ENTITY
 from gtm.modules.sequences.rules import can_be_emailed, never
-from gtm.platform import picklists, workspace
+from gtm.platform import picklists
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
@@ -153,7 +153,7 @@ async def list_prospects(session: AsyncSession, filters: ProspectFilters, sort: 
     items = []
     enrolled = await campaigns.current_for(session, [row[0].id for row in rows])
     fit = await domain_fit.lookup(session, {row[0].company_id for row in rows})
-    in_partnerships = workspace.current() == workspace.PARTNER
+    in_partnerships = assigned.in_partnerships()
     partner_dates = await assigned.partner_dates(session, {row[0].company_id for row in rows})
     for p, name, domain, aliases, status, owner, sdr, calls, touched, worked_out, account_origin, account_channel, account_events in rows:
         account = AccountRef(id=p.company_id, name=name, domain=domain, status=status, lead_origin=account_origin, marketing_channel=account_channel, events=list(account_events or [])) if p.company_id and name else None

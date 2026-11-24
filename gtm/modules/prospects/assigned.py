@@ -17,13 +17,17 @@ from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.platform import workspace
 
 
+def in_partnerships() -> bool:
+    return workspace.current() in (workspace.PARTNER,)
+
+
 def _partner_row() -> Select:
-    return select(W.assigned_at).where(W.company_id == P.company_id, W.workspace == workspace.PARTNER).scalar_subquery()
+    return select(W.assigned_at).where(W.company_id == P.company_id, W.workspace.in_([workspace.PARTNER])).scalar_subquery()
 
 
 def assigned_expr() -> ColumnElement:
     """The date to filter and sort by, in the workspace being worked."""
-    return _partner_row() if workspace.current() == workspace.PARTNER else P.assigned_at
+    return _partner_row() if in_partnerships() else P.assigned_at
 
 
 def since(stmt: Select, moment: datetime | None) -> Select:
@@ -33,7 +37,7 @@ def since(stmt: Select, moment: datetime | None) -> Select:
 async def partner_dates(session: AsyncSession, company_ids: set[uuid.UUID | None]) -> dict[uuid.UUID, datetime | None]:
     """The partner rows' dates for the companies on a page (empty outside Partnerships)."""
     ids = {c for c in company_ids if c}
-    if workspace.current() != workspace.PARTNER or not ids:
+    if not in_partnerships() or not ids:
         return {}
-    rows = await session.execute(select(W.company_id, W.assigned_at).where(W.company_id.in_(ids), W.workspace == workspace.PARTNER))
+    rows = await session.execute(select(W.company_id, W.assigned_at).where(W.company_id.in_(ids), W.workspace.in_([workspace.PARTNER])))
     return {company: at for company, at in rows.all()}
