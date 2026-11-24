@@ -341,3 +341,38 @@ async def test_a_companys_deals_are_read_on_its_own_side_only(tool):  # noqa: F8
         person = next(p for p in await tiers.person_facts(session, NOW) if p.id == people)
     assert facts["both.example"].stages == [] and facts["plain.example"].stages == []
     assert tiers.account_tier(facts["both.example"]) == "A4" and person.account_open_deal is False
+
+
+async def test_a_refused_or_malformed_domain_is_stamped_and_journalled_and_the_run_goes_on(tool, tmp_path):  # noqa: F811
+    boss, live_co, unmatched, partner = await _accounts(tool)
+    refused = await make_account(tool, name="Refused Co", domain="refuse.example")
+    malformed = await make_account(tool, name="Malformed Co", domain="not a domain")
+    await tool.execute(text("UPDATE companies SET assigned_to_id = (SELECT id FROM users LIMIT 1) WHERE id IN (:a, :b)"), {"a": refused, "b": malformed})
+    await tool.commit()
+    planned, _ = await _plan(tool)
+    assert cli.REJECTED["A"] == 1 and "not a domain" not in {f.domain for rows in planned.values() for f in rows}  # counted in the plan, never planned
+    assert refused in {f.id for rows in planned.values() for f in rows}
+
+    def answers_with_refusal(domains):
+        return answers(domains)
+
+    class Refusing(Crust):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/company/enrich" and "refuse.example" in json.loads(request.content)["domains"]:
+                self.seen.append(request)
+                return httpx.Response(422, json={"error": {"type": "invalid_request", "message": "bad"}})
+            return super().__call__(request)
+
+    path = str(tmp_path / "r.jsonl")
+    crust = Refusing(companies=answers_with_refusal)
+    order = [t for t in tiers.ACCOUNT_RUN_ORDER if planned[t]]
+    code = await apply.apply_accounts(planned, order, size=25, ceiling=1000, started_by="boss@beacon.test", path=path, make_client=crust.factory(), first_batch=25)
+    assert code == 0  # one bad domain did not stop the run
+    stamp = (await tool.get(AccountRecord, refused, populate_existing=True)).enrichment_sources["crustdata"]
+    assert stamp["matched"] is False and stamp["refused"] is True and stamp["reason"] == "Crustdata refused this domain" and stamp["fetched_at"]
+    events = journal.read(path)
+    assert any(e["event"] == "unit" and e["id"] == str(refused) and e["outcome"] == "refused" for e in events)
+    assert any("refuse.example" in e.get("refused", []) for e in events if e["event"] == "batch")
+    assert (await tool.get(AccountRecord, live_co, populate_existing=True)).employee_count == 416  # the others in the same tier were written
+    again, skipped = await _plan(tool)
+    assert refused not in {f.id for rows in again.values() for f in rows}  # RECHECK holds the refused domain back

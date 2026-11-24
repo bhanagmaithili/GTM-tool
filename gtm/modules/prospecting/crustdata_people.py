@@ -7,6 +7,7 @@ Every credit the calls were charged is added to ``spent`` (the X-Credits-Used he
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from gtm.integrations.crustdata import MAX_BATCH, CrustdataClient, CrustdataError
@@ -84,6 +85,7 @@ class CrustdataPeople:
         self.denied: set[str] = set()  # endpoints this key was refused on ("contact")
         self.out_of_credits = False  # the last refusal was a 402: the account has no credits left
         self.denied_paths: set[str] = set()  # people-search field paths this key was refused on, left out of every later search
+        self.refused_urls: set[str] = set()  # LinkedIn addresses Crustdata itself refused as malformed (found by splitting a refused request)
         self.denied_enrich: set[str] = set()  # person-enrich field groups refused ("contact": no business email through person enrich)
         self.shares: dict[str, float] = {}  # profile URL -> that person's share of a person-enrich request's credits
         self._contact: dict[str, tuple[dict[str, Any] | None, float]] = {}  # profile URL -> (that person's contact data or None, their share of the batch's credits)
@@ -189,6 +191,8 @@ class CrustdataPeople:
             if not found and email:
                 found = await self._identify(email) or {}
         except CrustdataError as error:
+            if error.status in (400, 422):
+                return None  # a name, domain or email Crustdata won't take: nobody is found for this person, and the rest of the batch goes on
             self.out_of_credits = error.out_of_credits
             raise ProviderUnavailable(str(error)) from None
         return found or None
@@ -198,8 +202,15 @@ class CrustdataPeople:
         With ``contact`` the request also asks the ``contact`` field (+1 credit a person): business emails, and phone numbers when Crustdata has them, through this endpoint although the contact endpoint itself is not allowed.
         A field group refused (403) is dropped and remembered, and the request is asked again. Each matched person's share of what the request was charged is kept in ``shares``."""
         wanted = list(dict.fromkeys(u for u in urls if u))[:MAX_BATCH]
+        self.refused_urls = set()
+        out: dict[str, dict[str, Any] | None] = {}
+        await self._enrich_into(wanted, contact, out)
+        return out
+
+    async def _enrich_into(self, wanted: list[str], contact: bool, out: dict[str, dict[str, Any] | None]) -> None:
+        """One request for these addresses; when it is refused as malformed (400 or 422) it is split in halves, then single addresses, so the one Crustdata won't take is found (``refused_urls``) and the rest are answered."""
         if not wanted:
-            return {}
+            return
         reply = None
         while reply is None:
             groups = ["basic_profile", "experience", *(["contact"] if contact else [])]
@@ -207,6 +218,15 @@ class CrustdataPeople:
             try:
                 reply = await self._client.person_enrich(wanted, fields=groups)
             except CrustdataError as error:
+                if error.status in (400, 422):
+                    if len(wanted) == 1:
+                        self.refused_urls.add(wanted[0])
+                        out[wanted[0]] = None
+                        return
+                    middle = len(wanted) // 2
+                    await self._enrich_into(wanted[:middle], contact, out)
+                    await self._enrich_into(wanted[middle:], contact, out)
+                    return
                 refused = ({n.split(".")[0] for n in error.denied_fields} & set(groups)) if error.status == 403 else set()
                 if refused and set(groups) - refused:
                     self.denied_enrich |= refused  # one group refused: asked again without it, and not tried again
@@ -214,15 +234,16 @@ class CrustdataPeople:
                 self.out_of_credits = error.out_of_credits
                 raise ProviderUnavailable(str(error)) from None
         rows = {_key(str(r.get("matched_on"))): r for r in reply.data if isinstance(r, dict)} if isinstance(reply.data, list) else {}
-        out: dict[str, dict[str, Any] | None] = {}
+        answered: dict[str, dict[str, Any] | None] = {}
         for url in wanted:
             row = rows.get(_key(url)) or {}
             match = _first(row.get("matches")) if row.get("match_status", "matched") == "matched" else None
             data = (match or {}).get("person_data")
-            out[url] = data if isinstance(data, dict) else None
-        hits = sum(1 for d in out.values() if d is not None)
+            answered[url] = data if isinstance(data, dict) else None
+        out.update(answered)
+        hits = sum(1 for d in answered.values() if d is not None)
         total = reply.credits if reply.credits is not None else hits * (PRICE["enrich"] + (PRICE["enrich_contact"] if "contact" in groups else 0.0))
-        for url, data in out.items():
+        for url, data in answered.items():
             self.shares[url] = total / hits if data is not None and hits else 0.0
         self.spent += total
         return out
@@ -262,6 +283,14 @@ class CrustdataPeople:
                 got = facts_from_crustdata(data)
                 facts = PersonFacts(**{**facts.__dict__, "email": got.email, "email_verified": got.email_verified, "phone": got.phone, "provider_id": facts.provider_id or got.provider_id})
         return PersonFacts(**{**facts.__dict__, "linkedin_url": url}) if (facts.linkedin_url or facts.email or facts.phone or found) else None
+
+
+_PROFILE_URL = re.compile(r"^(https?://)?([a-z0-9-]+\.)*linkedin\.com/in/[^/?#\s]+/?([?#].*)?$", re.IGNORECASE)
+
+
+def valid_profile_url(url: str | None) -> bool:
+    """A LinkedIn person's profile address (/in/...); a company page, a Sales Navigator link or free text is not."""
+    return bool(_PROFILE_URL.match((url or "").strip()))
 
 
 def _key(url: str) -> str:

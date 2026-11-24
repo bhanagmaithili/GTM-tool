@@ -165,3 +165,47 @@ async def test_a_person_with_only_an_email_is_identified_then_enriched_and_a_dif
     assert (await tool.get(ProspectRecord, other, populate_existing=True)).linkedin_url is None  # the identity guard: a profile of someone else is never written
     log = {(cid, outcome) for cid, outcome in (await tool.execute(text("SELECT contact_id, outcome FROM enrichment_provider_calls WHERE provider = 'crustdata' AND field = 'profile'"))).all()}
     assert (ada, "found") in log and (other, "mismatch") in log
+
+
+def test_only_a_profile_address_is_a_profile_address():
+    from gtm.modules.prospecting.crustdata_people import valid_profile_url
+
+    assert valid_profile_url("https://www.linkedin.com/in/ada-lovelace/") and valid_profile_url("linkedin.com/in/ada") and valid_profile_url("https://uk.linkedin.com/in/ada?x=1")
+    assert not any(valid_profile_url(u) for u in ("https://www.linkedin.com/company/acme", "https://www.linkedin.com/sales/people/ABC", "ada lovelace", "", None, "https://example.com/in/ada"))
+
+
+async def test_a_malformed_address_or_no_name_is_left_out_of_the_plan_and_counted(tool):  # noqa: F811
+    await make_user(tool, role="ceo", email="boss@beacon.test")
+    co = await make_account(tool, name="Acme", domain="acme.com")
+    common = dict(assigned_to_id=None, do_not_contact=False, prospect_status="ready", phone=None, title="VP")
+    await make_prospect(tool, co, first_name="Co", last_name="Page", linkedin_url="https://www.linkedin.com/company/acme", email="co@acme.com", **common)  # not a profile address
+    await make_prospect(tool, co, first_name="", last_name="", linkedin_url=None, email="none@acme.com", **common)  # nothing to search by
+    ok = await make_prospect(tool, co, first_name="Ada", last_name="Lovelace", linkedin_url=None, email="ada1@acme.com", **common)
+    await tool.commit()
+    planned, _ = await cli.people_plan(False, False)
+    assert [f.id for rows in planned.values() for f, _ in rows] == [ok] and cli.REJECTED["P"] == 2
+
+
+async def test_a_refused_address_in_a_batch_is_isolated_and_the_others_are_enriched(tool, tmp_path):  # noqa: F811
+    co, ada, grace, done = await _people(tool)
+    bad = await make_prospect(tool, co, first_name="Bad", last_name="Address", linkedin_url="https://www.linkedin.com/in/refuse-me", title=None, email="b@acme.com", phone=None, assigned_to_id=None, do_not_contact=False, prospect_status="ready")
+    await tool.commit()
+    planned, _ = await cli.people_plan(False, False)
+    server = enrich_server()
+    original = server.enrich
+
+    class Picky(PeopleCrust):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/person/enrich" and any("refuse-me" in u for u in json.loads(request.content)["professional_network_profile_urls"]):
+                self.seen.append(request)
+                if len(json.loads(request.content)["professional_network_profile_urls"]) > 0:
+                    return httpx.Response(422, json={"error": {"type": "invalid_request", "message": "bad"}})
+            return super().__call__(request)
+
+    server.enrich = original
+    rows = [(f, w) for rows in planned.values() for f, w in rows]
+    code, _ = await apply.apply_people(rows, "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=str(tmp_path / "b.jsonl"), make_client=Picky(people=server).factory())
+    assert code == 0
+    assert (await tool.get(ProspectRecord, ada, populate_existing=True)).email == "ada@acme.com"  # the others were enriched
+    log = dict((await tool.execute(text("SELECT contact_id, reason FROM enrichment_provider_calls WHERE provider = 'crustdata' AND field = 'profile' AND outcome = 'none'"))).all())
+    assert log[bad] == "Crustdata refused this address"

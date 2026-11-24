@@ -37,11 +37,15 @@ RESERVE = 0.05  # run-all keeps 5% of the starting balance unspent
 SUBCOMMANDS = ("accounts", "prospects", "third-source", "find", "run-all")
 
 
+REJECTED: dict[str, int] = {}  # how many the last plan left out because they are malformed (a domain that isn't a hostname; a LinkedIn address that isn't a profile address, or no address and no name): never sent
+
+
 async def account_plans(force: bool) -> tuple[dict[str, list[Any]], dict[str, int], dict[str, list[Any]]]:
     """Track A's plan, what it skipped, and track F's plan: one read of the accounts."""
     async with get_session_factory()() as session:
         facts = await tiers.account_facts(session)
     now = utc_now_naive()
+    REJECTED["A"] = REJECTED["F"] = len(tiers.rejected_accounts(facts))
     planned = tiers.plan_accounts(facts, now, force=force)
     skipped = {name: sum(1 for f in facts if tiers.account_tier(f) == name) - len(planned[name]) for name in tiers.ACCOUNT_RUN_ORDER}
     return planned, skipped, tiers.plan_find(facts, now, force=force)
@@ -55,6 +59,7 @@ async def account_plan(force: bool) -> tuple[dict[str, list[Any]], dict[str, int
 async def people_plan(force: bool, third_only: bool, with_email: bool = True) -> tuple[dict[str, list[Any]], dict[str, int]]:
     async with get_session_factory()() as session:
         facts = await tiers.person_facts(session, utc_now_naive())
+    REJECTED["P"] = len(tiers.rejected_people(facts))
     if third_only:
         return {"T": tiers.third_source_people(facts, force=force, with_email=with_email)}, {"T": 0}
     return tiers.plan_people(facts, force=force, with_email=with_email)
@@ -73,6 +78,9 @@ def print_plan(kind: str, planned: dict[str, list[Any]], skipped: dict[str, int]
     for row in rows:
         print(f"{row['phase']:<7}{row['tier']:<6}{row['count']:>8}{skipped.get(row['tier'], 0):>28}{row['credits_worst_case']:>16}")
     print(f"{'total':<13}{sum(r['count'] for r in rows):>8}{sum(skipped.values()):>28}{round(sum(r['credits_worst_case'] for r in rows), 2):>16}")
+    if track in REJECTED:
+        what = "malformed LinkedIn address, or no address and no name" if track == "P" else "malformed domain"
+        print(f"Rejected locally ({what}), never sent: {REJECTED[track]}")
     return rows
 
 

@@ -187,3 +187,43 @@ async def test_only_the_best_confidence_match_per_domain_is_used_though_every_ma
     got = await source.enrich_many(["notion.so"])
     assert got["notion.so"].employee_count == 416  # the 0.99 match, not the first
     assert source.spent == 6.0 and source.reported is False  # three matches billed at 2 each when the answer didn't say
+
+
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [("https://www.Acme.COM/about?x=1", "acme.com"), ("ACME.com.", "acme.com"), ("  http://acme.co.uk:8080/p ", "acme.co.uk"), ("sub.acme-x.io", "sub.acme-x.io"), ("bücher.de", "xn--bcher-kva.de"),
+     ("acme", None), ("two words.com", None), ("", None), (None, None), ("acme..com", None), ("-bad.com", None), ("a_b.com", None), ("http://", None), ("x" * 70 + ".com", None)],
+)
+def test_a_domain_is_cleaned_to_a_hostname_or_never_sent(raw, clean):
+    from gtm.modules.prospecting.crustdata_company import clean_domain
+
+    assert clean_domain(raw) == clean
+
+
+def refusing_domains(*bad: str):
+    """Crustdata answering a batch that holds a domain it won't take with a 422 (a free call), and every other batch normally."""
+
+    class Refuser(Server):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            asked = json.loads(request.content)["domains"]
+            if any(d in bad for d in asked):
+                self.seen.append(request)
+                return httpx.Response(422, json={"error": {"type": "invalid_request", "message": f"bad domain KEY {asked}"}})
+            return super().__call__(request)
+
+    return Refuser
+
+
+async def test_a_batch_refused_as_malformed_is_split_until_the_offending_domain_is_found_and_the_rest_are_answered():
+    server = refusing_domains("refuse.example", "alsobad.example")()
+    source = server.source()
+    domains = ["a.com", "b.com", "refuse.example", "c.com", "d.com", "alsobad.example", "e.com", "not a domain", "f.com"]
+    got = await source.enrich_many(domains)
+    assert source.refused == {"refuse.example", "alsobad.example"} and source.rejected == {"not a domain"}  # one cleaned away locally, two found by splitting
+    assert {d for d, f in got.items() if f is not None} == {"a.com", "b.com", "c.com", "d.com", "e.com", "f.com"} and all(got[d] is None for d in source.refused)
+    assert "not a domain" not in got and len(server.seen) < 20  # a bounded number of calls, and only the refused ones were free
+    assert source.spent == 12.0  # six matched companies at 2; the refused calls cost nothing
+    clean = server.source()
+    assert (await clean.enrich_many(["a.com", "b.com"]))["a.com"] is not None and clean.refused == set()
+    with pytest.raises(ProviderUnavailable):
+        await Server(status=500).source().enrich_many(["a.com"])  # anything but a malformed-request refusal still stops the run, with a plain error

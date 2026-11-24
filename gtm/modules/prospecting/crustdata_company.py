@@ -36,6 +36,23 @@ def _employees(basic: dict[str, Any], headcount: dict[str, Any]) -> int | None:
     return int(found.group(1).replace(",", "")) if found else None  # only a range known: its lower end, so a motion is never set on a guess upwards
 
 
+_HOST = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def clean_domain(raw: Any) -> str | None:
+    """A domain as Crustdata takes it: lower case, no scheme, "www.", path, query, port or trailing dots; an international name as its ASCII (punycode) form. None for anything with spaces, no dot, or characters
+    a hostname can't hold: such a value is never sent (it would make a whole batch of 25 fail)."""
+    host = str(raw or "").strip().lower()
+    if not host or any(ch.isspace() for ch in host):
+        return None
+    host = normalize_domain(host).split("?")[0].split("#")[0].split("@")[-1].split(":")[0].strip(".")
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return None
+    return host if _HOST.match(host) else None
+
+
 def news_items(data: dict[str, Any]) -> list[dict[str, Any]]:
     """The newest few news items the answer carries, as {title, url, date}; the answer's own wording is read tolerantly (a list, or a dict holding one)."""
     block = data.get("news")
@@ -77,27 +94,49 @@ class CrustdataSource:
     def __init__(self, client: CrustdataClient, *, technographics: bool = False, fields: tuple[str, ...] = FIELDS) -> None:
         self._client = client
         self._fields = (*fields, "technographics") if technographics else fields
+        self.rejected: set[str] = set()  # domains cleaned away locally (malformed): never sent
+        self.refused: set[str] = set()  # domains Crustdata itself refused as malformed (found by splitting a refused batch)
         self.denied_groups: set[str] = set()  # field groups this key was refused on, left out of every later request
         self.spent = 0.0  # credits charged by this source's calls so far
         self.reported = True  # whether the last call's answer said what it charged (X-Credits-Used); when not, ``spent`` holds an estimate the caller replaces with the balance's change
 
     async def enrich_many(self, domains: list[str]) -> dict[str, CompanyFacts | None]:
-        """Up to 25 domains in one request. A domain Crustdata doesn't match (or matches to a company on a different domain) maps to None and costs nothing."""
-        wanted = list(dict.fromkeys(d for d in (normalize_domain(x) for x in domains) if d))
+        """Up to 25 domains in one request, each cleaned first (``clean_domain``; one that can't be is never sent and goes to ``rejected``). A domain Crustdata doesn't match maps to None and costs nothing.
+        When a request is refused as malformed (400 or 422) it is split in halves, then single domains, until the one(s) it can't take are found: they go to ``refused`` and the rest are answered as usual."""
+        self.rejected, self.refused, self.reported = set(), set(), True
+        wanted: list[str] = []
+        for raw in domains:
+            cleaned = clean_domain(raw)
+            if cleaned is None:
+                self.rejected.add(str(raw))
+            elif cleaned not in wanted:
+                wanted.append(cleaned)
+        found: dict[str, CompanyFacts | None] = {d: None for d in wanted}
+        await self._ask(wanted, found)
+        return found
+
+    async def _ask(self, wanted: list[str], found: dict[str, CompanyFacts | None]) -> None:
         if not wanted:
-            return {}
+            return
         reply = None
         while reply is None:
             try:
                 reply = await self._client.company_enrich(domains=wanted, fields=self._fields)
             except CrustdataError as error:
+                if error.status in (400, 422):
+                    if len(wanted) == 1:
+                        self.refused.add(wanted[0])  # the one domain Crustdata won't take
+                        return
+                    middle = len(wanted) // 2
+                    await self._ask(wanted[:middle], found)
+                    await self._ask(wanted[middle:], found)
+                    return
                 dropped = self._refused_groups(error)
                 if not dropped:
                     raise ProviderUnavailable(str(error)) from None  # the endpoint itself was refused, or something else: stop
                 self.denied_groups |= dropped  # one field group refused: the batch is asked again without it (a refused call is free), and the group is left out for the rest of the run
                 self._fields = tuple(g for g in self._fields if g not in dropped)
         rows = [r for r in reply.data if isinstance(r, dict)] if isinstance(reply.data, list) else []
-        found: dict[str, CompanyFacts | None] = {d: None for d in wanted}
         billed = 0  # every match is billed, though only the best one per domain is used
         for row in rows:
             asked = normalize_domain(str(row.get("matched_on") or ""))
@@ -106,9 +145,8 @@ class CrustdataSource:
             billed += len(candidates)
             if match is not None and asked in found:
                 found[asked] = facts_from_company(match["company_data"])
-        self.reported = reply.credits is not None
+        self.reported = self.reported and reply.credits is not None
         self.spent += reply.credits if reply.credits is not None else billed * (PER_RECORD + (TECH_EXTRA if "technographics" in self._fields else 0.0))
-        return found
 
     def _refused_groups(self, error: CrustdataError) -> set[str]:
         """The asked-for field groups a 403 refused: the ones it names, else technographics (the one group that needs a grant) if it was asked. Empty when the endpoint itself is refused or only basic_info is left."""
@@ -122,4 +160,4 @@ class CrustdataSource:
         raise ProviderUnavailable("Crustdata isn't used to search for new companies here.")
 
     async def enrich(self, domain: str) -> CompanyFacts | None:
-        return (await self.enrich_many([domain])).get(normalize_domain(domain))
+        return (await self.enrich_many([domain])).get(clean_domain(domain) or "")

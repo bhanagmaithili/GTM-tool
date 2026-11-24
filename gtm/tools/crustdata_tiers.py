@@ -14,6 +14,7 @@ Someone asked of Crustdata inside RECHECK days (a found, none, mismatch or kept 
 """
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -25,6 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.vocabulary import UNRESOLVED_DOMAIN_SUFFIX
 from gtm.modules.enrichment import providers
 from gtm.modules.intent.vocabulary import ACTIVE_STAGES as LIVE_STAGES
+from gtm.modules.prospecting.crustdata_company import clean_domain
+from gtm.modules.prospecting.crustdata_people import valid_profile_url
 
 ACCOUNT_RUN_ORDER = ("A1", "A2", "A3", "A4", "A5")
 PROSPECT_RUN_ORDER = ("P1", "P2", "P3", "P4", "T", "P6")
@@ -187,6 +190,8 @@ def plan_accounts(facts: list[AccountFacts], now: datetime, *, force: bool = Fal
     """Accounts to ask, by tier, no-motion first; the ones asked inside RECHECK days are left out (counted by the caller from ``skipped``)."""
     tiers: dict[str, list[AccountFacts]] = {name: [] for name in ACCOUNT_RUN_ORDER}
     for f in facts:
+        if clean_domain(f.domain) is None:
+            continue  # malformed: never sent (counted by ``rejected_accounts``)
         if force or not rechecked(f.fetched_at, now):
             tiers[account_tier(f)].append(f)
     for rows in tiers.values():
@@ -221,6 +226,16 @@ async def person_facts(session: AsyncSession, now: datetime) -> list[PersonFacts
     return list(out.values())
 
 
+def person_rejected(f: PersonFacts) -> bool:
+    """Not sent: a LinkedIn address that isn't a profile address (it would fail a whole batch of 25), or no address and no name to search by."""
+    has_url = bool((f.linkedin_url or "").strip())
+    return (has_url and not valid_profile_url(f.linkedin_url)) or (not has_url and not re.search(r"[^\W\d_]", f.name or ""))
+
+
+def rejected_people(facts: list[PersonFacts]) -> list[PersonFacts]:
+    return [f for f in facts if person_rejected(f)]
+
+
 def plan_people(facts: list[PersonFacts], *, force: bool = False, with_email: bool = True) -> tuple[dict[str, list[tuple[PersonFacts, set[str]]]], dict[str, int]]:
     """People to ask by tier with the gaps each has. A person with no gap is not listed; one asked of Crustdata inside RECHECK days is skipped and counted. T takes the people P6 would otherwise hold whom
     Apollo answered 'none' for a LinkedIn address."""
@@ -228,7 +243,7 @@ def plan_people(facts: list[PersonFacts], *, force: bool = False, with_email: bo
     skipped: dict[str, int] = {name: 0 for name in PROSPECT_RUN_ORDER}
     for f in facts:
         wanted = f.gaps(with_email)
-        if not wanted:
+        if not wanted or person_rejected(f):
             continue
         tier = person_tier(f)
         if not force and (f.fetched.get("profile") or f.fetched.get("linkedin_url")):
@@ -246,7 +261,7 @@ def third_source_people(facts: list[PersonFacts], *, force: bool = False, with_e
     out = []
     for f in facts:
         gaps = f.gaps(with_email)
-        if gaps & f.apollo_none & {"linkedin_url", "email"} and (force or not (f.fetched.get("profile") or f.fetched.get("linkedin_url"))):
+        if not person_rejected(f) and gaps & f.apollo_none & {"linkedin_url", "email"} and (force or not (f.fetched.get("profile") or f.fetched.get("linkedin_url"))):
             out.append((f, gaps))
     out.sort(key=lambda item: PROSPECT_RUN_ORDER.index(person_tier(item[0])))
     return out
@@ -282,11 +297,16 @@ def find_cost(f: AccountFacts, with_email: bool = True) -> float:
     return round(find_search_limit(f) * PRICES["search_result"] + find_slots(f) * (PRICES["enrich"] + (PRICES["enrich_contact"] if with_email else 0.0)), 2)
 
 
+def rejected_accounts(facts: list[AccountFacts]) -> list[AccountFacts]:
+    """Accounts whose domain can't be cleaned into a hostname (spaces, no dot, odd characters): left out of every plan and counted, never sent."""
+    return [f for f in facts if clean_domain(f.domain) is None]
+
+
 def plan_find(facts: list[AccountFacts], now: datetime, *, force: bool = False) -> dict[str, list[AccountFacts]]:
     """Track F: accounts (not do-not-contact) with 3 or fewer prospects, by the account tier order, no motion first. One looked up inside RECHECK days is left out."""
     tiers: dict[str, list[AccountFacts]] = {name: [] for name in ACCOUNT_RUN_ORDER}
     for f in facts:
-        if f.account_status == "dnd" or f.prospects > FIND_UP_TO or not find_slots(f):
+        if f.account_status == "dnd" or f.prospects > FIND_UP_TO or not find_slots(f) or clean_domain(f.domain) is None:
             continue
         if force or not rechecked(f.found_at, now):
             tiers[account_tier(f)].append(f)

@@ -8,6 +8,7 @@ rounded up. Nothing is asked of the dedicated contact endpoint (this key may not
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from datetime import datetime
 from typing import Any
@@ -15,7 +16,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.enrichment import crustdata_fill, identity, providers
-from gtm.modules.prospecting.crustdata_people import CrustdataPeople, facts_from_crustdata, profile_extras
+from gtm.modules.prospecting.crustdata_people import CrustdataPeople, facts_from_crustdata, profile_extras, valid_profile_url
 from gtm.modules.prospecting.sources import ProviderUnavailable
 from gtm.modules.prospects import commands
 from gtm.modules.prospects.models import ProspectRecord
@@ -62,7 +63,15 @@ async def gap_fill_batch(session: AsyncSession, items: list[tuple[uuid.UUID, set
             if person is None:
                 continue
             if (person.linkedin_url or "").strip():
+                if not valid_profile_url(person.linkedin_url):
+                    _log(session, PROFILE, pid, "none", now, by, "Their LinkedIn address isn't a profile address: not sent")
+                    answered.add(pid)
+                    continue
                 urls[pid] = person.linkedin_url.strip()
+                continue
+            if not re.search(r"[^\W\d_]", f"{person.first_name or ''}{person.last_name or ''}"):
+                _log(session, PROFILE, pid, "none", now, by, "No name to search by: not sent")
+                answered.add(pid)
                 continue
             account = await session.get(AccountRecord, person.company_id) if person.company_id else None
             domain = account.domain if account is not None and not account.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX) else None
@@ -100,7 +109,7 @@ async def gap_fill_batch(session: AsyncSession, items: list[tuple[uuid.UUID, set
         data = answers.get(url)
         cost = spent[pid] + source.shares.get(url, 0.0)
         if data is None:
-            _log(session, PROFILE, pid, "none", now, by, reason, cost)
+            _log(session, PROFILE, pid, "none", now, by, "Crustdata refused this address" if url in source.refused_urls else reason, cost)
             continue
         facts = facts_from_crustdata(data)
         level = identity.assess(person.first_name, person.last_name, facts.first_name, facts.last_name)

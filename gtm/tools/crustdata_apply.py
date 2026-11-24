@@ -19,7 +19,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.enrichment import crustdata_accounts, crustdata_fill, crustdata_gap as gap
 from gtm.modules.enrichment.models import ProviderCallRecord
 from gtm.modules.intent import crustdata_signals
-from gtm.modules.prospecting.crustdata_company import CrustdataSource
+from gtm.modules.prospecting.crustdata_company import CrustdataSource, clean_domain
 from gtm.modules.prospecting.crustdata_people import CrustdataPeople
 from gtm.modules.prospecting.sources import ProviderUnavailable, normalize_domain
 from gtm.modules.prospects.models import ProspectRecord
@@ -107,14 +107,15 @@ async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str],
                     ledger.halt(str(error))
                 journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": str(error)})
                 return 1
-            matched = sum(1 for f in batch if found.get(normalize_domain(f.domain)))
+            matched = sum(1 for f in batch if found.get(clean_domain(f.domain) or ""))
+            refused = {f.domain: ("malformed domain" if clean_domain(f.domain) is None else "Crustdata refused this domain") for f in batch if clean_domain(f.domain) is None or clean_domain(f.domain) in source.refused}
             share = (source.spent - before) / matched if matched else 0.0
             errors = 0
             async with get_session_factory()() as session:
                 for f in batch:
                     try:
                         async with session.begin_nested():
-                            line = await _write_account(session, f, found.get(normalize_domain(f.domain)), user_id, share)
+                            line = await _write_account(session, f, found.get(clean_domain(f.domain) or ""), user_id, share, refused.get(f.domain))
                     except Exception as error:  # noqa: BLE001 - one account's failure is a line, never the batch
                         errors += 1
                         line = {"outcome": "error", "why": type(error).__name__}
@@ -123,7 +124,7 @@ async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str],
             ledger.settle(worst, source.spent - before)
             ledger.observe_balance(await _balance(client))
             per_account = (source.spent - before) / matched if matched else 0.0
-            journal.write(path, {"event": "batch", "tier": tier, "batch": number, "accounts": len(batch), "matched": matched, "credits": round(source.spent - before, 2), "per_account": round(per_account, 2), "credits_reported": source.reported, "spent_total": round(ledger.spent, 2)})
+            journal.write(path, {"event": "batch", "tier": tier, "batch": number, "accounts": len(batch), "matched": matched, "refused": sorted(refused), "credits": round(source.spent - before, 2), "per_account": round(per_account, 2), "credits_reported": source.reported, "spent_total": round(ledger.spent, 2)})
             if per_account > MAX_PER_ACCOUNT:
                 journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": f"the real cost was {per_account:.2f} credits an account, over the {MAX_PER_ACCOUNT:g} this run was planned on (worst case {account_cost(technographics):g})"})
                 return 1
@@ -134,16 +135,17 @@ async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str],
     return 0
 
 
-async def _write_account(session: Any, f: AccountFacts, facts: Any, user_id: uuid.UUID, share: float) -> dict[str, Any]:
+async def _write_account(session: Any, f: AccountFacts, facts: Any, user_id: uuid.UUID, share: float, refused: str | None = None) -> dict[str, Any]:
     company = await session.get(AccountRecord, f.id)
     if company is None:
         return {"outcome": "gone"}
     now = utc_now_naive()
     prior = {name: (str(v) if name == "arr_estimate" and (v := getattr(company, name)) is not None else getattr(company, name)) for name in ACCOUNT_PRIOR}
     if facts is None:
-        company.enrichment_sources = {**(company.enrichment_sources or {}), "crustdata": {"matched": False, "fetched_at": now.isoformat() + "Z"}}
-        crustdata_accounts.record_none(session, now, by=user_id)
-        return {"outcome": "none", "prior": prior}
+        stamp = {"matched": False, "fetched_at": now.isoformat() + "Z", **({"refused": True, "reason": refused} if refused else {})}  # a refused domain is stamped too, so RECHECK holds it back
+        company.enrichment_sources = {**(company.enrichment_sources or {}), "crustdata": stamp}
+        crustdata_accounts.record_none(session, now, by=user_id, reason=refused or "Crustdata had no company for this domain")
+        return {"outcome": "refused" if refused else "none", "prior": prior, **({"reason": refused} if refused else {})}
     changed = await crustdata_accounts.write_company(session, f.id, facts, now=now, credits=share, by=user_id)
     note, motion = "", None
     if f.partner:
@@ -154,7 +156,7 @@ async def _write_account(session: Any, f: AccountFacts, facts: Any, user_id: uui
         offered, _ = motion_rule.from_numbers(company.employee_count, float(revenue) if revenue is not None else None, float(funding) if funding is not None else None)
         change, note = await account_motion.fill_if_empty(session, company, offered=offered, by=user_id, why="Crustdata", how="Filled from", offered_as="its Crustdata numbers")
         motion = change.after if change is not None else None
-    signals = await crustdata_signals.write_signals(session, normalize_domain(company.domain), facts.raw, now, company.id)
+    signals = await crustdata_signals.write_signals(session, clean_domain(company.domain) or normalize_domain(company.domain), facts.raw, now, company.id)
     return {"outcome": "found", "changed": changed, "motion_set": motion, "note": note, "signals": [str(s) for s in signals], "prior": prior}
 
 
