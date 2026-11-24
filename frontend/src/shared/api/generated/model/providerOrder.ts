@@ -10,6 +10,6 @@ export interface ProviderOrder {
   email: string[];
   /** Tried in this order: moltsets, then apollo. */
   linkedin_url: string[];
-  /** Tried in this order: moltsets (the Studio agents), then apollo. */
+  /** Tried in this order: moltsets (the Studio agents), then apollo. crustdata may be listed; it is always the third step and asks only while its own switch is on. */
   phone: string[];
 }

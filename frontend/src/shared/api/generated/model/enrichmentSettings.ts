@@ -22,6 +22,12 @@ export interface EnrichmentSettings {
   apollo_daily_alert: number;
   /** Apollo fills what a finished Studio run left blank. Off until an admin turns it on. */
   apollo_fill_on: boolean;
+  /** Crustdata credits used in the last 24 hours, as logged (each call rounded up to whole credits). */
+  crustdata_credits_24h: number;
+  /** Crustdata asks no more once this many credits were used in any 24 hours. 0 means no cap. */
+  crustdata_daily_cap: number;
+  /** Crustdata, the third source, asks for what MoltSets and Apollo left blank (and for an account neither knows). Off until an admin turns it on. */
+  crustdata_fill_on: boolean;
   /** The last Exa credit count Studio reported, None when it never has. */
   exa_credits_left: EnrichmentSettingsExaCreditsLeft;
   /** Heads-up when Studio reports Exa credits left at or below this. Needs Studio to report exa_credits_left. */

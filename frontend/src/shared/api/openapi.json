@@ -27632,6 +27632,52 @@
         "title": "CrmSide",
         "type": "object"
       },
+      "CrustdataBalance": {
+        "properties": {
+          "connected": {
+            "description": "A Crustdata API key is saved (Settings > Integrations).",
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "credits_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Crustdata says the account has left (a free call), None when it couldn't be read.",
+            "title": "Credits Left"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the balance couldn't be read, in plain words. Never the key or Crustdata's own text.",
+            "title": "Message"
+          },
+          "used_24h": {
+            "description": "Credits the CRM logged against Crustdata in the last 24 hours.",
+            "title": "Used 24H",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connected",
+          "credits_left",
+          "message",
+          "used_24h"
+        ],
+        "title": "CrustdataBalance",
+        "type": "object"
+      },
       "CsvLine": {
         "properties": {
           "account": {
@@ -35837,6 +35883,21 @@
             "title": "Apollo Fill On",
             "type": "boolean"
           },
+          "crustdata_credits_24h": {
+            "description": "Crustdata credits used in the last 24 hours, as logged (each call rounded up to whole credits).",
+            "title": "Crustdata Credits 24H",
+            "type": "integer"
+          },
+          "crustdata_daily_cap": {
+            "description": "Crustdata asks no more once this many credits were used in any 24 hours. 0 means no cap.",
+            "title": "Crustdata Daily Cap",
+            "type": "integer"
+          },
+          "crustdata_fill_on": {
+            "description": "Crustdata, the third source, asks for what MoltSets and Apollo left blank (and for an account neither knows). Off until an admin turns it on.",
+            "title": "Crustdata Fill On",
+            "type": "boolean"
+          },
           "exa_credits_left": {
             "anyOf": [
               {
@@ -35979,6 +36040,9 @@
           "apollo_fill_on",
           "apollo_daily_alert",
           "apollo_credits_24h",
+          "crustdata_fill_on",
+          "crustdata_daily_cap",
+          "crustdata_credits_24h",
           "provider_alerts_on",
           "moltsets_low_at",
           "exa_low_at",
@@ -36023,6 +36087,31 @@
             ],
             "description": "Turn Apollo's fill after Studio runs on or off. Left out, it stays as it is.",
             "title": "Apollo Fill On"
+          },
+          "crustdata_daily_cap": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Crustdata credits allowed in any 24 hours; 0 means no cap. Left out, it stays as it is.",
+            "title": "Crustdata Daily Cap"
+          },
+          "crustdata_fill_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Turn the Crustdata third step on or off. Left out, it stays as it is.",
+            "title": "Crustdata Fill On"
           },
           "exa_low_at": {
             "anyOf": [
@@ -88449,7 +88538,7 @@
             "type": "array"
           },
           "phone": {
-            "description": "Tried in this order: moltsets (the Studio agents), then apollo.",
+            "description": "Tried in this order: moltsets (the Studio agents), then apollo. crustdata may be listed; it is always the third step and asks only while its own switch is on.",
             "items": {
               "type": "string"
             },
@@ -141508,6 +141597,28 @@
         "summary": "Mark Engage Item Done",
         "tags": [
           "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/enrichment/crustdata-balance": {
+      "get": {
+        "description": "The Crustdata credits left, read live with the saved key (free), beside what the CRM logged. Admins only.",
+        "operationId": "get_crustdata_balance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrustdataBalance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Crustdata Balance",
+        "tags": [
+          "enrichment"
         ]
       }
     },

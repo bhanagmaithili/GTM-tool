@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CrustdataBalance,
   EnrichmentSettings,
   EnrichmentSettingsChange,
   GetProviderSpendParams,
@@ -35,6 +36,107 @@ import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * The Crustdata credits left, read live with the saved key (free), beside what the CRM logged. Admins only.
+ * @summary Get Crustdata Balance
+ */
+export const getGetCrustdataBalanceUrl = () => {
+
+
+  
+
+  return `/api/v2/enrichment/crustdata-balance`
+}
+
+export const getCrustdataBalance = async ( options?: RequestInit): Promise<CrustdataBalance> => {
+  
+  return apiFetch<CrustdataBalance>(getGetCrustdataBalanceUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetCrustdataBalanceQueryKey = () => {
+    return [
+    `/api/v2/enrichment/crustdata-balance`
+    ] as const;
+    }
+
+    
+export const getGetCrustdataBalanceQueryOptions = <TData = Awaited<ReturnType<typeof getCrustdataBalance>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCrustdataBalance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCrustdataBalanceQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCrustdataBalance>>> = ({ signal }) => getCrustdataBalance({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCrustdataBalance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCrustdataBalanceQueryResult = NonNullable<Awaited<ReturnType<typeof getCrustdataBalance>>>
+export type GetCrustdataBalanceQueryError = unknown
+
+
+export function useGetCrustdataBalance<TData = Awaited<ReturnType<typeof getCrustdataBalance>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCrustdataBalance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCrustdataBalance>>,
+          TError,
+          Awaited<ReturnType<typeof getCrustdataBalance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCrustdataBalance<TData = Awaited<ReturnType<typeof getCrustdataBalance>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCrustdataBalance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCrustdataBalance>>,
+          TError,
+          Awaited<ReturnType<typeof getCrustdataBalance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCrustdataBalance<TData = Awaited<ReturnType<typeof getCrustdataBalance>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCrustdataBalance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Crustdata Balance
+ */
+
+export function useGetCrustdataBalance<TData = Awaited<ReturnType<typeof getCrustdataBalance>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCrustdataBalance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCrustdataBalanceQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 

@@ -6,6 +6,8 @@
  */
 import type { EnrichmentSettingsChangeApolloDailyAlert } from './enrichmentSettingsChangeApolloDailyAlert';
 import type { EnrichmentSettingsChangeApolloFillOn } from './enrichmentSettingsChangeApolloFillOn';
+import type { EnrichmentSettingsChangeCrustdataDailyCap } from './enrichmentSettingsChangeCrustdataDailyCap';
+import type { EnrichmentSettingsChangeCrustdataFillOn } from './enrichmentSettingsChangeCrustdataFillOn';
 import type { EnrichmentSettingsChangeExaLowAt } from './enrichmentSettingsChangeExaLowAt';
 import type { EnrichmentSettingsChangeMoltsetsLowAt } from './enrichmentSettingsChangeMoltsetsLowAt';
 import type { EnrichmentSettingsChangeNoSuccessRuns } from './enrichmentSettingsChangeNoSuccessRuns';
@@ -20,6 +22,10 @@ export interface EnrichmentSettingsChange {
   apollo_daily_alert?: EnrichmentSettingsChangeApolloDailyAlert;
   /** Turn Apollo's fill after Studio runs on or off. Left out, it stays as it is. */
   apollo_fill_on?: EnrichmentSettingsChangeApolloFillOn;
+  /** Crustdata credits allowed in any 24 hours; 0 means no cap. Left out, it stays as it is. */
+  crustdata_daily_cap?: EnrichmentSettingsChangeCrustdataDailyCap;
+  /** Turn the Crustdata third step on or off. Left out, it stays as it is. */
+  crustdata_fill_on?: EnrichmentSettingsChangeCrustdataFillOn;
   /** Exa low-balance level, in credits. Left out, it stays as it is. */
   exa_low_at?: EnrichmentSettingsChangeExaLowAt;
   /** MoltSets low-balance level, in phone tokens. Left out, it stays as it is. */
