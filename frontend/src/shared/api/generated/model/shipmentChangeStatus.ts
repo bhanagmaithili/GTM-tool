@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ShipmentChangeStatus = 'planned' | 'booked' | 'in_transit' | 'delivered' | 'returned' | null;
+export type ShipmentChangeStatus = 'planned' | 'booked' | 'in_transit' | 'delivered' | 'returned' | 'not_needed' | null;

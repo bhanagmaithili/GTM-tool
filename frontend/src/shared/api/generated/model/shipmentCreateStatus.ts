@@ -15,4 +15,5 @@ export const ShipmentCreateStatus = {
   in_transit: 'in_transit',
   delivered: 'delivered',
   returned: 'returned',
+  not_needed: 'not_needed',
 } as const;

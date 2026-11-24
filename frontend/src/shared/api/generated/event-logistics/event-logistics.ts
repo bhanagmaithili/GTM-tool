@@ -39,6 +39,7 @@ import type {
   OnsiteCheckCreate,
   PromotionChange,
   PromotionCreate,
+  SectionChange,
   ShipmentChange,
   ShipmentCreate,
   TravellerChange,
@@ -1722,6 +1723,81 @@ export const useEventLogisticsOpenPromotionPiece = <TError = HTTPValidationError
       > => {
 
       const mutationOptions = getEventLogisticsOpenPromotionPieceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Mark a whole section Not Applicable for this event (or bring it back). Its rows are kept; it never counts as incomplete while it is off.
+ * @summary Event Logistics Set Section
+ */
+export const getEventLogisticsSetSectionUrl = (eventId: string,
+    section: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/logistics/sections/${section}`
+}
+
+export const eventLogisticsSetSection = async (eventId: string,
+    section: string,
+    sectionChange: SectionChange, options?: RequestInit): Promise<Logistics> => {
+  
+  return apiFetch<Logistics>(getEventLogisticsSetSectionUrl(eventId,section),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sectionChange,)
+  }
+);}
+
+
+
+
+export const getEventLogisticsSetSectionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventLogisticsSetSection>>, TError,{eventId: string;section: string;data: SectionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof eventLogisticsSetSection>>, TError,{eventId: string;section: string;data: SectionChange}, TContext> => {
+
+const mutationKey = ['eventLogisticsSetSection'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof eventLogisticsSetSection>>, {eventId: string;section: string;data: SectionChange}> = (props) => {
+          const {eventId,section,data} = props ?? {};
+
+          return  eventLogisticsSetSection(eventId,section,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EventLogisticsSetSectionMutationResult = NonNullable<Awaited<ReturnType<typeof eventLogisticsSetSection>>>
+    export type EventLogisticsSetSectionMutationBody = SectionChange
+    export type EventLogisticsSetSectionMutationError = HTTPValidationError
+
+    /**
+ * @summary Event Logistics Set Section
+ */
+export const useEventLogisticsSetSection = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventLogisticsSetSection>>, TError,{eventId: string;section: string;data: SectionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof eventLogisticsSetSection>>,
+        TError,
+        {eventId: string;section: string;data: SectionChange},
+        TContext
+      > => {
+
+      const mutationOptions = getEventLogisticsSetSectionMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

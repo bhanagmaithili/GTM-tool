@@ -6357,6 +6357,7 @@ export * from './searchConsoleOutLastWeek';
 export * from './searchConsoleOutProperty';
 export * from './searchConsoleOutUnmatchedPages';
 export * from './searchKnowledgeSourcesParams';
+export * from './sectionChange';
 export * from './sectionOverview';
 export * from './sectionOverviewIgnoreDefaults';
 export * from './sectionOverviewSection';

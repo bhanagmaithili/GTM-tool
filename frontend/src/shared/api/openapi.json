@@ -12718,7 +12718,8 @@
                   "have",
                   "covered_by_package",
                   "to_buy",
-                  "to_ship"
+                  "to_ship",
+                  "not_needed"
                 ],
                 "type": "string"
               },
@@ -12859,7 +12860,8 @@
                   "have",
                   "covered_by_package",
                   "to_buy",
-                  "to_ship"
+                  "to_ship",
+                  "not_needed"
                 ],
                 "type": "string"
               },
@@ -12993,7 +12995,8 @@
                   "have",
                   "covered_by_package",
                   "to_buy",
-                  "to_ship"
+                  "to_ship",
+                  "not_needed"
                 ],
                 "type": "string"
               },
@@ -59025,6 +59028,14 @@
             "title": "Goodies",
             "type": "array"
           },
+          "not_applicable": {
+            "description": "Section ids marked Not Applicable for this event: travel, booth, goodies, shipments, promotion, onsite. They never count as incomplete.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Applicable",
+            "type": "array"
+          },
           "onsite": {
             "items": {
               "$ref": "#/components/schemas/OnsiteCheck"
@@ -85660,7 +85671,8 @@
                 "enum": [
                   "planned",
                   "in_progress",
-                  "done"
+                  "done",
+                  "not_needed"
                 ],
                 "type": "string"
               },
@@ -85729,7 +85741,8 @@
             "enum": [
               "planned",
               "in_progress",
-              "done"
+              "done",
+              "not_needed"
             ],
             "title": "Status",
             "type": "string"
@@ -99564,6 +99577,20 @@
         "title": "SearchConsoleOut",
         "type": "object"
       },
+      "SectionChange": {
+        "properties": {
+          "not_applicable": {
+            "description": "True marks the whole section Not Applicable for this event (its rows are kept); false brings it back.",
+            "title": "Not Applicable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "not_applicable"
+        ],
+        "title": "SectionChange",
+        "type": "object"
+      },
       "SectionOverview": {
         "properties": {
           "can_run": {
@@ -103102,7 +103129,8 @@
                   "booked",
                   "in_transit",
                   "delivered",
-                  "returned"
+                  "returned",
+                  "not_needed"
                 ],
                 "type": "string"
               },
@@ -103265,7 +103293,8 @@
               "booked",
               "in_transit",
               "delivered",
-              "returned"
+              "returned",
+              "not_needed"
             ],
             "title": "Status",
             "type": "string"
@@ -147641,6 +147670,69 @@
           }
         },
         "summary": "Event Logistics Open Promotion Piece",
+        "tags": [
+          "event logistics"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/logistics/sections/{section}": {
+      "put": {
+        "description": "Mark a whole section Not Applicable for this event (or bring it back). Its rows are kept; it never counts as incomplete while it is off.",
+        "operationId": "event_logistics_set_section",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "title": "Section",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Logistics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Logistics Set Section",
         "tags": [
           "event logistics"
         ]

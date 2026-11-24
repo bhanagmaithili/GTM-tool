@@ -18,6 +18,8 @@ export interface Logistics {
   /** The event's type: a roundtable or webinar has no booth, shipment, goodie or travel work. */
   event_type?: string;
   goodies: Allocation[];
+  /** Section ids marked Not Applicable for this event: travel, booth, goodies, shipments, promotion, onsite. They never count as incomplete. */
+  not_applicable?: string[];
   onsite: OnsiteCheck[];
   promotions: Promotion[];
   shipments: Shipment[];

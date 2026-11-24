@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type PromotionChangeStatus = 'planned' | 'in_progress' | 'done' | null;
+export type PromotionChangeStatus = 'planned' | 'in_progress' | 'done' | 'not_needed' | null;

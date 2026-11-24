@@ -13,4 +13,5 @@ export const PromotionCreateStatus = {
   planned: 'planned',
   in_progress: 'in_progress',
   done: 'done',
+  not_needed: 'not_needed',
 } as const;

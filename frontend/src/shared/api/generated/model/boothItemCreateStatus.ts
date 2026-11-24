@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type BoothItemCreateStatus = 'have' | 'covered_by_package' | 'to_buy' | 'to_ship' | null;
+export type BoothItemCreateStatus = 'have' | 'covered_by_package' | 'to_buy' | 'to_ship' | 'not_needed' | null;
