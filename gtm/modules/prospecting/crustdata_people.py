@@ -14,11 +14,30 @@ from gtm.modules.prospecting.sources import ProviderUnavailable
 from gtm.modules.prospects.commands import PersonFacts
 
 # What Crustdata's documentation says each call costs, used only when a reply carries no X-Credits-Used.
-PRICE = {"search": 0.13, "search_result": 0.23, "identify": 1.0, "contact_email": 1.0, "contact_phone": 2.0, "enrich": 1.0}
+PRICE = {"search": 0.13, "search_result": 0.13, "identify": 1.0, "contact_email": 1.0, "contact_phone": 2.0, "enrich": 1.0}
 _URL = "social_handles.professional_network_identifier.profile_url"
 _FIELDS = ["basic_profile.name", "basic_profile.first_name", "basic_profile.last_name", "basic_profile.headline", "experience.employment_details.current.title", _URL]
 _VERIFIED = {"deliverable", "verified", "valid"}
 SEARCH_LIMIT = 5
+
+
+_SENIORITY = {"c suite": "c_suite", "cxo": "c_suite", "vice president": "vp", "vp": "vp", "svp": "vp", "evp": "vp", "owner": "owner", "founder": "founder", "partner": "partner", "head": "head", "director": "director", "manager": "manager", "senior": "senior", "entry": "entry", "intern": "intern"}
+
+
+def seniority_of(level: Any) -> str | None:
+    """Crustdata's seniority wording as one of the CRM's own (Apollo's list); anything else is left out rather than guessed."""
+    from gtm.modules.prospecting.people_sources import SENIORITIES
+
+    found = _SENIORITY.get(" ".join(str(level or "").replace("_", " ").replace("-", " ").lower().split()))
+    return found if found in SENIORITIES else None
+
+
+def profile_extras(person: dict[str, Any]) -> dict[str, Any]:
+    """What a person answer holds that has no column: the companies they worked at before (kept with the raw answer)."""
+    experience = person.get("experience") if isinstance(person.get("experience"), dict) else {}
+    details = experience.get("employment_details") if isinstance(experience.get("employment_details"), dict) else {}
+    past = [str(p.get("company_name") or p.get("name") or "").strip() for p in details.get("past") or [] if isinstance(p, dict)]
+    return {"past_companies": [name for name in dict.fromkeys(past) if name]}
 
 
 def _first(values: Any) -> dict[str, Any] | None:
@@ -50,7 +69,7 @@ def facts_from_crustdata(person: dict[str, Any]) -> PersonFacts:
     return PersonFacts(
         first_name=first, last_name=last, title=basic.get("current_title") or (current or {}).get("title"),
         email=(business or {}).get("email"), email_verified=bool(business) and str(business.get("status") or "").lower() in _VERIFIED,
-        phone=phones[0] if phones else None, linkedin_url=network.get("profile_url"), provider_id=str(person["crustdata_person_id"]) if person.get("crustdata_person_id") is not None else None,
+        seniority=seniority_of((current or {}).get("seniority_level")), phone=phones[0] if phones else None, linkedin_url=network.get("profile_url"), provider_id=str(person["crustdata_person_id"]) if person.get("crustdata_person_id") is not None else None,
     )  # fmt: skip
 
 
@@ -63,6 +82,7 @@ class CrustdataPeople:
         self.spent = 0.0  # credits charged by this source's calls so far
         self.denied: set[str] = set()  # endpoints this key was refused on ("contact")
         self.out_of_credits = False  # the last refusal was a 402: the account has no credits left
+        self.shares: dict[str, float] = {}  # profile URL -> that person's share of a person-enrich request's credits
         self._contact: dict[str, tuple[dict[str, Any] | None, float]] = {}  # profile URL -> (that person's contact data or None, their share of the batch's credits)
 
     def _charge(self, credits: float | None, estimate: float) -> None:
@@ -142,6 +162,46 @@ class CrustdataPeople:
             raise ProviderUnavailable(str(error)) from None
         return facts_from_crustdata(data) if isinstance(data, dict) else None
 
+    async def find_profile(self, first_name: str, last_name: str, domain: str | None, email: str | None) -> dict[str, Any] | None:
+        """The profile of this person when the CRM has no LinkedIn address for them: a name and company-domain search (0.03 a result plus the experience filter), else identify by email (1 credit).
+        The one whose name matches is taken, else the first; the caller's identity guard decides whether it is really them."""
+        found: dict[str, Any] = {}
+        try:
+            if domain:
+                profiles = await self._find(first_name, last_name, domain)
+                found = next((p for p in profiles if _same_name(p, first_name, last_name)), profiles[0] if profiles else {})
+            if not found and email:
+                found = await self._identify(email) or {}
+        except CrustdataError as error:
+            self.out_of_credits = error.out_of_credits
+            raise ProviderUnavailable(str(error)) from None
+        return found or None
+
+    async def enrich_profiles(self, urls: list[str]) -> dict[str, dict[str, Any] | None]:
+        """Person enrich for up to 25 LinkedIn addresses in ONE request (1 credit a matched person): title, seniority, past companies and the profile URL. An address with no match (or a redacted person) maps to None and is free.
+        Each matched person's share of what the request was charged is kept in ``shares``."""
+        wanted = list(dict.fromkeys(u for u in urls if u))[:MAX_BATCH]
+        if not wanted:
+            return {}
+        try:
+            reply = await self._client.person_enrich(wanted, fields=["basic_profile", "experience"])
+        except CrustdataError as error:
+            self.out_of_credits = error.out_of_credits
+            raise ProviderUnavailable(str(error)) from None
+        rows = {_key(str(r.get("matched_on"))): r for r in reply.data if isinstance(r, dict)} if isinstance(reply.data, list) else {}
+        out: dict[str, dict[str, Any] | None] = {}
+        for url in wanted:
+            row = rows.get(_key(url)) or {}
+            match = _first(row.get("matches")) if row.get("match_status", "matched") == "matched" else None
+            data = (match or {}).get("person_data")
+            out[url] = data if isinstance(data, dict) else None
+        hits = sum(1 for d in out.values() if d is not None)
+        total = reply.credits if reply.credits is not None else hits * PRICE["enrich"]
+        for url, data in out.items():
+            self.shares[url] = total / hits if data is not None and hits else 0.0
+        self.spent += total
+        return out
+
     async def _identify(self, email: str) -> dict[str, Any] | None:
         reply = await self._client.person_identify(emails=[email])
         row = _first(reply.data)
@@ -177,6 +237,10 @@ class CrustdataPeople:
                 got = facts_from_crustdata(data)
                 facts = PersonFacts(**{**facts.__dict__, "email": got.email, "email_verified": got.email_verified, "phone": got.phone, "provider_id": facts.provider_id or got.provider_id})
         return PersonFacts(**{**facts.__dict__, "linkedin_url": url}) if (facts.linkedin_url or facts.email or facts.phone or found) else None
+
+
+def _key(url: str) -> str:
+    return url.strip().lower().rstrip("/")
 
 
 def contact_fields(want: frozenset[str] | set[str]) -> list[str]:

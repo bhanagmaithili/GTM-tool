@@ -7,14 +7,16 @@ The key is the one saved on Settings > Integrations. It is read whether or not t
 """
 from __future__ import annotations
 
+import hashlib
 import math
+import time
 import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.integrations.crustdata import CrustdataClient
+from gtm.integrations.crustdata import CrustdataClient, CrustdataError
 from gtm.modules.enrichment import identity, providers
 from gtm.modules.enrichment.models import ProviderCallRecord
 from gtm.modules.prospecting.crustdata_people import CrustdataPeople
@@ -34,9 +36,34 @@ async def saved_key(session: AsyncSession) -> str | None:
     return tool_service._secrets(row).get("api_key") or None
 
 
+_ACCESS_TTL = 600.0
+_ACCESS: dict[str, tuple[float, bool]] = {}  # a short hash of the key (never the key) -> (when read, contact enrich allowed)
+
+
+async def contact_allowed(client: CrustdataClient, key: str) -> bool:
+    """Whether this key may call the contact endpoint (emails and phones), from its own /account/endpoints (free), kept for ten minutes. Unreadable means NOT allowed: a contact call is never made on a guess."""
+    tag = hashlib.sha256(key.encode()).hexdigest()[:12]
+    cached = _ACCESS.get(tag)
+    if cached is not None and time.monotonic() - cached[0] < _ACCESS_TTL:
+        return cached[1]
+    try:
+        entries = ((await client.account_endpoints(path="/person/contact/enrich")).data or {}).get("endpoints") or []
+    except CrustdataError:
+        return False
+    allowed = any(isinstance(e, dict) and e.get("path") == "/person/contact/enrich" and e.get("status") == "enabled" for e in entries)
+    _ACCESS[tag] = (time.monotonic(), allowed)
+    return allowed
+
+
 async def source_for(session: AsyncSession) -> CrustdataPeople | None:
     key = await saved_key(session)
-    return CrustdataPeople(CrustdataClient(key)) if key else None
+    if not key:
+        return None
+    client = CrustdataClient(key)
+    source = CrustdataPeople(client)
+    if not await contact_allowed(client, key):
+        source.denied.add("contact")  # this key has no emails or phones: they are never asked for
+    return source
 
 
 async def credits_since(session: AsyncSession, since: datetime, *, run_id: uuid.UUID | None = None) -> int:

@@ -236,3 +236,34 @@ async def test_the_admin_card_shows_and_saves_the_switch_and_cap_and_reads_the_b
     assert live == {"connected": True, "credits_left": 8123.5, "message": None, "used_24h": 7} and "KEY" not in str(live)
     spend = (await api.get("/api/v2/enrichment/provider-spend", headers=h)).json()
     assert spend["totals"]["crustdata"] == 7
+
+
+async def test_a_key_without_contact_access_never_gets_an_email_or_phone_asked(monkeypatch):
+    import httpx
+
+    from gtm.modules.enrichment import crustdata_fill
+
+    def endpoints(status: str | None):
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/account/endpoints" and dict(request.url.params) == {"path": "/person/contact/enrich"}
+            return httpx.Response(200, json={"endpoints": [{"path": "/person/contact/enrich", "status": status}] if status else []})
+
+        return CrustdataClient("KEY", transport=httpx.MockTransport(handler))
+
+    crustdata_fill._ACCESS.clear()
+    assert await crustdata_fill.contact_allowed(endpoints("disabled"), "k1") is False and await crustdata_fill.contact_allowed(endpoints(None), "k2") is False
+    assert await crustdata_fill.contact_allowed(endpoints("enabled"), "k3") is True
+    assert await crustdata_fill.contact_allowed(CrustdataClient("KEY", transport=httpx.MockTransport(lambda r: httpx.Response(500, json={}))), "k4") is False  # unreadable: not allowed, never a guess
+    assert await crustdata_fill.contact_allowed(endpoints("disabled"), "k3") is True  # kept for ten minutes, per key (a hash of it, never the key)
+    assert all("k" not in tag or len(tag) == 12 for tag in crustdata_fill._ACCESS)
+    # And a source made for such a key asks nothing of the contact endpoints, whatever fields are wanted.
+    hits: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        hits.append(request.url.path)
+        return httpx.Response(200, json={"profiles": [PROFILE], "next_cursor": None, "total_count": 1})
+
+    source = CrustdataPeople(CrustdataClient("KEY", transport=httpx.MockTransport(answer)))
+    source.denied.add("contact")
+    facts = await source.enrich_person(first_name="Ada", last_name="Lovelace", domain="acme.com", email=None, linkedin_url=None, want=frozenset({"email", "phone", "linkedin_url"}))
+    assert hits == ["/person/search"] and facts.linkedin_url == URL and facts.email is None and facts.phone is None

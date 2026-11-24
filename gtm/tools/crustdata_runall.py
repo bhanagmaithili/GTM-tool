@@ -3,7 +3,7 @@
 PHASE 1  track A (A1, A2, A3, A4) and track P (P1, P2, P3, P4, then T), side by side.
 PHASE 2  track F (find people for accounts with 3 or fewer prospects, each found person enriched in the same pass), only after phase 1.
 PHASE 3  the last tiers: A5 (parked-stage and not-a-fit / do-not-contact accounts) and P6 (their prospects), side by side, after F.
-All tracks share ONE client (per-endpoint token buckets, one global cap) and ONE credit ledger (the ceiling), and each keeps its own journal in --journal-dir (rerun with the same directory to resume).
+The shared ceiling is the account's live balance minus a 5% reserve, read again before every phase. All tracks share ONE client (per-endpoint token buckets, one global cap) and ONE credit ledger (the ceiling), and each keeps its own journal in --journal-dir (rerun with the same directory to resume).
 A phase starts only when every track of the one before has ended: finished, held by the ceiling, or stopped on a failure threshold. A failure stop is never passed over silently: it is journalled and printed, and the run
 STOPS THERE unless ``go_on_after_stop`` is set (the operator's explicit word that the later phases may start anyway). A refusal for credits (402) halts every track and every later phase.
 """
@@ -39,13 +39,21 @@ def parse_phases(raw: str) -> list[int]:
     return chosen
 
 
-async def run_all(runner: Runner, phases: list[int], *, journal_dir: str, ledger: Ledger, go_on_after_stop: bool = False) -> int:
+def next_ceiling(spent: float, balance: float, reserve: float, explicit: float = 0.0) -> float:
+    """The shared ceiling for the phases still to run: what was spent so far plus the live balance minus the reserve (never negative); a number the operator gave is an upper limit on it."""
+    usable = spent + max(0.0, balance - reserve)
+    return min(usable, explicit) if explicit > 0 else usable
+
+
+async def run_all(runner: Runner, phases: list[int], *, journal_dir: str, ledger: Ledger, go_on_after_stop: bool = False, before_phase: Callable[[int], Awaitable[None]] | None = None) -> int:
     """Run the chosen phases in order; a phase's tracks run at the same time. Returns 0 when everything chosen ran, 1 when it stopped at a failure."""
     log = os.path.join(journal_dir, "run-all.jsonl")
     journal.write(log, {"event": "start", "phases": phases, "ceiling": ledger.ceiling, "go_on_after_stop": go_on_after_stop})
     for phase in phases:
         tracks = PHASES[phase]
-        journal.write(log, {"event": "phase_start", "phase": phase, "tracks": tracks})
+        if before_phase is not None:
+            await before_phase(phase)  # the shared ceiling is read again from the live balance before every phase
+        journal.write(log, {"event": "phase_start", "phase": phase, "tracks": tracks, "ceiling": round(ledger.ceiling, 2), "spent": round(ledger.spent, 2)})
         results = await asyncio.gather(*[runner(phase, track, tiers, os.path.join(journal_dir, f"phase{phase}-{track}.jsonl")) for track, tiers in tracks.items()], return_exceptions=True)
         codes = {track: (1 if isinstance(result, BaseException) else int(result)) for track, result in zip(tracks, results)}
         errors = {track: f"{type(result).__name__}: {str(result)[:200]}" for track, result in zip(tracks, results) if isinstance(result, BaseException)}

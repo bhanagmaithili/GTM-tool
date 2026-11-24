@@ -100,7 +100,7 @@ async def run(path: str, apply_it: bool) -> list[str]:
                 marks, changed = provenance_of(person), []
                 for name in event.get("changed", []):
                     mark = marks.get(name)
-                    if name not in ("email", "phone", "linkedin_url") or getattr(person, name) == prior.get(name):
+                    if name not in ("email", "phone", "linkedin_url", "title", "seniority") or getattr(person, name) == prior.get(name):
                         continue
                     if mark is None or mark.source != SOURCE:
                         lines.append(f"{raw_id}: {name} left alone (changed by a person since)")

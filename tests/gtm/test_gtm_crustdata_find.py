@@ -50,8 +50,8 @@ def test_track_f_takes_accounts_with_three_or_fewer_prospects_not_dnc_in_the_acc
     planned = tiers.plan_find(accounts, now)
     names = {t: [f.name for f in rows] for t, rows in planned.items()}
     assert names == {"A1": ["three"], "A2": [], "A3": ["none"], "A4": [], "A5": ["nofit"]}  # 'asked' was looked up 5 days ago; dnc and the fuller accounts are out
-    assert [tiers.find_slots(f) for f in (accounts[0], accounts[1], accounts[2])] == [5, 2, 1] and tiers.find_search_limit(accounts[0]) == 15
-    assert tiers.find_cost(accounts[0]) == pytest.approx(15 * 0.23 + 5 * 1.0) and tiers.find_cost(accounts[0], True) == pytest.approx(15 * 0.23 + 5 * 3.0)
+    assert [tiers.find_slots(f) for f in (accounts[0], accounts[1], accounts[2])] == [5, 2, 1] and tiers.find_search_limit(accounts[0]) == 10
+    assert tiers.find_cost(accounts[0]) == pytest.approx(10 * 0.13 + 5 * 1.0)  # 10 search results at 0.13, a person enrich for each of 5 kept
     assert [f.name for f in tiers.plan_find(accounts, now, force=True)["A4"]] == ["asked"]
 
 
@@ -171,11 +171,12 @@ def people_answers(request: httpx.Request) -> httpx.Response:
         found = [profile(1, "Ada Lovelace", "ada"), profile(2, "Grace Hopper", "grace-hopper"), profile(3, "Alan Turing", "alan-turing", "Chief Customer Officer")]
         return httpx.Response(200, json={"profiles": found, "next_cursor": None, "total_count": 3}, headers={"x-credits-used": "0.69"})
     urls = json.loads(request.content)["professional_network_profile_urls"]
-    rows = [{"matched_on": u, "match_type": "professional_network_profile_url", "matches": [{"confidence_score": 1.0, "person_data": {"contact": {"business_emails": [{"email": f"{u.rsplit('/', 1)[1].split('-')[0]}@retool.com", "status": "deliverable"}]}}}]} for u in urls]
+    rows = [{"matched_on": u, "match_type": "professional_network_profile_url", "match_status": "matched", "matches": [{"confidence_score": 1.0, "person_data": {
+        "basic_profile": {"name": "X", "current_title": "Chief Operating Officer"}, "experience": {"employment_details": {"current": [{"title": "Chief Operating Officer", "seniority_level": "CXO"}]}}, "social_handles": {"professional_network_identifier": {"profile_url": u}}}}]} for u in urls]
     return httpx.Response(200, json=rows, headers={"x-credits-used": str(len(urls))})
 
 
-async def test_find_creates_prospects_through_the_existing_path_with_a_business_email_and_nothing_else(tool, tmp_path):  # noqa: F811 - the `tool` fixture comes from test_gtm_crustdata_backfill
+async def test_find_creates_prospects_through_the_existing_path_enriched_in_the_same_pass_with_no_email_or_phone(tool, tmp_path):  # noqa: F811 - the `tool` fixture comes from test_gtm_crustdata_backfill
     boss, rep, co = await _find_setup(tool)
     _, _, planned = await cli.account_plans(False)
     assert [f.domain for f in planned["A2"]] == ["retool.com"] and planned["A2"][0].prospects == 1
@@ -187,17 +188,18 @@ async def test_find_creates_prospects_through_the_existing_path_with_a_business_
     conditions = search["filters"]["conditions"]
     assert conditions[0] == {"field": "experience.employment_details.current.company_website_domain", "type": "=", "value": "retool.com"}
     assert {c["value"] for c in conditions[1]["conditions"]} >= {"Chief Operating Officer", "VP Professional Services"}  # M1's default titles: no research personas here
-    assert search["limit"] == 12  # 4 slots left (one prospect already) x 3
+    assert search["limit"] == 8  # 4 slots left (one prospect already) x 2
     people = (await tool.scalars(select(ProspectRecord).where(ProspectRecord.company_id == co, ProspectRecord.first_name != "Ada"))).all()
     assert sorted(p.first_name for p in people) == ["Alan", "Grace"]  # Ada is already there (same LinkedIn address)
-    assert {p.email for p in people} == {"grace@retool.com", "alan@retool.com"} and all(p.assigned_to_id is not None and p.linkedin_url for p in people)
+    assert all(p.email is None and p.phone is None and p.assigned_to_id is not None and p.linkedin_url for p in people)  # no emails or phones: this key has none
+    assert {(p.first_name, p.title, p.seniority) for p in people} == {("Grace", "Chief Operating Officer", "c_suite"), ("Alan", "Chief Operating Officer", "c_suite")}  # title and seniority from person enrich, in the same pass
     enrolled = [(await tool.execute(text("SELECT count(*) FROM enrollments WHERE contact_id = :c"), {"c": p.id})).scalar() for p in people]
     assert enrolled == [0, 0]  # no enrollment, nothing sent
-    assert crust.paths().count("/person/contact/enrich") == 1  # both addresses in ONE request
+    assert crust.paths() == ["/person/search", "/person/enrich"] and len(json.loads(crust.seen[-1].content)["professional_network_profile_urls"]) == 2  # both people in ONE enrich request
     account = await tool.get(AccountRecord, co, populate_existing=True)
     assert account.enrichment_sources["crustdata_find"]["created"] == 2 and account.enrichment_sources["crustdata_find"]["titles_from"].startswith("the default titles for M1")
     log = (await tool.execute(text("SELECT field, outcome, credits FROM enrichment_provider_calls WHERE provider = 'crustdata'"))).all()
-    assert log == [("find", "found", 3)]  # 0.69 for the search + 2 for the two emails, rounded up
+    assert log == [("find", "found", 3)]  # 0.69 for the search + 2 for the two person enrichments, rounded up
     # Looked up once: the next plan leaves the account out; a resume of the same journal asks nothing.
     _, _, again = await cli.account_plans(False)
     assert all(not rows for rows in again.values()) and journal.done_ids(path) == {str(co)}
@@ -227,3 +229,22 @@ async def test_a_402_during_find_halts_the_ledger_stamps_nothing_and_the_account
 def test_research_personas_win_over_the_motions_defaults_in_what_find_searches_with():
     titles, whence = personas.titles_for(["Chief Revenue Officer"], "M1")
     assert titles == ["Chief Revenue Officer"] and whence == "the account's research"
+
+
+def test_the_shared_ceiling_is_the_live_balance_minus_the_reserve_plus_what_was_spent():
+    assert runall.next_ceiling(0, 10200, 510) == 9690 and runall.next_ceiling(1500, 8700, 510) == 9690  # the balance already fell by what was spent: the total ceiling holds
+    assert runall.next_ceiling(0, 300, 510) == 0 and runall.next_ceiling(100, 400, 510) == 100  # under the reserve: nothing more may be spent
+    assert runall.next_ceiling(0, 10200, 510, explicit=5000) == 5000 and runall.next_ceiling(0, 4000, 200, explicit=5000) == 3800
+
+
+async def test_the_ceiling_is_refreshed_before_every_phase(tmp_path):
+    seen: list[int] = []
+
+    async def before(phase: int) -> None:
+        seen.append(phase)
+
+    async def runner(phase: int, track: str, tiers_: list[str], path: str) -> int:
+        return 0
+
+    await runall.run_all(runner, [2, 3], journal_dir=str(tmp_path), ledger=Ledger(1), before_phase=before)
+    assert seen == [2, 3]

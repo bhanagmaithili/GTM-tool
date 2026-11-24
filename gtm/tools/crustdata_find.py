@@ -1,8 +1,7 @@
 """Track F of the Crustdata backfill: find people for accounts that have 3 or fewer prospects, up to 5 each, and add them as prospects.
 
 Per account: the titles (the account's own research personas, else its motion's defaults: gtm/modules/enrichment/crustdata_personas.py), one people search by company domain and those titles, the
-people already at the account dropped (same LinkedIn address, email, or first and last name), the first ones that are left kept up to the slots missing, a business email fetched for them in the same pass
-(a phone only with ``with_phone``), and the people created through the existing prospect-creation path (prospects.commands.create_prospects, source ``crustdata``): owners follow the account, no sequence
+people already at the account dropped (same LinkedIn address, email, or first and last name), the first ones that are left kept up to the slots missing, each of them enriched in the same pass (person enrich, 1 credit: title, seniority; this key has no emails or phones, so none is asked) and the people created through the existing prospect-creation path (prospects.commands.create_prospects, source ``crustdata``): owners follow the account, no sequence
 enrollment, nothing is sent. The account is stamped so it isn't looked up again inside RECHECK days. The undo removes the people a run created, if nobody has touched them since.
 """
 from __future__ import annotations
@@ -15,7 +14,7 @@ from sqlalchemy import func, select
 from gtm.integrations.crustdata import CrustdataClient
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.enrichment import crustdata_accounts, crustdata_personas, providers
-from gtm.modules.prospecting.crustdata_people import CrustdataPeople
+from gtm.modules.prospecting.crustdata_people import CrustdataPeople, facts_from_crustdata
 from gtm.modules.prospecting.sources import ProviderUnavailable
 from gtm.modules.prospects import commands
 from gtm.modules.prospects.models import ProspectRecord
@@ -58,7 +57,7 @@ def keep_new(candidates: list[Any], urls: list[str], emails: set[str], names: se
     return kept
 
 
-async def apply_find(plan: dict[str, list[tiers.AccountFacts]], order: list[str], *, size: int, ceiling: float, started_by: str, path: str | None, with_phone: bool = False,
+async def apply_find(plan: dict[str, list[tiers.AccountFacts]], order: list[str], *, size: int, ceiling: float, started_by: str, path: str | None,
                      make_client: apply.ClientFactory = CrustdataClient, ledger: Ledger | None = None, client: CrustdataClient | None = None) -> int:
     """Run track F over the chosen tiers. Returns 0 on a clean stop or finish, 1 on an error stop."""
     user_id, key = await apply._start(started_by, path)
@@ -66,14 +65,13 @@ async def apply_find(plan: dict[str, list[tiers.AccountFacts]], order: list[str]
     ledger = ledger or Ledger(ceiling)
     source = CrustdataPeople(client)
     done = journal.done_ids(path) if path else set()
-    want = frozenset({"email", "phone"} if with_phone else {"email"})
-    journal.write(path, {"event": "start", "kind": "find", "tiers": {t: len(plan[t]) for t in order}, "ceiling": ledger.ceiling, "by": started_by, "with_phone": with_phone})
+    journal.write(path, {"event": "start", "kind": "find", "tiers": {t: len(plan[t]) for t in order}, "ceiling": ledger.ceiling, "by": started_by})
     async with apply.get_session_factory()() as session:
         user = await session.get(apply.UserRecord, user_id)
         actor = Actor(user_id=user.id, email=user.email, name=user.name, role=user.role)
     for tier in order:
         for number, batch in enumerate(apply._chunks([f for f in plan[tier] if str(f.id) not in done], size), 1):
-            worst = sum(tiers.find_cost(f, with_phone) for f in batch)
+            worst = sum(tiers.find_cost(f) for f in batch)
             if why := await apply._gate(ledger, client, worst):
                 journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
                 return 0
@@ -82,7 +80,7 @@ async def apply_find(plan: dict[str, list[tiers.AccountFacts]], order: list[str]
                 spent_here = source.spent
                 try:
                     async with apply.get_session_factory()() as session:
-                        line = await _find_one(session, source, actor, f, want)
+                        line = await _find_one(session, source, actor, f)
                 except ProviderUnavailable as error:
                     errors += 1
                     line = {"outcome": "error", "why": str(error)[:200]}
@@ -107,7 +105,7 @@ async def apply_find(plan: dict[str, list[tiers.AccountFacts]], order: list[str]
     return 0
 
 
-async def _find_one(session: Any, source: CrustdataPeople, actor: Actor, f: tiers.AccountFacts, want: frozenset[str]) -> dict[str, Any]:
+async def _find_one(session: Any, source: CrustdataPeople, actor: Actor, f: tiers.AccountFacts) -> dict[str, Any]:
     account = await session.get(AccountRecord, f.id)
     if account is None:
         return {"outcome": "gone"}
@@ -116,15 +114,15 @@ async def _find_one(session: Any, source: CrustdataPeople, actor: Actor, f: tier
     if not slots:
         return {"outcome": "full", "created": []}
     titles, whence = crustdata_personas.titles_for(f.personas, f.motion)
-    found = await source.find_people(f.domain, titles, min(25, slots * tiers.FIND_LIMIT_FACTOR))
+    found = await source.find_people(f.domain, titles, min(25, max(slots, slots * tiers.FIND_LIMIT_FACTOR)))
     urls, emails, names = await _known(session, f.id)
     chosen = keep_new(found, urls, emails, names, slots)
-    if chosen:
-        await source.prefetch_contacts([p.linkedin_url for p in chosen], want)
+    answers = await source.enrich_profiles([p.linkedin_url for p in chosen]) if chosen else {}  # the same pass: title and seniority from person enrich (1 credit each)
     people = []
     for person in chosen:
-        extra = await source.contact_facts(person.linkedin_url, want)
-        people.append(type(person)(**{**person.__dict__, "email": extra.email if extra else None, "email_verified": bool(extra and extra.email_verified), "phone": extra.phone if extra else None}))
+        data = answers.get(person.linkedin_url)
+        richer = facts_from_crustdata(data) if data else None
+        people.append(type(person)(**{**person.__dict__, "title": (richer.title if richer else None) or person.title, "seniority": richer.seniority if richer else None}))
     created, _skipped = await commands.create_prospects(session, actor, account, people, source="crustdata") if people else ([], 0)
     account.enrichment_sources = {**(account.enrichment_sources or {}), "crustdata_find": {"fetched_at": utc_now_naive().isoformat() + "Z", "found": len(found), "created": len(created), "titles_from": whence}}
     return {"outcome": "found" if created else "none", "created": [str(i) for i in created], "candidates": len(found), "titles_from": whence}

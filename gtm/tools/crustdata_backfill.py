@@ -33,6 +33,7 @@ from gtm.tools import crustdata_runall as runall
 from gtm.tools import crustdata_tiers as tiers
 from gtm.tools.crustdata_limits import Buckets, Ledger
 
+RESERVE = 0.05  # run-all keeps 5% of the starting balance unspent
 SUBCOMMANDS = ("accounts", "prospects", "third-source", "find", "run-all")
 
 
@@ -75,7 +76,7 @@ def print_plan(kind: str, planned: dict[str, list[Any]], skipped: dict[str, int]
     return rows
 
 
-def csv_rows(track: str, planned: dict[str, list[Any]], with_phone: bool = False) -> list[list[Any]]:
+def csv_rows(track: str, planned: dict[str, list[Any]]) -> list[list[Any]]:
     out = []
     for name, rows in planned.items():
         phase = 2 if track == "F" else runall.phase_of(track, name)
@@ -84,17 +85,17 @@ def csv_rows(track: str, planned: dict[str, list[Any]], with_phone: bool = False
                 f, wanted = row
                 out.append([phase, track, name, f.id, f.name, "+".join(sorted(wanted)), round(tiers.person_cost(f, wanted), 2), "partner" if f.partner else "sales", ""])
             else:
-                asks, cost = ("company", tiers.ACCOUNT_PRICE) if track == "A" else (f"find {tiers.find_slots(row)} people", tiers.find_cost(row, with_phone))
+                asks, cost = ("company", tiers.account_cost()) if track == "A" else (f"find {tiers.find_slots(row)} people", tiers.find_cost(row))
                 out.append([phase, track, name, row.id, row.domain, asks, cost, "partner" if row.partner else "sales", row.motion or ""])
     return out
 
 
-def write_csv(path: str, plans: dict[str, dict[str, list[Any]]], with_phone: bool = False) -> None:
+def write_csv(path: str, plans: dict[str, dict[str, list[Any]]]) -> None:
     with open(path, "w", newline="") as handle:
         out = csv.writer(handle)
         out.writerow(["phase", "track", "tier", "id", "name_or_domain", "asks", "worst_case_credits", "workspace", "motion"])
         for track, planned in plans.items():
-            out.writerows(csv_rows(track, planned, with_phone))
+            out.writerows(csv_rows(track, planned))
 
 
 def write_xlsx(path: str, rows: list[dict[str, Any]]) -> None:
@@ -125,8 +126,8 @@ def refuse_unless_ready(args: argparse.Namespace) -> None:
         runall.parse_phases(args.phases)
     elif not args.tier:
         raise SystemExit("Refused: --apply needs --tier (for example --tier A1,A2).")
-    if args.ceiling <= 0:
-        raise SystemExit("Refused: --apply needs a positive --ceiling (credits).")
+    if args.ceiling <= 0 and args.command != "run-all":
+        raise SystemExit("Refused: --apply needs a positive --ceiling (credits).")  # run-all's ceiling defaults to the live balance minus 5%; a number given is an upper limit on it
 
 
 async def shared_client(make: Any = CrustdataClient) -> tuple[CrustdataClient, Buckets]:
@@ -146,16 +147,27 @@ async def shared_client(make: Any = CrustdataClient) -> tuple[CrustdataClient, B
 
 async def run_all_apply(args: argparse.Namespace, plans: dict[str, dict[str, list[Any]]], make: Any = CrustdataClient) -> int:
     client, _ = await shared_client(make)
-    ledger = Ledger(args.ceiling)
+    ledger = Ledger(0.0)
+    state: dict[str, float] = {}
+
+    async def refresh(phase: int) -> None:
+        """The ceiling for the phases still to run: what was spent, plus the live balance minus a reserve of 5% of the balance the run started with."""
+        balance = await apply._balance(client)
+        if balance is None:
+            ledger.halt("the live balance could not be read, so no credit ceiling can be set")
+            return
+        state.setdefault("reserve", round(balance * RESERVE, 2))
+        ledger.ceiling = runall.next_ceiling(ledger.spent, balance, state["reserve"], args.ceiling)
+
     directory = args.journal_dir or f"/data/crustdata-journals/run-all-{utc_now_naive():%Y%m%d-%H%M}"
     print(f"Journals: {directory}")
-    common = dict(size=args.batch, ceiling=args.ceiling, started_by=args.started_by, ledger=ledger, client=client)
+    common = dict(size=args.batch, ceiling=0.0, started_by=args.started_by, ledger=ledger, client=client)
 
     async def runner(phase: int, track: str, order: list[str], path: str) -> int:
         if track == "A":
             return await apply.apply_accounts(plans["A"], order, path=path, **common)
         if track == "F":
-            return await find.apply_find(plans["F"], order, path=path, with_phone=args.with_phone, **common)
+            return await find.apply_find(plans["F"], order, path=path, **common)
         code = 0
         for tier in order:
             code, _ = await apply.apply_people(plans["P"][tier], tier, path=path, force=args.force, pause=0.0, **common)  # the buckets pace the searches
@@ -163,24 +175,59 @@ async def run_all_apply(args: argparse.Namespace, plans: dict[str, dict[str, lis
                 break
         return code
 
-    return await runall.run_all(runner, runall.parse_phases(args.phases), journal_dir=directory, ledger=ledger, go_on_after_stop=args.go_on_after_stop)
+    return await runall.run_all(runner, runall.parse_phases(args.phases), journal_dir=directory, ledger=ledger, go_on_after_stop=args.go_on_after_stop, before_phase=refresh)
+
+
+async def live_balance(make: Any = CrustdataClient) -> float | None:
+    """Two free calls: this account's prices (set for the plan) and its credit balance. None when no key is saved or it can't be read."""
+    from gtm.modules.enrichment import crustdata_fill
+
+    async with get_session_factory()() as session:
+        key = await crustdata_fill.saved_key(session)
+    if not key:
+        print("No Crustdata API key is saved, so the plan uses the default prices and no balance.")
+        return None
+    client = make(key)
+    try:
+        tiers.set_prices((await client.account_endpoints()).data)
+        credits = ((await client.balance()).data or {}).get("account", {}).get("credits")
+    except Exception as error:  # noqa: BLE001 - a dry run still prints its plan
+        print(f"Could not read the account ({type(error).__name__}): default prices, no balance.")
+        return None
+    return float(credits) if isinstance(credits, int | float) else None
+
+
+def ceiling_flags(rows: list[dict[str, Any]], balance: float) -> list[str]:
+    """The plan in run order against what run-all may spend (the balance minus 5%): the running total per tier, and the first tier that would cross it."""
+    limit = round(balance * (1 - RESERVE), 2)
+    lines, total, crossed = [f"Against the ceiling of {limit:g} (balance {balance:g} minus 5%), in run order:"], 0.0, False
+    for row in sorted(rows, key=lambda r: (r["phase"], r["track"], r["tier"])):
+        total += row["credits_worst_case"]
+        flag = ""
+        if total > limit and not crossed:
+            crossed, flag = True, "   <- THE CEILING IS CROSSED HERE: this tier and everything after it will not fully run"
+        lines.append(f"  phase {row['phase']} {row['track']} {row['tier']:<3} {row['credits_worst_case']:>9g}   running total {round(total, 2):>9g}{flag}")
+    return lines
 
 
 async def run(args: argparse.Namespace) -> int:
     args.batch = max(1, min(args.batch, 25))  # Crustdata takes 25 at most in one request
+    balance = args.balance if args.balance is not None else (await live_balance() if args.live_balance else None)
     cmd, plans, skipped, summary = args.command, {}, {}, []
     if cmd in ("accounts", "find", "run-all"):
         plans["A"], skipped["A"], plans["F"] = await account_plans(args.force)
     if cmd in ("prospects", "third-source", "run-all"):
         plans["P"], skipped["P"] = await people_plan(args.force, cmd == "third-source")
-    costs = {"A": lambda _row: tiers.ACCOUNT_PRICE, "P": lambda row: tiers.person_cost(*row), "F": lambda row: tiers.find_cost(row, args.with_phone)}
+    costs = {"A": lambda _row: tiers.account_cost(), "P": lambda row: tiers.person_cost(*row), "F": lambda row: tiers.find_cost(row)}
     for track in [t for t in ("A", "P", "F") if t in plans]:
         if cmd != "run-all" and track != TRACK_OF[cmd]:
             continue
         label = {"A": "accounts", "P": "prospects", "F": "find"}[track]
         summary += print_plan(label if cmd != "run-all" else f"{label} (run-all)", plans[track], skipped.get(track, {}), costs[track], track)
+    if balance is not None:
+        print("\n".join(ceiling_flags(summary, balance)))
     if args.plan_csv:
-        write_csv(args.plan_csv, {t: p for t, p in plans.items() if cmd == "run-all" or t == TRACK_OF[cmd]}, args.with_phone)
+        write_csv(args.plan_csv, {t: p for t, p in plans.items() if cmd == "run-all" or t == TRACK_OF[cmd]})
     if getattr(args, "xlsx", None):
         write_xlsx(args.xlsx, summary)
     if not args.apply:
@@ -197,7 +244,7 @@ async def run(args: argparse.Namespace) -> int:
     if track == "A":
         return await apply.apply_accounts(plans["A"], order, technographics=args.technographics, **common)
     if track == "F":
-        return await find.apply_find(plans["F"], order, with_phone=args.with_phone, **common)
+        return await find.apply_find(plans["F"], order, **common)
     code = 0
     for tier in order:
         code, _ = await apply.apply_people(plans["P"][tier], tier, force=args.force, pause=args.pause, **common)
@@ -222,7 +269,8 @@ def parser() -> argparse.ArgumentParser:
         p.add_argument("--force", action="store_true", help="Ask again people and accounts asked of Crustdata inside the last 30 days")
         p.add_argument("--pause", type=float, default=2.0, help="Seconds between people who need a name search (single tracks; run-all is paced by the per-endpoint buckets)")
         p.add_argument("--xlsx", default=None)
-        p.add_argument("--with-phone", action="store_true", dest="with_phone", help="Track F: also fetch a phone for each person found (+2 credits each): the optional second pass")
+        p.add_argument("--live-balance", action="store_true", dest="live_balance", help="Dry run: read the live balance and this account's prices (two free calls) so the plan shows credits at the real prices and flags the tier that would cross the ceiling")
+        p.add_argument("--balance", type=float, default=None, help="Dry run: the balance to plan against, instead of reading it")
         if name == "accounts":
             p.add_argument("--technographics", action="store_true", help="Also ask for the tech stack (+2 credits an account)")
         if name == "run-all":

@@ -18,15 +18,14 @@ from sqlalchemy import text
 
 from gtm.modules.enrichment import crustdata_fill
 from gtm.modules.intent.models import IntentSignalRecord
-from gtm.modules.prospects.models import ProspectRecord
 from gtm.tools import crustdata_apply as apply
 from gtm.tools import crustdata_backfill as cli
 from gtm.tools import crustdata_journal as journal
 from gtm.tools import crustdata_tiers as tiers
 from gtm.tools import undo_crustdata_backfill as undo
-from tests.gtm.factories import make_account, make_deal, make_prospect, make_user
+from tests.gtm.factories import make_account, make_deal, make_user
 from tests.gtm.test_gtm_crustdata_company import RETOOL, answer
-from tests.gtm.test_gtm_crustdata_people import PROFILE, URL, Server
+from tests.gtm.test_gtm_crustdata_people import Server
 
 NOW = datetime(2026, 11, 24, 10, 0)
 
@@ -57,31 +56,61 @@ def test_the_plan_runs_a1_to_a5_puts_no_motion_first_and_leaves_out_what_was_ask
 
 
 def P(**kw) -> tiers.PersonFacts:
-    base = dict(id=uuid.uuid4(), company_id=uuid.uuid4(), name="Ada", email=None, email_status="unknown", phone=None, phone_status=None, linkedin_url=None, do_not_contact=False,
+    base = dict(id=uuid.uuid4(), company_id=uuid.uuid4(), name="Ada", email=None, email_status="unknown", phone=None, phone_status=None, linkedin_url=None, title=None, seniority=None, do_not_contact=False,
                 active_sequence=False, owned=False, account_open_deal=False, account_not_a_fit=False)
     return tiers.PersonFacts(**{**base, **kw})
 
 
-def test_a_person_lands_in_the_first_tier_and_t_holds_the_apollo_nones_that_would_have_waited_for_p6():
+COMPLETE = dict(linkedin_url="https://www.linkedin.com/in/x", title="VP", seniority="vp")
+
+
+def test_gap_fill_sends_only_people_missing_a_linkedin_address_a_title_or_a_seniority():
+    assert P().gaps() == {"linkedin_url", "title", "seniority"} and P(**COMPLETE).gaps() == set()
+    assert P(**{**COMPLETE, "title": "  "}).gaps() == {"title"} and P(**{**COMPLETE, "seniority": None}).gaps() == {"seniority"}
+    planned, _ = tiers.plan_people([P(**COMPLETE, owned=True), P(**COMPLETE, owned=True, email=None, phone=None)], force=False)
+    assert all(not rows for rows in planned.values())  # missing only an email or a phone: never sent (this key has no contact data)
+
+
+def test_a_person_lands_in_the_first_tier_and_t_holds_only_the_apollo_nones_for_a_linkedin_address_that_would_have_waited_for_p6():
     assert [tiers.person_tier(P(**k)) for k in ({"active_sequence": True, "account_open_deal": True}, {"account_open_deal": True, "account_not_a_fit": True}, {"account_not_a_fit": True, "owned": True}, {"do_not_contact": True}, {"owned": True}, {})] == ["P1", "P2", "P6", "P6", "P3", "P4"]
-    waiting, covered = P(account_not_a_fit=True, apollo_none={"email"}), P(owned=True, apollo_none={"email"})
-    planned, skipped = tiers.plan_people([waiting, covered, P(account_not_a_fit=True), P(email="x@a.com", linkedin_url="u", phone="1")], force=False)
+    waiting, covered = P(account_not_a_fit=True, apollo_none={"linkedin_url"}), P(owned=True, apollo_none={"linkedin_url"})
+    phone_only = P(account_not_a_fit=True, apollo_none={"phone", "email"}, **{**COMPLETE})
+    emailless = P(account_not_a_fit=True, apollo_none={"email"}, title="VP", seniority="vp")  # lacks a LinkedIn address, but Apollo's none was for an email: stays in P6
+    planned, skipped = tiers.plan_people([waiting, covered, phone_only, emailless, P(**COMPLETE)], force=False)
     assert list(planned) == ["P1", "P2", "P3", "P4", "T", "P6"]
-    assert [f.id for f, _ in planned["T"]] == [waiting.id] and [f.id for f, _ in planned["P3"]] == [covered.id] and len(planned["P6"]) == 1  # the complete person is not listed at all
-    assert [f.id for f, _ in tiers.third_source_people([covered, waiting])] == [covered.id, waiting.id]  # on its own: every Apollo none still blank, by tier
+    assert [f.id for f, _ in planned["T"]] == [waiting.id] and [f.id for f, _ in planned["P3"]] == [covered.id] and [f.id for f, _ in planned["P6"]] == [emailless.id]
+    assert [f.id for f, _ in tiers.third_source_people([covered, waiting, emailless, phone_only])] == [covered.id, waiting.id]  # on its own: only the LinkedIn cases
 
 
-def test_a_field_asked_of_crustdata_inside_30_days_is_skipped_and_counted():
-    asked = P(owned=True, fetched={"email": True, "linkedin_url": True, "phone": True})
-    half = P(owned=True, fetched={"email": True})
-    planned, skipped = tiers.plan_people([asked, half], force=False)
-    assert skipped["P3"] == 1 and planned["P3"][0][1] == {"linkedin_url", "phone"}
-    assert tiers.plan_people([asked], force=True)[0]["P3"][0][1] == {"email", "linkedin_url", "phone"}
+def test_a_person_asked_of_crustdata_inside_30_days_is_skipped_and_counted():
+    asked = P(owned=True, fetched={"profile": True})
+    planned, skipped = tiers.plan_people([asked, P(owned=True)], force=False)
+    assert skipped["P3"] == 1 and len(planned["P3"]) == 1
+    assert len(tiers.plan_people([asked], force=True)[0]["P3"]) == 1
 
 
-def test_a_persons_worst_case_cost_follows_what_is_asked():
-    assert tiers.person_cost(P(), {"email", "phone", "linkedin_url"}) == pytest.approx(3.13) and tiers.person_cost(P(linkedin_url="u"), {"email"}) == 1.0
-    assert tiers.person_cost(P(linkedin_url="u"), {"linkedin_url"}) == 0.0
+def test_a_persons_worst_case_cost_uses_this_keys_prices():
+    assert tiers.PRICES == {"company": 2.0, "enrich": 1.0, "identify": 1.0, "search_result": 0.13}
+    assert tiers.person_cost(P(linkedin_url="u")) == 1.0 and tiers.person_cost(P()) == pytest.approx(1.13) and tiers.person_cost(P(email="a@b.c")) == pytest.approx(2.13)
+    assert tiers.account_cost() == 2.0
+
+
+def test_the_accounts_real_prices_replace_the_defaults_and_are_restored_by_the_caller():
+    saved = dict(tiers.PRICES)
+    try:
+        body = {"endpoints": [{"path": "/company/enrich", "status": "enabled", "base_credits": 2.5}, {"path": "/person/enrich", "status": "enabled", "base_credits": 1}, {"path": "/person/identify", "status": "disabled", "base_credits": 9},
+                              {"path": "/person/search", "status": "enabled", "base_credits": 0.03, "premium_filters": [{"field": "experience", "credits": 0.1}]}]}
+        assert tiers.set_prices(body) == {"company": 2.5, "enrich": 1.0, "identify": 1.0, "search_result": 0.13}  # a disabled endpoint's price is not taken
+    finally:
+        tiers.PRICES.update(saved)
+
+
+def test_the_plan_flags_the_tier_where_the_ceiling_is_crossed():
+    rows = [{"phase": 1, "track": "A", "tier": "A1", "count": 1, "credits_worst_case": 400.0}, {"phase": 1, "track": "P", "tier": "P1", "count": 1, "credits_worst_case": 100.0},
+            {"phase": 2, "track": "F", "tier": "A1", "count": 1, "credits_worst_case": 300.0}, {"phase": 3, "track": "A", "tier": "A5", "count": 1, "credits_worst_case": 200.0}]
+    lines = cli.ceiling_flags(rows, 1000.0)  # the ceiling is 950
+    assert "ceiling of 950" in lines[0] and not any("CROSSED" in line for line in lines[1:4]) and "CROSSED" in lines[4] and "A5" in lines[4]
+    assert not any("CROSSED" in line for line in cli.ceiling_flags(rows, 2000.0))
 
 
 def test_the_stop_rules():
@@ -197,7 +226,7 @@ async def test_the_dry_run_reads_the_real_tables_and_changes_nothing(tool, tmp_p
     assert {f.domain for f in planned["A2"]} == {"retool.com", "partnerco.example"} and {f.domain for f in planned["A4"]} >= {"nobody.example"}
     assert [f.partner for f in planned["A2"] if f.domain == "partnerco.example"] == [True]
     out = tmp_path / "plan.csv"
-    rows = cli.print_plan("accounts", planned, skipped, lambda _r: tiers.ACCOUNT_PRICE)
+    rows = cli.print_plan("accounts", planned, skipped, lambda _r: tiers.account_cost())
     cli.write_csv(str(out), {"A": planned})
     table = list(csv.DictReader(out.open()))
     assert {"phase", "track", "tier", "id", "name_or_domain", "asks", "worst_case_credits", "workspace", "motion"} == set(table[0]) and any(r["workspace"] == "partner" for r in table)
@@ -262,65 +291,3 @@ async def test_the_undo_puts_back_account_values_a_crustdata_run_wrote_removes_i
     assert retool.employee_count is None and not (retool.motion or "") and retool.industry == "Typed by a rep"
     assert (await tool.get(AccountRecord, partner, populate_existing=True)).headquarters == "Typed afterwards"
     assert (await tool.scalars(select(IntentSignalRecord).where(IntentSignalRecord.source == "crustdata", IntentSignalRecord.domain == "retool.com"))).all() == []
-
-
-async def _people(tool):
-    boss = await make_user(tool, role="ceo", email="boss@beacon.test")
-    co = await make_account(tool, name="Acme", domain="acme.com")
-    rep = await make_user(tool, role="ae")
-    await tool.execute(text("UPDATE companies SET assigned_to_id = :r WHERE id = :c"), {"r": rep, "c": co})
-    ada = await make_prospect(tool, co, first_name="Ada", last_name="Lovelace", email=None, linkedin_url=URL, phone=None, assigned_to_id=rep, do_not_contact=False, prospect_status="ready")
-    grace = await make_prospect(tool, co, first_name="Grace", last_name="Hopper", email=None, linkedin_url=None, phone="+14155550101", assigned_to_id=rep, do_not_contact=False, prospect_status="ready")
-    await tool.commit()
-    return boss, co, ada, grace
-
-
-def people_server() -> Server:
-    grace_profile = {**PROFILE, "crustdata_person_id": 9, "basic_profile": {"name": "Grace Hopper", "first_name": "Grace", "last_name": "Hopper"}, "social_handles": {"professional_network_identifier": {"profile_url": "https://www.linkedin.com/in/grace-hopper"}}}
-    return Server(profiles=[grace_profile], contact=lambda body: [{"matched_on": u, "match_type": "professional_network_profile_url", "matches": [{"confidence_score": 1.0, "person_data": {"contact": {"business_emails": [{"email": f"{u.rsplit('/', 1)[1].split('-')[0]}@acme.com", "status": "deliverable"}], "phone_numbers": ["+1 415-555-0111"]}}}]} for u in body["professional_network_profile_urls"]])
-
-
-async def test_people_are_asked_a_batch_a_request_their_missing_fields_are_filled_and_an_undo_puts_them_back(tool, tmp_path):
-    boss, co, ada, grace = await _people(tool)
-    planned, skipped = await cli.people_plan(False, False)
-    assert {f.id for f, _ in planned["P3"]} == {ada, grace} and dict((f.id, w) for f, w in planned["P3"])[ada] == {"email", "phone"}  # Ada has a LinkedIn address; Grace has a phone
-    server = people_server()
-    crust = Crust(people=server)
-    path = str(tmp_path / "p.jsonl")
-    code, spent = await apply.apply_people(planned["P3"], "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=path, pause=0, make_client=crust.factory())
-    assert code == 0
-    assert crust.paths().count("/person/contact/enrich") == 1 or crust.paths().count("/person/contact/enrich") == 2  # Ada's addresses in one request; Grace is found by search first
-    a, g = await tool.get(ProspectRecord, ada, populate_existing=True), await tool.get(ProspectRecord, grace, populate_existing=True)
-    assert a.email == "ada@acme.com" and a.phone and g.email == "grace@acme.com" and g.linkedin_url == "https://www.linkedin.com/in/grace-hopper" and g.phone == "+14155550101"  # Grace's own phone stays
-    units = [e for e in journal.read(path) if e["event"] == "unit"]
-    assert len(units) == 2 and all(e["prior"]["email"] is None for e in units) and spent > 0
-    # asked once: an immediate second plan leaves both out.
-    again, skipped_now = await cli.people_plan(False, False)
-    assert all(not rows for rows in again.values())
-    await undo.run(path, apply_it=True)
-    assert (await tool.get(ProspectRecord, ada, populate_existing=True)).email is None
-
-
-async def test_a_run_of_strangers_stops_at_the_mismatch_rule_and_a_402_stops_at_once(tool, tmp_path):
-    boss = await make_user(tool, role="ceo", email="boss@beacon.test")
-    co = await make_account(tool, name="Acme", domain="acme.com")
-    rep = await make_user(tool, role="ae")
-    ids = [await make_prospect(tool, co, first_name="Zed", last_name=f"Person{i}", email=None, linkedin_url=None, phone="+14155550100", assigned_to_id=rep, do_not_contact=False, prospect_status="ready") for i in range(6)]
-    await tool.commit()
-    planned, _ = await cli.people_plan(False, False)
-    stranger = Server(profiles=[PROFILE])  # every search returns Ada Lovelace
-    code, _ = await apply.apply_people(planned["P4"] + planned["P3"], "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=str(tmp_path / "m.jsonl"), pause=0, make_client=Crust(people=stranger).factory())
-    stopped = [e for e in journal.read(str(tmp_path / "m.jsonl")) if e["event"] == "stopped"]
-    assert code == 1 and stopped and "different person" in stopped[0]["why"]
-    assert [(await tool.get(ProspectRecord, i)).email for i in ids] == [None] * 6  # nothing from a stranger is written
-
-    def broke(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(402, json={"error": {"type": "insufficient_credits", "message": "x"}})
-
-    fresh = await make_prospect(tool, co, first_name="Yan", last_name="Wu", email=None, linkedin_url=None, phone="+14155550100", assigned_to_id=rep, do_not_contact=False, prospect_status="ready")
-    await tool.commit()
-    again, _ = await cli.people_plan(False, False)
-    mine = [(f, w) for f, w in again["P3"] + again["P4"] if f.id == fresh]
-    code, _ = await apply.apply_people(mine, "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=str(tmp_path / "q.jsonl"), pause=0, make_client=Crust(people=broke).factory())
-    assert code == 1 and "out of credits" in [e for e in journal.read(str(tmp_path / "q.jsonl")) if e["event"] == "stopped"][0]["why"]
-    assert fresh not in {uuid.UUID(i) for i in journal.done_ids(str(tmp_path / "q.jsonl"))}  # an errored person is asked again on a resume

@@ -6,7 +6,6 @@ values before it, so ``undo_crustdata_backfill`` can put them back.
 """
 from __future__ import annotations
 
-import asyncio
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -17,7 +16,7 @@ from gtm.integrations.crustdata import CrustdataClient, CrustdataError
 from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts import motion_rule
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.enrichment import crustdata_accounts, crustdata_fill
+from gtm.modules.enrichment import crustdata_accounts, crustdata_fill, crustdata_gap as gap
 from gtm.modules.enrichment.models import ProviderCallRecord
 from gtm.modules.intent import crustdata_signals
 from gtm.modules.prospecting.crustdata_company import CrustdataSource
@@ -29,10 +28,10 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 from gtm.tools import crustdata_journal as journal
 from gtm.tools.crustdata_limits import Ledger
-from gtm.tools.crustdata_tiers import ACCOUNT_PRICE, AccountFacts, PersonFacts, person_cost
+from gtm.tools.crustdata_tiers import AccountFacts, PersonFacts, account_cost, person_cost
 
 ACCOUNT_PRIOR = ("industry", "employee_count", "headquarters", "description", "funding_stage", "tech_stack", "arr_estimate", "motion")
-PERSON_PRIOR = ("email", "linkedin_url", "phone", "phone_source", "phone_type", "email_verified", "email_status", "phone_status")
+PERSON_PRIOR = ("linkedin_url", "title", "seniority")
 ClientFactory = Callable[[str], CrustdataClient]
 
 
@@ -85,7 +84,7 @@ async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str],
     journal.write(path, {"event": "start", "kind": "accounts", "tiers": {t: len(tiers[t]) for t in order}, "ceiling": ledger.ceiling, "by": started_by, "balance": await _balance(client)})
     for tier in order:
         for number, batch in enumerate(_chunks([f for f in tiers[tier] if str(f.id) not in done], size), 1):
-            worst = len(batch) * ACCOUNT_PRICE * (2 if technographics else 1)
+            worst = len(batch) * account_cost() * (2 if technographics else 1)
             if why := await _gate(ledger, client, worst):
                 journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
                 return 0
@@ -144,8 +143,8 @@ async def _write_account(session: Any, f: AccountFacts, facts: Any, user_id: uui
     return {"outcome": "found", "changed": changed, "motion_set": motion, "note": note, "signals": [str(s) for s in signals], "prior": prior}
 
 
-async def apply_people(rows: list[tuple[PersonFacts, set[str]]], tier: str, *, size: int, ceiling: float, started_by: str, path: str | None, force: bool = False, pause: float = 2.0, make_client: ClientFactory = CrustdataClient, ledger: Ledger | None = None, client: CrustdataClient | None = None) -> tuple[int, float]:
-    """Ask Crustdata for each person's missing fields (contact data for 25 LinkedIn addresses in one request), through the same fill the chain uses. Returns (exit code, credits this call spent)."""
+async def apply_people(rows: list[tuple[PersonFacts, set[str]]], tier: str, *, size: int, ceiling: float, started_by: str, path: str | None, force: bool = False, pause: float = 0.0, make_client: ClientFactory = CrustdataClient, ledger: Ledger | None = None, client: CrustdataClient | None = None) -> tuple[int, float]:
+    """Gap-fill the people of one tier: 25 to a batch, person enrich in one request for the batch, those without a LinkedIn address found first (crustdata_gap). Returns (exit code, credits this call spent)."""
     user_id, key = await _start(started_by, path)
     client = client or make_client(key)
     ledger = ledger or Ledger(ceiling)
@@ -159,28 +158,25 @@ async def apply_people(rows: list[tuple[PersonFacts, set[str]]], tier: str, *, s
             journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
             return 0, source.spent
         before, started = source.spent, utc_now_naive()
-        groups: dict[frozenset[str], list[str]] = {}
-        for f, w in batch:
-            if f.linkedin_url and w & {"email", "phone"}:
-                groups.setdefault(frozenset(w & {"email", "phone"}), []).append(f.linkedin_url)
-        for want, urls in groups.items():
-            await source.prefetch_contacts(urls, want)
         async with get_session_factory()() as session:
-            for f, wanted in batch:
+            priors = {}
+            for f, _ in batch:
                 person = await session.get(ProspectRecord, f.id)
-                prior = {name: getattr(person, name) for name in PERSON_PRIOR} if person is not None else {}
-                changed = await crustdata_fill.crustdata_fill(session, f.id, wanted, utc_now_naive(), by=user_id, reason=f"backfill {tier}", force=force, source=source)
-                failed = bool(await session.scalar(select(func.count()).select_from(ProviderCallRecord).where(ProviderCallRecord.provider == "crustdata", ProviderCallRecord.contact_id == f.id, ProviderCallRecord.at >= started, ProviderCallRecord.outcome.in_(("error", "out_of_credits")))))
-                journal.write(path, {"event": "unit", "kind": "prospect", "tier": tier, "id": str(f.id), "wanted": sorted(wanted), "changed": changed, "prior": prior, "errored": failed})  # an errored unit is not 'done': a resume asks again
-                if not f.linkedin_url and pause:
-                    await asyncio.sleep(pause)
+                priors[f.id] = {name: getattr(person, name) for name in PERSON_PRIOR} if person is not None else {}
+            changed = await gap.gap_fill_batch(session, [(f.id, w) for f, w in batch], utc_now_naive(), source=source, by=user_id, reason=f"backfill {tier}")
             await session.commit()
-            rows_now = (await session.execute(select(ProviderCallRecord.outcome).where(ProviderCallRecord.provider == "crustdata", ProviderCallRecord.at >= started, ProviderCallRecord.contact_id.in_([f.id for f, _ in batch])))).scalars().all()
-        calls, errors, mismatches = len(rows_now), sum(1 for o in rows_now if o in ("error", "out_of_credits")), sum(1 for o in rows_now if o == "mismatch")
+            rows_now = (await session.execute(select(ProviderCallRecord.contact_id, ProviderCallRecord.outcome).where(ProviderCallRecord.provider == "crustdata", ProviderCallRecord.at >= started, ProviderCallRecord.field == gap.PROFILE, ProviderCallRecord.contact_id.in_([f.id for f, _ in batch])))).all()
+        outcome_of = {cid: outcome for cid, outcome in rows_now}
+        for f, wanted in batch:
+            failed = outcome_of.get(f.id) in ("error", "out_of_credits")
+            journal.write(path, {"event": "unit", "kind": "prospect", "tier": tier, "id": str(f.id), "wanted": sorted(wanted), "changed": changed.get(f.id, []), "prior": priors[f.id], "outcome": outcome_of.get(f.id), "errored": failed})  # an errored unit is not 'done': a resume asks again
+        outcomes = list(outcome_of.values())
+        calls, errors, mismatches = len(outcomes), sum(1 for o in outcomes if o in ("error", "out_of_credits")), sum(1 for o in outcomes if o == "mismatch")
         ledger.settle(worst, source.spent - before)
         journal.write(path, {"event": "batch", "tier": tier, "batch": number, "people": len(batch), "calls": calls, "errors": errors, "mismatches": mismatches, "credits": round(source.spent - before, 2), "spent_total": round(ledger.spent, 2)})
-        if why := journal.stop_reason(calls, errors, mismatches, source.out_of_credits or "out_of_credits" in rows_now):
-            if source.out_of_credits or "out_of_credits" in rows_now:
+        broke = source.out_of_credits or "out_of_credits" in outcomes
+        if why := journal.stop_reason(calls, errors, mismatches, broke):
+            if broke:
                 ledger.halt(why)
             journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
             return 1, source.spent

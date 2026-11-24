@@ -6,16 +6,16 @@ ACCOUNTS (one company call each; research and intent signals come from the same 
 The tiers RUN in the order A1, A2, A3, A4, A5 (A1 to A4 in phase 1, A5 in phase 3). Inside a tier an account with no motion goes first.
 TRACK F (find people): an account that is not do-not-contact and has 3 or fewer prospects is looked up for up to 5, in the same A-order, in phase 2.
 PROSPECTS, first tier that fits: P1 in an active or queued sequence, P2 the account has an open deal, P6 the account is not a fit / do-not-contact / closed-lost only or the person is do-not-contact,
-P3 owned by a rep, P4 everything else (P4 and P5 are one tier). RUN order: P1, P2, P3, P4, T, P6. T = people Apollo answered 'none' for in the last 30 days (still missing that field): asked in their own tier
-when that comes earlier, otherwise here, before P6; a person asked before is skipped by the RECHECK rule, so nobody is asked twice.
-A person is asked for the fields they lack (email or a bounced one, LinkedIn, phone). Someone asked of Crustdata inside RECHECK days is skipped, unless --force.
+P3 owned by a rep, P4 everything else (P4 and P5 are one tier). RUN order: P1, P2, P3, P4, T, P6. T = the people Apollo answered 'none' for a LinkedIn address in the last 30 days (and still lack one): asked in their own
+tier when that comes earlier, otherwise here, before P6; a person asked before is skipped by the RECHECK rule, so nobody is asked twice.
+GAP-FILL ONLY (the key Rakesh entered returns profile data, not emails or phones): a person is sent only when the CRM lacks a LinkedIn address, a title or a seniority. Someone with all three is never sent, and someone who only lacks
+an email or phone is never sent. Someone asked of Crustdata inside RECHECK days is skipped, unless --force.
 """
 from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-from types import SimpleNamespace
 from typing import Any
 
 from sqlalchemy import text
@@ -29,8 +29,9 @@ ACCOUNT_RUN_ORDER = ("A1", "A2", "A3", "A4", "A5")
 PROSPECT_RUN_ORDER = ("P1", "P2", "P3", "P4", "T", "P6")
 CLOSED = frozenset({"closed_won", "closed_lost", "p_lost"})
 PARKED = frozenset({"cold", "reprospect", "backlog", "nurture", "churned"})
-ACCOUNT_PRICE = 2.0  # credits per matched company (worst case: every one matches)
-SEARCH_PRICE, EMAIL_PRICE, PHONE_PRICE = 0.13, 1.0, 2.0  # worst case per person: a name search, a business email, a phone
+# What this key pays per call (Rakesh's Test, 24 Nov: company data 2, company match 0.2, search 0.03, person data 1, person match 1). A people search that filters on the company is 0.1 more a result (the experience group).
+# ``set_prices`` replaces them from the account's own /account/endpoints when the tool can read it.
+PRICES: dict[str, float] = {"company": 2.0, "enrich": 1.0, "identify": 1.0, "search_result": 0.13}
 
 
 @dataclass
@@ -82,15 +83,17 @@ class PersonFacts:
     do_not_contact: bool
     active_sequence: bool
     owned: bool
-    account_open_deal: bool
-    account_not_a_fit: bool
+    title: str | None = None
+    seniority: str | None = None
+    account_open_deal: bool = False
+    account_not_a_fit: bool = False
     partner: bool = False
     fetched: dict[str, bool] = field(default_factory=dict)  # field -> Crustdata was asked about it inside RECHECK
     apollo_none: set[str] = field(default_factory=set)  # fields Apollo answered 'none' for in the last 30 days
 
-    def blank(self) -> set[str]:
-        """What the person lacks, by the test the Apollo step uses (email or a bounced one, LinkedIn, a phone or one known wrong)."""
-        return providers.blank_fields(SimpleNamespace(email=self.email, email_status=self.email_status, linkedin_url=self.linkedin_url, phone=self.phone, phone_status=self.phone_status), phone=True)
+    def gaps(self) -> set[str]:
+        """What the CRM lacks that Crustdata can give with this key: a LinkedIn address, a title, a seniority (never an email or phone)."""
+        return {name for name in ("linkedin_url", "title", "seniority") if not str(getattr(self, name) or "").strip()}
 
 
 def person_tier(f: PersonFacts) -> str:
@@ -103,9 +106,28 @@ def person_tier(f: PersonFacts) -> str:
     return "P3" if f.owned else "P4"
 
 
-def person_cost(f: PersonFacts, wanted: set[str]) -> float:
-    """The most this person can cost: a name search when there is no LinkedIn address to start from, a business email, a phone (each only when found)."""
-    return (SEARCH_PRICE if not f.linkedin_url else 0.0) + (EMAIL_PRICE if "email" in wanted else 0.0) + (PHONE_PRICE if "phone" in wanted else 0.0)
+def person_cost(f: PersonFacts, wanted: set[str] | None = None) -> float:
+    """The most this person can cost: person enrich (1), and first, when they have no LinkedIn address, a name search and (if an email is known) an identify."""
+    find = 0.0 if (f.linkedin_url or "").strip() else PRICES["search_result"] + (PRICES["identify"] if (f.email or "").strip() else 0.0)
+    return round(find + PRICES["enrich"], 2)
+
+
+def set_prices(body: Any) -> dict[str, float]:
+    """Take this account's real prices from the answer of /account/endpoints (base_credits per endpoint; a search adds its experience-filter charge)."""
+    by_path = {e.get("path"): e for e in (body.get("endpoints") if isinstance(body, dict) else None) or [] if isinstance(e, dict) and e.get("status") == "enabled"}
+
+    def base(path: str) -> float | None:
+        value = (by_path.get(path) or {}).get("base_credits")
+        return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
+
+    search = by_path.get("/person/search") or {}
+    extra = next((float(x["credits"]) for x in search.get("premium_filters") or [] if isinstance(x, dict) and x.get("field") == "experience" and isinstance(x.get("credits"), int | float)), PRICES["search_result"] - 0.03)
+    for key, path in (("company", "/company/enrich"), ("enrich", "/person/enrich"), ("identify", "/person/identify")):
+        if (value := base(path)) is not None:
+            PRICES[key] = value
+    if (value := base("/person/search")) is not None:
+        PRICES["search_result"] = round(value + extra, 4)
+    return dict(PRICES)
 
 
 _ACCOUNTS = """
@@ -153,7 +175,7 @@ def plan_accounts(facts: list[AccountFacts], now: datetime, *, force: bool = Fal
 
 
 _PEOPLE = """
-SELECT p.id, p.company_id, trim(coalesce(p.first_name,'') || ' ' || coalesce(p.last_name,'')) AS name, p.email, p.email_status, p.phone, p.phone_status, p.linkedin_url, p.do_not_contact,
+SELECT p.id, p.company_id, trim(coalesce(p.first_name,'') || ' ' || coalesce(p.last_name,'')) AS name, p.email, p.email_status, p.phone, p.phone_status, p.linkedin_url, p.title, p.seniority, p.do_not_contact,
   EXISTS (SELECT 1 FROM enrollments e WHERE e.contact_id = p.id AND e.status IN ('active', 'queued')) AS active_sequence,
   p.assigned_to_id IS NOT NULL AS owned,
   EXISTS (SELECT 1 FROM deals d WHERE d.company_id = p.company_id AND d.deleted_at IS NULL AND d.stage NOT IN ('closed_won', 'closed_lost', 'p_lost')) AS open_deal,
@@ -166,7 +188,7 @@ FROM contacts p LEFT JOIN companies c ON c.id = p.company_id
 async def person_facts(session: AsyncSession, now: datetime) -> list[PersonFacts]:
     out: dict[uuid.UUID, PersonFacts] = {}
     for r in (await session.execute(text(_PEOPLE))).mappings().all():
-        out[r["id"]] = PersonFacts(id=r["id"], company_id=r["company_id"], name=r["name"], email=r["email"], email_status=r["email_status"], phone=r["phone"], phone_status=r["phone_status"], linkedin_url=r["linkedin_url"],
+        out[r["id"]] = PersonFacts(id=r["id"], company_id=r["company_id"], name=r["name"], email=r["email"], email_status=r["email_status"], phone=r["phone"], phone_status=r["phone_status"], linkedin_url=r["linkedin_url"], title=r["title"], seniority=r["seniority"],
                                    do_not_contact=bool(r["do_not_contact"]), active_sequence=r["active_sequence"], owned=r["owned"], account_open_deal=r["open_deal"], account_not_a_fit=bool(r["not_a_fit"]), partner=r["partner"])  # fmt: skip
     since = now - providers.RECHECK
     for kind, rows in (
@@ -180,32 +202,31 @@ async def person_facts(session: AsyncSession, now: datetime) -> list[PersonFacts
 
 
 def plan_people(facts: list[PersonFacts], *, force: bool = False) -> tuple[dict[str, list[tuple[PersonFacts, set[str]]]], dict[str, int]]:
-    """People to ask by tier with the fields each lacks; a field asked of Crustdata inside RECHECK days is dropped (skipped counted per tier). T takes those P6 would otherwise hold only when nothing earlier did."""
+    """People to ask by tier with the gaps each has. A person with no gap is not listed; one asked of Crustdata inside RECHECK days is skipped and counted. T takes the people P6 would otherwise hold whom
+    Apollo answered 'none' for a LinkedIn address."""
     tiers: dict[str, list[tuple[PersonFacts, set[str]]]] = {name: [] for name in PROSPECT_RUN_ORDER}
     skipped: dict[str, int] = {name: 0 for name in PROSPECT_RUN_ORDER}
     for f in facts:
-        lacking = f.blank()
-        if not lacking:
-            continue
-        wanted = {name for name in lacking if force or not f.fetched.get(name)}
-        tier = person_tier(f)
+        wanted = f.gaps()
         if not wanted:
+            continue
+        tier = person_tier(f)
+        if not force and (f.fetched.get("profile") or f.fetched.get("linkedin_url")):
             skipped[tier] += 1
             continue
-        if tier == "P6" and wanted & f.apollo_none:
-            tiers["T"].append((f, wanted))  # Apollo said none: before the not-a-fit people
+        if tier == "P6" and "linkedin_url" in wanted and "linkedin_url" in f.apollo_none:
+            tiers["T"].append((f, wanted))  # Apollo said none for the address: before the not-a-fit people
         else:
             tiers[tier].append((f, wanted))
     return tiers, skipped
 
 
 def third_source_people(facts: list[PersonFacts], *, force: bool = False) -> list[tuple[PersonFacts, set[str]]]:
-    """The T list read on its own (the third-source subcommand): everyone Apollo answered 'none' for in the last 30 days who still lacks that field, in any tier."""
+    """The T list read on its own: the people Apollo answered 'none' for a LinkedIn address in the last 30 days who still lack one, in any tier. (Email and phone cases are not asked: this key has no contact data.)"""
     out = []
     for f in facts:
-        wanted = {name for name in f.blank() & f.apollo_none if force or not f.fetched.get(name)}
-        if wanted:
-            out.append((f, wanted))
+        if "linkedin_url" in f.gaps() and "linkedin_url" in f.apollo_none and (force or not (f.fetched.get("profile") or f.fetched.get("linkedin_url"))):
+            out.append((f, f.gaps()))
     out.sort(key=lambda item: PROSPECT_RUN_ORDER.index(person_tier(item[0])))
     return out
 
@@ -216,8 +237,11 @@ def summary_rows(tiers: dict[str, list[Any]], cost: Any) -> list[dict[str, Any]]
 
 TARGET = 5
 FIND_UP_TO = 3  # an account with this many prospects or fewer is looked up for more
-SEARCH_RESULT_PRICE = 0.23  # a search result with the experience filter and field (0.03 + 0.1 + 0.1)
-FIND_LIMIT_FACTOR = 3  # results asked for per prospect still missing, so duplicates and wrong people can be dropped
+FIND_LIMIT_FACTOR = 2  # results asked for per prospect still missing, so duplicates and wrong people can be dropped
+
+
+def account_cost() -> float:
+    return PRICES["company"]
 
 
 def find_slots(f: AccountFacts) -> int:
@@ -225,12 +249,12 @@ def find_slots(f: AccountFacts) -> int:
 
 
 def find_search_limit(f: AccountFacts) -> int:
-    return min(25, find_slots(f) * FIND_LIMIT_FACTOR)
+    return min(25, max(find_slots(f), find_slots(f) * FIND_LIMIT_FACTOR))
 
 
-def find_cost(f: AccountFacts, with_phone: bool = False) -> float:
-    """The most one account's find can cost: the search results asked for, then a business email (and a phone if asked) for each person kept."""
-    return round(find_search_limit(f) * SEARCH_RESULT_PRICE + find_slots(f) * (EMAIL_PRICE + (PHONE_PRICE if with_phone else 0.0)), 2)
+def find_cost(f: AccountFacts) -> float:
+    """The most one account's find can cost: the search results asked for, then a person enrich (1) for each person kept. No email or phone (this key has none)."""
+    return round(find_search_limit(f) * PRICES["search_result"] + find_slots(f) * PRICES["enrich"], 2)
 
 
 def plan_find(facts: list[AccountFacts], now: datetime, *, force: bool = False) -> dict[str, list[AccountFacts]]:

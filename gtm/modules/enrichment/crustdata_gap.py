@@ -1,0 +1,110 @@
+"""Gap-fill for existing prospects: ask Crustdata only for what the CRM lacks and Crustdata can give with this key (a LinkedIn address, a title, a seniority; past companies are kept with the raw answer).
+
+The key Rakesh entered returns profile data, not emails or phones, so a person who has a title and a LinkedIn address is never sent. A person with a LinkedIn address goes straight to person enrich (1 credit, 25 to a request);
+one without is first found: by a name and company-domain search, else identified by email (the address must then pass the identity guard). A person whose answer is somebody else is dropped (mismatch), a person's own
+edit is never overwritten (apply_enrichment's rule), and only the fields that were gaps are written. Each person is one provider-log row (field "profile"; the LinkedIn address found, if any, a second row) with the credits
+rounded up. Nothing is asked of the contact endpoints.
+"""
+from __future__ import annotations
+
+import math
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.enrichment import crustdata_fill, identity, providers
+from gtm.modules.prospecting.crustdata_people import CrustdataPeople, facts_from_crustdata, profile_extras
+from gtm.modules.prospecting.sources import ProviderUnavailable
+from gtm.modules.prospects import commands
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform.errors import Unprocessable
+
+PROVIDER = crustdata_fill.PROVIDER
+GAPS = ("linkedin_url", "title", "seniority")
+PROFILE = "profile"
+
+
+def gaps_of(person: Any) -> set[str]:
+    """What the CRM lacks that Crustdata can give: a LinkedIn address, a title, a seniority."""
+    return {name for name in GAPS if not str(getattr(person, name, None) or "").strip()}
+
+
+def _log(session: AsyncSession, field: str, contact_id: uuid.UUID, outcome: str, now: datetime, by: uuid.UUID | None, reason: str | None, credits: float = 0.0) -> None:
+    providers.record(session, PROVIDER, field, contact_id, outcome, now, credits=math.ceil(credits - 1e-9) if credits > 0 else 0, reason=reason[:300] if reason else None, by=by, estimated=False)
+
+
+async def gap_fill_batch(session: AsyncSession, items: list[tuple[uuid.UUID, set[str]]], now: datetime, *, source: CrustdataPeople, by: uuid.UUID | None = None, reason: str | None = None) -> dict[uuid.UUID, list[str]]:
+    """Fill the gaps of up to 25 people. Returns, for each, the fields that changed; never raises for a provider error (it is a row in the log for each person left unanswered)."""
+    from gtm.modules.accounts.models import AccountRecord
+    from gtm.modules.accounts.vocabulary import UNRESOLVED_DOMAIN_SUFFIX
+
+    out: dict[uuid.UUID, list[str]] = {pid: [] for pid, _ in items}
+    stopped = await crustdata_fill.stop_reason(session, now)
+    people: dict[uuid.UUID, ProspectRecord] = {}
+    for pid, _ in items:
+        found = await session.get(ProspectRecord, pid)
+        if found is not None:
+            people[pid] = found
+    if stopped:
+        for pid in people:
+            _log(session, PROFILE, pid, "error", now, by, stopped)
+        return out
+    urls: dict[uuid.UUID, str] = {}
+    spent: dict[uuid.UUID, float] = {pid: 0.0 for pid in people}
+    answered: set[uuid.UUID] = set()  # people already given their log row (nobody found for them)
+    guard: dict[uuid.UUID, bool] = {}  # a URL Crustdata found itself (not the CRM's): the profile must pass the identity guard
+    try:
+        for pid, wanted in items:
+            person = people.get(pid)
+            if person is None:
+                continue
+            if (person.linkedin_url or "").strip():
+                urls[pid] = person.linkedin_url.strip()
+                continue
+            account = await session.get(AccountRecord, person.company_id) if person.company_id else None
+            domain = account.domain if account is not None and not account.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX) else None
+            before = source.spent
+            profile = await source.find_profile(person.first_name, person.last_name, domain, person.email)
+            spent[pid] += source.spent - before
+            url = facts_from_crustdata(profile).linkedin_url if profile else None
+            if not url:
+                _log(session, PROFILE, pid, "none", now, by, reason, spent[pid])
+                answered.add(pid)
+                continue
+            urls[pid], guard[pid] = url, True
+        answers = await source.enrich_profiles(list(dict.fromkeys(urls.values())))
+    except ProviderUnavailable as error:
+        outcome = "out_of_credits" if source.out_of_credits else "error"
+        for pid in people:
+            if pid not in answered:
+                _log(session, PROFILE, pid, outcome, now, by, str(error), spent.get(pid, 0.0))
+        return out
+    for pid, wanted in items:
+        person, url = people.get(pid), urls.get(pid)
+        if person is None or url is None:
+            continue
+        data = answers.get(url)
+        cost = spent[pid] + source.shares.get(url, 0.0)
+        if data is None:
+            _log(session, PROFILE, pid, "none", now, by, reason, cost)
+            continue
+        facts = facts_from_crustdata(data)
+        level = identity.assess(person.first_name, person.last_name, facts.first_name, facts.last_name)
+        if level == identity.MISMATCH:
+            who = f"Crustdata matched {facts.first_name or ''} {facts.last_name or ''}".strip()[:200] + f", not {person.first_name} {person.last_name}"
+            _log(session, PROFILE, pid, "mismatch", now, by, who, cost)
+            continue
+        keep = {"provider_id": facts.provider_id, **{name: getattr(facts, name) for name in wanted if name in GAPS}}
+        keep["linkedin_url"] = url if "linkedin_url" in wanted else None
+        raw = {k: v for k, v in {"provider_id": facts.provider_id, "linkedin_url": url, **profile_extras(data)}.items() if v}
+        try:
+            changed = await commands.apply_enrichment(session, pid, commands.PersonFacts(**keep), source=PROVIDER, raw=raw)
+        except Unprocessable:
+            changed = []
+        out[pid] = changed
+        _log(session, PROFILE, pid, "found" if changed else "kept", now, by, reason if changed else "Nothing new to write: they already have what Crustdata has", cost)
+        if pid in guard and "linkedin_url" in changed:
+            _log(session, "linkedin_url", pid, "found", now, by, reason)
+    return out
