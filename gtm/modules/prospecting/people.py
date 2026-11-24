@@ -183,6 +183,12 @@ async def run_prospect_enrichment(sessions: SessionFactory, run_id: uuid.UUID, s
             unserved = sorted(field for field in blank if field not in asked_moltsets)
             reason = ("MoltSets (the Contact Fixer) isn't available" if moltsets and slot is None else f"MoltSets can't serve {', '.join(unserved)} right now") if unserved else None
             updated = await providers.apollo_fill(session, prospect.id, now_apollo, now, by=run.requested_by_id, reason=reason, force=not bulk, rest=not bulk, source=source)
+            if settings.crustdata_fill_on and not holding:
+                # The third step for a click answered at once (Studio wasn't asked): what Apollo left blank goes to Crustdata.
+                from gtm.modules.enrichment import crustdata_fill
+
+                if left := await crustdata_fill.still_blank(session, prospect.id, set(blank)):
+                    updated = [*updated, *await crustdata_fill.crustdata_fill(session, prospect.id, left, now, by=run.requested_by_id, reason=reason, force=not bulk)]
             run.fields_updated = updated
             if holding:
                 await session.commit()

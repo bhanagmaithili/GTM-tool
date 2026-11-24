@@ -43,7 +43,7 @@ TRACKED = ("first_name", "last_name", "title", "seniority", "email", "phone", "l
 ENRICHABLE = ("email", "phone", "title", "seniority", "linkedin_url", "timezone")
 # A guess from someone's title: prospecting's answer replaces it, as it does any lookup's.
 TITLE_RULE = "title_rule"
-ENRICHMENT_SOURCES = frozenset({"apollo", "demo", "hunter", "prospeo", "studio", TITLE_RULE})
+ENRICHMENT_SOURCES = frozenset({"apollo", "crustdata", "demo", "hunter", "prospeo", "studio", TITLE_RULE})
 
 
 def is_email(value: str) -> bool:

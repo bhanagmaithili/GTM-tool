@@ -1,4 +1,4 @@
-"""After a Studio prospecting run: fill what MoltSets left blank from Apollo, and the re-enrich buttons' share of the same order.
+"""After a Studio prospecting run: fill what MoltSets left blank from Apollo, then what both left blank from Crustdata (the third step, its own switch), and the re-enrich buttons' share of the same order.
 
 ``after_run`` only notes who needs it on the run, so the Studio callback stays quick; ``process_pending`` (a sourcing tick step) does the Apollo calls a few at a time.
 A run MoltSets failed on also tells the run-problem rules once a day, so admins see that Apollo took over.
@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.enrichment import alerts, providers, spend
+from gtm.modules.enrichment import alerts, crustdata_fill, providers, spend
 from gtm.modules.enrichment.models import ProviderCallRecord
 from gtm.modules.notifications import events as notification_events
 from gtm.modules.notifications.models import NotificationSendRecord
@@ -82,8 +82,8 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
         return
     settings = await providers.load_settings(session)
     clicked = (run.request or {}).get("origin") == "click"
-    if not settings.apollo_fill_on and not clicked:
-        # An admin has Apollo's fill off: nothing is noted, so turning it on later doesn't dig up this run. A rep's own Re-enrich click still gets its fill.
+    if not (settings.apollo_fill_on or settings.crustdata_fill_on) and not clicked:
+        # An admin has Apollo's and Crustdata's fill off: nothing is noted, so turning it on later doesn't dig up this run. A rep's own Re-enrich click still gets its fill.
         run.counts = {**(run.counts or {}), KEY: {"state": "off", "people": {}, "done": 0, "found": 0, "after_failure": False}}
         await _close_click(session, run)
         return
@@ -93,7 +93,7 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
     for person in await _people_for(session, run):
         if listed and str(person.id) not in listed:
             continue
-        fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title)) or str(person.id) in phone_listed or bool((run.request or {}).get("no_holds"))) if providers.apollo_may_fill(settings.order, field)}
+        fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title)) or str(person.id) in phone_listed or bool((run.request or {}).get("no_holds"))) if providers.apollo_may_fill(settings.order, field) or settings.crustdata_fill_on}
         if listed:
             # A run for a list of people names what each needs: Apollo fills only that, for only them.
             fields &= set(listed.get(str(person.id), []))
@@ -118,9 +118,10 @@ async def process_pending(session: AsyncSession, now: datetime) -> int:
     await alerts.check(session, now)
     settings = await providers.load_settings(session)
     waiting = select(StudioRunRecord).where(StudioRunRecord.counts["apollo_fallback"]["state"].astext == "pending").order_by(StudioRunRecord.ended_at).with_for_update(skip_locked=True)
-    runs = (await session.scalars(waiting.limit(5 if settings.apollo_fill_on else 1000))).all()
+    active = settings.apollo_fill_on or settings.crustdata_fill_on
+    runs = (await session.scalars(waiting.limit(5 if active else 1000))).all()
     looked = 0
-    if not settings.apollo_fill_on:
+    if not active:
         # Off: what is waiting is dropped, not held (a rep's click excepted), so turning the fill on later starts fresh instead of draining an old backlog.
         for run in [item for item in runs if (item.request or {}).get("origin") != "click"]:
             run.counts = {**(run.counts or {}), KEY: {**((run.counts or {}).get(KEY) or {}), "state": "cancelled", "people": {}}}
@@ -131,10 +132,16 @@ async def process_pending(session: AsyncSession, now: datetime) -> int:
         state: dict[str, Any] = dict((run.counts or {}).get(KEY) or {})
         people: dict[str, list[str]] = dict(state.get("people") or {})
         for person_id in list(people)[: max(0, PER_TICK - looked)]:
-            fields = {field for field in people.pop(person_id) if providers.apollo_may_fill(settings.order, field)}
-            if not fields:
+            wanted = set(people.pop(person_id))
+            click = (run.request or {}).get("origin") == "click"
+            fields = {field for field in wanted if providers.apollo_may_fill(settings.order, field)} if (settings.apollo_fill_on or click) else set()
+            why, forced = "MoltSets left it blank" if not state.get("after_failure") else "MoltSets failed on the run", bool((run.request or {}).get("no_holds"))
+            changed = await providers.apollo_fill(session, uuid.UUID(person_id), fields, now, run_id=run.id, reason=why, force=forced) if fields else []
+            if settings.crustdata_fill_on and (left := await crustdata_fill.still_blank(session, uuid.UUID(person_id), wanted)):
+                # The third step: what MoltSets and Apollo (or an Apollo that is off) left blank.
+                changed = [*changed, *await crustdata_fill.crustdata_fill(session, uuid.UUID(person_id), left, now, run_id=run.id, reason=why, force=forced)]
+            elif not fields:
                 continue
-            changed = await providers.apollo_fill(session, uuid.UUID(person_id), fields, now, run_id=run.id, reason="MoltSets left it blank" if not state.get("after_failure") else "MoltSets failed on the run", force=bool((run.request or {}).get("no_holds")))
             ref = (run.request or {}).get("enrichment_run")
             held = await providers.pending_reveal(session, uuid.UUID(person_id)) if ref and "phone" in fields else None
             if held is not None:
@@ -144,7 +151,7 @@ async def process_pending(session: AsyncSession, now: datetime) -> int:
         state["people"], state["state"] = people, "pending" if people else "done"
         if not people and not state.get("holding"):
             await _close_click(session, run)
-        failures = int((await session.scalar(select(func.count()).select_from(ProviderCallRecord).where(ProviderCallRecord.run_id == run.id, ProviderCallRecord.outcome.in_(("error", "out_of_credits"))))) or 0)
+        failures = int((await session.scalar(select(func.count()).select_from(ProviderCallRecord).where(ProviderCallRecord.run_id == run.id, ProviderCallRecord.provider == "apollo", ProviderCallRecord.outcome.in_(("error", "out_of_credits"))))) or 0)
         if failures:
             await _tell(session, run, run.job_slot, "apollo", f"Apollo returned errors on {failures} lookups for this run, so those people kept what they had", (await providers.load_settings(session)).alert_emails, now)
         run.counts = {**(run.counts or {}), KEY: state}

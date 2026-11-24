@@ -13,6 +13,7 @@ vi.mock("@/shared/api/generated/enrichment/enrichment", () => ({
     return { data: api.data, isLoading: false };
   },
   useGetProviderSpend: () => ({ data: { days: 30, rows: [], totals: {} }, isLoading: false }),
+  useGetCrustdataBalance: () => ({ data: { connected: true, credits_left: 9406.5, message: null, used_24h: 0 }, isLoading: false }),
   putEnrichmentSettings: api.put,
   getEnrichmentSettings: vi.fn(),
   getGetEnrichmentSettingsQueryKey: () => ["enrichment-settings"],
@@ -21,7 +22,7 @@ vi.mock("@/shared/api/generated/enrichment/enrichment", () => ({
 const view = (fields: Partial<EnrichmentSettings> = {}): EnrichmentSettings => ({
   order: { phone: ["moltsets", "apollo"], email: ["moltsets", "apollo"], linkedin_url: ["moltsets", "apollo"] }, phone_token_floor: 10, records_per_hour: 1000, alert_emails: [],
   phone_tokens_left: 92, phone_tokens_last: 92, phone_tokens_at: null, phone_tokens_source: "studio", phone_tokens_set_by: null, phone_tokens_stale: false, tokens_stale_hours: 24,
-  apollo_fill_on: true, apollo_daily_alert: 600, apollo_credits_24h: 0, records_last_hour: 0, serving: { phone: true, email: true, linkedin_url: true },
+  apollo_fill_on: true, apollo_daily_alert: 600, apollo_credits_24h: 0, crustdata_fill_on: false, crustdata_daily_cap: 0, crustdata_credits_24h: 0, records_last_hour: 0, serving: { phone: true, email: true, linkedin_url: true },
   provider_alerts_on: false, moltsets_low_at: 30, exa_low_at: 50, no_success_runs: 5, exa_credits_left: null, ...fields,
 });
 
@@ -121,5 +122,32 @@ describe("Contact data providers card", () => {
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
     const second = api.put.mock.calls[1][0] as Record<string, unknown>;
     expect([second.provider_alerts_on, second.moltsets_low_at, second.exa_low_at]).toEqual([true, 40, undefined]);
+  });
+  it("shows the Crustdata switch off by default with the balance, and sends the switch and the cap only when they were changed", async () => {
+    api.data = view({ crustdata_credits_24h: 41 });
+    api.put.mockResolvedValue(view({ crustdata_fill_on: true, crustdata_daily_cap: 500 }));
+    render(<ProviderSpendCard />);
+    expect(screen.getByTestId("crustdata-fill-state").textContent).toBe("OFF");
+    expect(screen.getByTestId("crustdata-balance").textContent).toContain("9,406.5");
+    fireEvent.click(screen.getByRole("switch", { name: /Crustdata fills after Apollo/ }));
+    fireEvent.change(screen.getByLabelText("Crustdata daily cap"), { target: { value: "500" } });
+    expect(screen.getByTestId("crustdata-fill-state").textContent).toBe("ON");
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    const sent = api.put.mock.calls[0][0] as Record<string, unknown>;
+    expect(sent.crustdata_fill_on).toBe(true);
+    expect(sent.crustdata_daily_cap).toBe(500);
+  });
+
+  it("leaves the Crustdata switch and cap out of a save that didn't touch them", async () => {
+    api.data = view({ crustdata_fill_on: true, crustdata_daily_cap: 300 });
+    api.put.mockResolvedValue(view());
+    render(<ProviderSpendCard />);
+    fireEvent.change(screen.getByLabelText("Apollo daily alert level"), { target: { value: "700" } });
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    const sent = api.put.mock.calls[0][0] as Record<string, unknown>;
+    expect(sent.crustdata_fill_on).toBeUndefined();
+    expect(sent.crustdata_daily_cap).toBeUndefined();
   });
 });

@@ -350,7 +350,7 @@ async def existing_by_domain(session: AsyncSession, domains: list[str]) -> dict[
 # didn't set itself (imported or legacy data); it only fills blanks or
 # refreshes what an enrichment source wrote before.
 ENRICHABLE = ("industry", "employee_count", "headquarters", "description", "funding_stage", "tech_stack")
-ENRICHMENT_SOURCES = frozenset({"apollo", "demo", "hunter", "builtwith"})
+ENRICHMENT_SOURCES = frozenset({"apollo", "crustdata", "demo", "hunter", "builtwith"})
 
 
 async def apply_enrichment(

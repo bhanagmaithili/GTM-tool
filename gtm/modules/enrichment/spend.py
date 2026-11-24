@@ -45,8 +45,8 @@ async def daily_alert_level(session: AsyncSession) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else DEFAULT_DAILY_ALERT
 
 
-async def credits_last_24_hours(session: AsyncSession, now: datetime) -> int:
-    return int(await session.scalar(select(func.coalesce(func.sum(ProviderCallRecord.credits), 0)).where(ProviderCallRecord.provider == "apollo", ProviderCallRecord.at >= now - timedelta(hours=24))) or 0)
+async def credits_last_24_hours(session: AsyncSession, now: datetime, provider: str = "apollo") -> int:
+    return int(await session.scalar(select(func.coalesce(func.sum(ProviderCallRecord.credits), 0)).where(ProviderCallRecord.provider == provider, ProviderCallRecord.at >= now - timedelta(hours=24))) or 0)
 
 
 async def check(session: AsyncSession, now: datetime) -> int:

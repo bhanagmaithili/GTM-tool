@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PhoneCall } from "lucide-react";
 import { useState } from "react";
 
-import { getEnrichmentSettings, getGetEnrichmentSettingsQueryKey, putEnrichmentSettings, useGetEnrichmentSettings, useGetProviderSpend } from "@/shared/api/generated/enrichment/enrichment";
+import { getEnrichmentSettings, getGetEnrichmentSettingsQueryKey, putEnrichmentSettings, useGetCrustdataBalance, useGetEnrichmentSettings, useGetProviderSpend } from "@/shared/api/generated/enrichment/enrichment";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber, formatStoredTime } from "@/shared/lib/format";
 import { Field, Input, Select, Skeleton, Switch, toast } from "@/shared/ui";
@@ -16,6 +16,8 @@ const FIELDS: { key: "phone" | "email" | "linkedin_url"; label: string }[] = [
 const ORDERS: { value: string; label: string }[] = [
   { value: "moltsets,apollo", label: "MoltSets first, then Apollo" },
   { value: "apollo", label: "Apollo only" },
+  { value: "moltsets,apollo,crustdata", label: "MoltSets, Apollo, then Crustdata" },
+  { value: "apollo,crustdata", label: "Apollo, then Crustdata" },
 ];
 
 /** Which provider fills each contact field, what each has spent, and who hears when one fails (admins). MoltSets is the Studio agents. */
@@ -24,7 +26,8 @@ export function ProviderSpendCard() {
   // A page left open must not show, or save, what was true when it loaded: someone else may have turned the Apollo fill on since.
   const settings = useGetEnrichmentSettings({ query: { staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true } });
   const spend = useGetProviderSpend({ days: 30 });
-  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; apollo_daily_alert?: string; provider_alerts_on?: boolean; moltsets_low_at?: string; exa_low_at?: string; no_success_runs?: string; order?: Record<string, string> }>({});
+  const balance = useGetCrustdataBalance({ query: { staleTime: 60_000 } });
+  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; apollo_daily_alert?: string; crustdata_fill_on?: boolean; crustdata_daily_cap?: string; provider_alerts_on?: boolean; moltsets_low_at?: string; exa_low_at?: string; no_success_runs?: string; order?: Record<string, string> }>({});
   const [busy, setBusy] = useState(false);
   if (settings.isLoading) return <Skeleton className="h-48" />;
   const view = settings.data;
@@ -43,6 +46,8 @@ export function ProviderSpendCard() {
         // Only when this person moved the switch: left out, the server keeps whatever it is now, so saving the alert emails can't flip it back.
         apollo_fill_on: edits.apollo_fill_on,
         apollo_daily_alert: edits.apollo_daily_alert === undefined || edits.apollo_daily_alert === "" ? undefined : Number(edits.apollo_daily_alert),
+        crustdata_fill_on: edits.crustdata_fill_on,
+        crustdata_daily_cap: edits.crustdata_daily_cap === undefined || edits.crustdata_daily_cap === "" ? undefined : Number(edits.crustdata_daily_cap),
         // Same rule as the Apollo switch: only what this person changed is sent.
         provider_alerts_on: edits.provider_alerts_on,
         moltsets_low_at: edits.moltsets_low_at === undefined || edits.moltsets_low_at === "" ? undefined : Number(edits.moltsets_low_at),
@@ -71,13 +76,14 @@ export function ProviderSpendCard() {
         : `Reported by Studio on ${when}`;
   const fillOn = edits.apollo_fill_on ?? view.apollo_fill_on;
   const alertsOn = edits.provider_alerts_on ?? view.provider_alerts_on;
+  const crustdataOn = edits.crustdata_fill_on ?? view.crustdata_fill_on;
   const totals = Object.entries(spend.data?.totals ?? {});
   return (
     <SettingsCard
       tour="provider-spend"
       title="Contact data providers"
       icon={<PhoneCall aria-hidden className="size-4 text-fg-muted" />}
-      description="MoltSets (the Studio agents) is asked first. When it has no data, errors, or can't serve a field, Apollo fills what is still blank, and the people named below are told. Apollo has no limit; what it spends is shown here."
+      description="MoltSets (the Studio agents) is asked first. When it has no data, errors, or can't serve a field, Apollo fills what is still blank, then Crustdata (when switched on), and the people named below are told. Apollo has no limit; Crustdata has a daily cap you set; what each spends is shown here."
       save={{ dirty, saving: busy, onSave: () => void save(), onDiscard: () => setEdits({}) }}
     >
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-sm md:grid-cols-4">
@@ -107,6 +113,30 @@ export function ProviderSpendCard() {
           <p className="text-xs text-fg-muted">When it is on, Apollo fills what a finished Studio run left blank. Turn it off and nothing is sent to Apollo after a run, and anything waiting is dropped. A rep's own Re-enrich click still asks Apollo.</p>
         </div>
         <Switch label="Apollo fills after Studio runs" checked={fillOn} onChange={(on) => setEdits((current) => ({ ...current, apollo_fill_on: on }))} />
+      </div>
+      <div className="border-t border-line-subtle px-4 py-3">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0 text-sm">
+            <p className="text-fg">
+              Crustdata asks for what MoltSets and Apollo left blank:{" "}
+              <strong data-testid="crustdata-fill-state" className={crustdataOn ? "text-success" : "text-fg-muted"}>
+                {crustdataOn ? "ON" : "OFF"}
+              </strong>
+              {edits.crustdata_fill_on !== undefined ? " (not saved yet)" : ""}
+            </p>
+            <p className="text-xs text-fg-muted">The third source, spending Crustdata credits. Off: nothing is sent to Crustdata. It never overwrites what a person typed. The API key is saved on Settings, Integrations.</p>
+          </div>
+          <Switch label="Crustdata fills after Apollo" checked={crustdataOn} onChange={(on) => setEdits((current) => ({ ...current, crustdata_fill_on: on }))} />
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Field label="Crustdata daily cap, in credits (0 = no cap)" hint={`${formatNumber(view.crustdata_credits_24h)} used in the last 24 hours. It stops asking when this is reached.`}>
+            <Input type="number" inputMode="numeric" min={0} aria-label="Crustdata daily cap" value={edits.crustdata_daily_cap ?? String(view.crustdata_daily_cap)} onChange={(event) => setEdits((current) => ({ ...current, crustdata_daily_cap: event.target.value }))} />
+          </Field>
+          <div className="text-sm" data-testid="crustdata-balance">
+            <p className="text-xs text-fg-muted">Credits left at Crustdata</p>
+            <p className="text-fg tabular-nums">{balance.isLoading ? "Reading…" : balance.data?.credits_left == null ? (balance.data?.message ?? "Unknown") : formatNumber(balance.data.credits_left)}</p>
+          </div>
+        </div>
       </div>
       <div className="border-t border-line-subtle px-4 py-3">
         <div className="flex items-center justify-between gap-4">
@@ -169,7 +199,7 @@ export function ProviderSpendCard() {
         </Field>
       </div>
       <div className="border-t border-line-subtle px-4 py-3">
-        <p className="mb-2 text-xs text-fg-muted">Last 30 days. Credits are the provider's own; Apollo's are an estimate (1 an email, 5 a phone).</p>
+        <p className="mb-2 text-xs text-fg-muted">Last 30 days. Credits are the provider's own; Apollo's are an estimate (1 an email, 5 a phone) and Crustdata's are rounded up to whole credits per call.</p>
         {spend.isLoading ? (
           <Skeleton className="h-16" />
         ) : (spend.data?.rows.length ?? 0) === 0 ? (

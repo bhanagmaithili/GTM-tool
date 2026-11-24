@@ -1,0 +1,129 @@
+"""Crustdata as the third place a person is looked up, after MoltSets and Apollo (the chain is gtm/modules/enrichment/crustdata_fill.py).
+
+A person with a LinkedIn address goes straight to contact enrich (business email, phone). Without one, they are found by name and company domain (people search, 0.03 a result
+plus 0.1 for the company filter) or, when only an email is known, by that email (identify, 1 a match). Contact enrich is an Enterprise feature: a key refused on it (403) is
+remembered on the source (``denied``) and the lookup carries on without it, so a self-serve key still fills LinkedIn addresses.
+Every credit the calls were charged is added to ``spent`` (the X-Credits-Used header; the documented price when Crustdata reports none).
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from gtm.integrations.crustdata import CrustdataClient, CrustdataError
+from gtm.modules.prospecting.sources import ProviderUnavailable
+from gtm.modules.prospects.commands import PersonFacts
+
+# What Crustdata's documentation says each call costs, used only when a reply carries no X-Credits-Used.
+PRICE = {"search": 0.13, "identify": 1.0, "contact_email": 1.0, "contact_phone": 2.0, "enrich": 1.0}
+_URL = "social_handles.professional_network_identifier.profile_url"
+_FIELDS = ["basic_profile.name", "basic_profile.first_name", "basic_profile.last_name", "basic_profile.headline", "experience.employment_details.current.title", _URL]
+_VERIFIED = {"deliverable", "verified", "valid"}
+SEARCH_LIMIT = 5
+
+
+def _first(values: Any) -> dict[str, Any] | None:
+    return next((v for v in values if isinstance(v, dict)), None) if isinstance(values, list) else None
+
+
+def _split(name: str | None) -> tuple[str | None, str | None]:
+    parts = (name or "").split()
+    return (parts[0], " ".join(parts[1:]) or None) if parts else (None, None)
+
+
+def facts_from_crustdata(person: dict[str, Any]) -> PersonFacts:
+    """One person as Crustdata shows them (a search profile or an enrich ``person_data``, with ``contact`` when contact enrich was asked) in the CRM's shape.
+
+    The email is the first BUSINESS address (a personal one is never used for outreach); it counts as verified only when Crustdata says it is deliverable.
+    """
+    basic = person.get("basic_profile") if isinstance(person.get("basic_profile"), dict) else {}
+    first, last = basic.get("first_name"), basic.get("last_name")
+    if not first and not last:
+        first, last = _split(basic.get("name"))
+    contact = person.get("contact") if isinstance(person.get("contact"), dict) else {}
+    business = next((e for e in (contact.get("business_emails") or []) if isinstance(e, dict) and e.get("email")), None)
+    phones = [p for p in (contact.get("phone_numbers") or []) if isinstance(p, str) and p.strip()]
+    handles = person.get("social_handles") if isinstance(person.get("social_handles"), dict) else {}
+    network = handles.get("professional_network_identifier") if isinstance(handles.get("professional_network_identifier"), dict) else {}
+    experience = person.get("experience") if isinstance(person.get("experience"), dict) else {}
+    details = experience.get("employment_details") if isinstance(experience.get("employment_details"), dict) else {}
+    current = _first(details.get("current"))
+    return PersonFacts(
+        first_name=first, last_name=last, title=basic.get("current_title") or (current or {}).get("title"),
+        email=(business or {}).get("email"), email_verified=bool(business) and str(business.get("status") or "").lower() in _VERIFIED,
+        phone=phones[0] if phones else None, linkedin_url=network.get("profile_url"), provider_id=str(person["crustdata_person_id"]) if person.get("crustdata_person_id") is not None else None,
+    )  # fmt: skip
+
+
+class CrustdataPeople:
+    name = "crustdata"
+    is_demo = False
+
+    def __init__(self, client: CrustdataClient) -> None:
+        self._client = client
+        self.spent = 0.0  # credits charged by this source's calls so far
+        self.denied: set[str] = set()  # endpoints this key was refused on ("contact")
+        self.out_of_credits = False  # the last refusal was a 402: the account has no credits left
+
+    def _charge(self, credits: float | None, estimate: float) -> None:
+        self.spent += credits if credits is not None else estimate
+
+    async def _find(self, first_name: str, last_name: str, domain: str) -> list[dict[str, Any]]:
+        conditions = [
+            {"field": "basic_profile.name", "type": "(.)", "value": f"{first_name} {last_name}".strip()},
+            {"field": "experience.employment_details.current.company_website_domain", "type": "=", "value": domain},
+        ]
+        reply = await self._client.person_search({"op": "and", "conditions": conditions}, fields=_FIELDS, limit=SEARCH_LIMIT)
+        self._charge(reply.credits, PRICE["search"])
+        profiles = reply.data.get("profiles") if isinstance(reply.data, dict) else None
+        return [p for p in profiles or [] if isinstance(p, dict)]
+
+    async def _identify(self, email: str) -> dict[str, Any] | None:
+        reply = await self._client.person_identify(emails=[email])
+        row = _first(reply.data)
+        match = _first((row or {}).get("matches"))
+        self._charge(reply.credits, PRICE["identify"] if match else 0.0)
+        return (match or {}).get("person_data") if match else None
+
+    async def enrich_person(
+        self, *, first_name: str, last_name: str, domain: str | None, email: str | None, linkedin_url: str | None, phone_webhook_url: str | None = None, want: frozenset[str] = frozenset({"email", "phone", "linkedin_url"})
+    ) -> PersonFacts | None:
+        """What Crustdata knows of this person for the fields in ``want``, or None. Raises ProviderUnavailable when Crustdata refused, ran out of credits or couldn't be reached."""
+        try:
+            return await self._look(first_name, last_name, domain, email, linkedin_url, want)
+        except CrustdataError as error:
+            self.out_of_credits = error.out_of_credits
+            raise ProviderUnavailable(str(error)) from None
+
+    async def _look(self, first_name: str, last_name: str, domain: str | None, email: str | None, linkedin_url: str | None, want: frozenset[str]) -> PersonFacts | None:
+        found: dict[str, Any] = {}
+        url = linkedin_url
+        if not url and domain:
+            profiles = await self._find(first_name, last_name, domain)
+            found = next((p for p in profiles if _same_name(p, first_name, last_name)), profiles[0] if profiles else {})
+        if not found and not url and email:
+            found = await self._identify(email) or {}
+        facts = facts_from_crustdata(found) if found else PersonFacts()
+        url = url or facts.linkedin_url
+        if not url:
+            return None
+        if want & {"email", "phone"} and "contact" not in self.denied:
+            try:
+                reply = await self._client.contact_enrich(professional_network_profile_urls=[url], fields=["contact"])
+            except CrustdataError as error:
+                if error.status != 403:
+                    raise
+                self.denied.add("contact")  # a self-serve key: no email or phone from Crustdata, the rest still stands
+            else:
+                row = _first(reply.data)
+                match = _first((row or {}).get("matches"))
+                data = (match or {}).get("person_data") if match else None
+                self._charge(reply.credits, (PRICE["contact_email"] + PRICE["contact_phone"]) if data else 0.0)
+                if isinstance(data, dict):
+                    got = facts_from_crustdata(data)
+                    facts = PersonFacts(**{**facts.__dict__, "email": got.email, "email_verified": got.email_verified, "phone": got.phone, "provider_id": facts.provider_id or got.provider_id})
+        return PersonFacts(**{**facts.__dict__, "linkedin_url": url}) if (facts.linkedin_url or facts.email or facts.phone or found) else None
+
+
+def _same_name(profile: dict[str, Any], first_name: str, last_name: str) -> bool:
+    facts = facts_from_crustdata(profile)
+    return (facts.last_name or "").strip().lower() == (last_name or "").strip().lower() and (facts.first_name or "").strip().lower() == (first_name or "").strip().lower()

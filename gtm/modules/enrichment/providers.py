@@ -26,7 +26,7 @@ from gtm.platform.config import get_settings
 from gtm.platform.errors import Unprocessable
 
 FIELDS = ("phone", "email", "linkedin_url")
-PROVIDERS = ("moltsets", "apollo")
+PROVIDERS = ("moltsets", "apollo", "crustdata")  # Crustdata is always the third step: it fills only while its own switch (crustdata_fill_on) is on, whatever the order says
 # One rule for all three fields (Rakesh, 10 Nov): MoltSets first (Studio fetches), then the CRM fills what is still blank from Apollo.
 DEFAULT_ORDER: dict[str, list[str]] = {field: ["moltsets", "apollo"] for field in FIELDS}
 # Apollo's own prices as read from the account on 10 Nov: 1 credit a net-new verified email, 5 a verified phone. Estimates, as the API doesn't report what a call cost.
@@ -37,6 +37,8 @@ RECHECK = timedelta(days=30)
 # Whether Apollo fills what a Studio run left blank (kept in the settings row's ``blocked`` map; off until an admin turns it on, 10 Nov).
 FILL_KEY = "apollo_fill_on"
 ALERT_KEY = "apollo_daily_alert"
+CRUSTDATA_FILL_KEY = "crustdata_fill_on"  # Crustdata asks for what MoltSets and Apollo left blank; off until an admin turns it on
+CRUSTDATA_CAP_KEY = "crustdata_daily_cap"  # credits in any rolling 24 hours before Crustdata stops asking; 0 = no cap
 BLOCK_PHONE, BLOCK_LOOKUP = timedelta(hours=6), timedelta(hours=1)
 _LIMIT_WORDS = ("token", "credit", "quota", "rate limit", "rate-limit", "too many requests", "429", "limit reached", "out of")
 
@@ -49,6 +51,8 @@ class Settings:
     alert_emails: list[str]
     blocked: dict[str, Any]
     apollo_fill_on: bool = False
+    crustdata_fill_on: bool = False
+    crustdata_daily_cap: int = 0
     tokens_stale_hours: int = 24
     tokens_override: int | None = None
     tokens_override_at: datetime | None = None
@@ -67,6 +71,11 @@ class Tokens:
     last: int | None = None  # the count as last given, even when too old to go by
 
 
+def _cap(blocked: dict[str, Any] | None) -> int:
+    value = (blocked or {}).get(CRUSTDATA_CAP_KEY)
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
 async def load_settings(session: AsyncSession) -> Settings:
     row = await session.get(EnrichmentSettingsRecord, 1)
     stored = row.provider_order if row is not None and isinstance(row.provider_order, dict) else {}
@@ -74,7 +83,8 @@ async def load_settings(session: AsyncSession) -> Settings:
     return Settings(
         order=order, phone_token_floor=row.phone_token_floor if row is not None else 10, records_per_hour=row.records_per_hour if row is not None else 1000,
         alert_emails=[str(email) for email in (row.alert_emails if row is not None and isinstance(row.alert_emails, list) else [])], blocked=dict(row.blocked or {}) if row is not None else {},
-        apollo_fill_on=bool((row.blocked or {}).get(FILL_KEY)) if row is not None else False, tokens_stale_hours=row.tokens_stale_hours if row is not None else 24, tokens_override=row.tokens_override if row is not None else None,
+        apollo_fill_on=bool((row.blocked or {}).get(FILL_KEY)) if row is not None else False, crustdata_fill_on=bool((row.blocked or {}).get(CRUSTDATA_FILL_KEY)) if row is not None else False,
+        crustdata_daily_cap=_cap(row.blocked if row is not None else None), tokens_stale_hours=row.tokens_stale_hours if row is not None else 24, tokens_override=row.tokens_override if row is not None else None,
         tokens_override_at=row.tokens_override_at if row is not None else None, tokens_override_by_id=row.tokens_override_by_id if row is not None else None,
     )  # fmt: skip
 
@@ -83,12 +93,12 @@ async def load_order(session: AsyncSession) -> dict[str, list[str]]:
     return (await load_settings(session)).order
 
 
-async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None, apollo_fill_on: bool | None = None, apollo_daily_alert: int | None = None, alerts: dict[str, Any] | None = None) -> Settings:
+async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None, apollo_fill_on: bool | None = None, apollo_daily_alert: int | None = None, crustdata_fill_on: bool | None = None, crustdata_daily_cap: int | None = None, alerts: dict[str, Any] | None = None) -> Settings:
     clean: dict[str, list[str]] = {}
     for field in FIELDS:
         names = order.get(field)
         if not isinstance(names, list) or not names or any(name not in PROVIDERS for name in names) or len(set(names)) != len(names):
-            raise Unprocessable(f"{field} needs one or two of {', '.join(PROVIDERS)}, each once.")
+            raise Unprocessable(f"{field} needs one to three of {', '.join(PROVIDERS)}, each once.")
         clean[field] = names
     if phone_token_floor < 0 or records_per_hour < 1:
         raise Unprocessable("The phone-token floor can't be negative and the hourly limit needs at least 1.")
@@ -100,6 +110,12 @@ async def save_settings(session: AsyncSession, order: dict[str, list[str]], phon
     row.updated_at, row.updated_by_id = now, by
     if apollo_fill_on is not None:
         row.blocked = {**(row.blocked or {}), FILL_KEY: bool(apollo_fill_on)}
+    if crustdata_fill_on is not None:
+        row.blocked = {**(row.blocked or {}), CRUSTDATA_FILL_KEY: bool(crustdata_fill_on)}
+    if crustdata_daily_cap is not None:
+        if crustdata_daily_cap < 0:
+            raise Unprocessable("The Crustdata daily cap can't be negative (0 means no cap).")
+        row.blocked = {**(row.blocked or {}), CRUSTDATA_CAP_KEY: int(crustdata_daily_cap)}
     if apollo_daily_alert is not None:
         if apollo_daily_alert < 1:
             raise Unprocessable("The Apollo daily alert level needs at least 1 credit.")
@@ -209,12 +225,12 @@ def _restrict(facts: commands.PersonFacts, fields: set[str]) -> commands.PersonF
     return dataclasses.replace(commands.PersonFacts(), **keep)
 
 
-async def asked_recently(session: AsyncSession, contact_id: uuid.UUID, field: str, now: datetime) -> bool:
-    if field == "phone" and await session.scalar(select(PhoneRevealRecord.id).where(PhoneRevealRecord.contact_id == contact_id, PhoneRevealRecord.requested_at >= now - RECHECK).limit(1)) is not None:
+async def asked_recently(session: AsyncSession, contact_id: uuid.UUID, field: str, now: datetime, provider: str = "apollo") -> bool:
+    if provider == "apollo" and field == "phone" and await session.scalar(select(PhoneRevealRecord.id).where(PhoneRevealRecord.contact_id == contact_id, PhoneRevealRecord.requested_at >= now - RECHECK).limit(1)) is not None:
         return True
     found = await session.scalar(
         select(ProviderCallRecord.id).where(
-            ProviderCallRecord.contact_id == contact_id, ProviderCallRecord.provider == "apollo", ProviderCallRecord.field == field,
+            ProviderCallRecord.contact_id == contact_id, ProviderCallRecord.provider == provider, ProviderCallRecord.field == field,
             ProviderCallRecord.outcome.in_(("found", "none", "mismatch", "kept")), ProviderCallRecord.at >= now - RECHECK,
         ).limit(1)
     )  # fmt: skip
