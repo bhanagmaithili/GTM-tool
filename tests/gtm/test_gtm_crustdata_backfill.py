@@ -23,7 +23,7 @@ from gtm.tools import crustdata_backfill as cli
 from gtm.tools import crustdata_journal as journal
 from gtm.tools import crustdata_tiers as tiers
 from gtm.tools import undo_crustdata_backfill as undo
-from tests.gtm.factories import make_account, make_deal, make_user
+from tests.gtm.factories import make_account, make_deal, make_prospect, make_user
 from tests.gtm.test_gtm_crustdata_company import RETOOL, answer
 from tests.gtm.test_gtm_crustdata_people import Server
 
@@ -206,7 +206,7 @@ async def _accounts(session):
     unmatched = await make_account(session, name="Nobody", domain="nobody.example")
     partner = await make_account(session, name="Partner Co", domain="partnerco.example")
     await session.execute(text("INSERT INTO company_workspace (id, company_id, workspace, created_at, updated_at) VALUES (gen_random_uuid(), :c, 'partner', now(), now())"), {"c": partner})
-    await make_deal(session, partner, stage="partner_discovery")
+    await make_deal(session, partner, stage="partner_discovery", workspace="partner")
     await session.commit()
     return boss, live_co, unmatched, partner
 
@@ -315,3 +315,21 @@ async def test_the_first_batch_is_small_the_real_credits_are_journalled_and_a_ba
     path2 = str(tmp_path / "h.jsonl")
     assert await apply.apply_accounts(planned, ["A2"], size=25, ceiling=1000, started_by="boss@beacon.test", path=path2, make_client=Crust(companies=answers).factory(), first_batch=1) == 0
     assert [e["accounts"] for e in journal.read(path2) if e["event"] == "batch"] == [1, 1]  # the small first batch, then the rest
+
+
+async def test_a_companys_deals_are_read_on_its_own_side_only(tool):  # noqa: F811
+    """Raw SQL isn't scoped by the listener: a partner company counts only its partner-workspace deals, a Sales company only its Sales deals."""
+    await make_user(tool, role="ceo", email="boss@beacon.test")
+    both = await make_account(tool, name="Both Co", domain="both.example")
+    plain = await make_account(tool, name="Plain Co", domain="plain.example")
+    await tool.execute(text("INSERT INTO company_workspace (id, company_id, workspace, created_at, updated_at) VALUES (gen_random_uuid(), :c, 'partner', now(), now())"), {"c": both})
+    await make_deal(tool, both, stage="qualified_lead", workspace="sales")  # a Sales deal on a partner company: not that company's partner-side deal
+    await make_deal(tool, plain, stage="qualified_lead", workspace="partner")  # a partner deal on a Sales-only company: not its Sales-side deal
+    await tool.commit()
+    async with Store(tool)() as session:
+        facts = {f.domain: f for f in await tiers.account_facts(session)}
+        people = await make_prospect(tool, both, first_name="Ada", last_name="Lovelace")
+        await tool.commit()
+        person = next(p for p in await tiers.person_facts(session, NOW) if p.id == people)
+    assert facts["both.example"].stages == [] and facts["plain.example"].stages == []
+    assert tiers.account_tier(facts["both.example"]) == "A4" and person.account_open_deal is False

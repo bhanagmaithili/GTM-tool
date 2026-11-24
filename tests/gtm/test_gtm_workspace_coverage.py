@@ -66,6 +66,7 @@ RAW_SQL = {
     "gtm/modules/migration/eligibility.py": "the go-live migration's one-off check: any deal decides an account's mode",
     "gtm/modules/migration/existing_rows.py": "the go-live migration's import of rep sheets, which are all sales",
     "gtm/modules/migration/older_review.py": "the go-live migration's one-off review list, over every deal",
+    "gtm/tools/crustdata_tiers.py": "reads each company's deals on ITS OWN side by hand (d.workspace is 'partner' for a company with a partner row, 'sales' for the rest), read-only, for the Crustdata backfill's plan",
 }
 
 

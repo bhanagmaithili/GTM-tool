@@ -134,13 +134,19 @@ def set_prices(body: Any) -> dict[str, float]:
     return dict(PRICES)
 
 
-_ACCOUNTS = """
+def _own_side(company: str) -> str:
+    """Deals are workspace-scoped and raw SQL is not scoped by the listener, so the filter is explicit: a company's deals on ITS OWN side (the partner workspace's deals for a company with a partner row, Sales deals for the rest)."""
+    return f"d.workspace = (CASE WHEN EXISTS (SELECT 1 FROM company_workspace w WHERE w.company_id = {company} AND w.workspace = 'partner') THEN 'partner' ELSE 'sales' END)"
+
+
+own_c, own_p = _own_side("c.id"), _own_side("p.company_id")
+_ACCOUNTS = f"""
 SELECT c.id, c.name, c.domain, c.account_status, c.assigned_to_id IS NOT NULL AS assigned, c.motion,
   EXISTS (SELECT 1 FROM company_workspace w WHERE w.company_id = c.id AND w.workspace = 'partner') AS partner,
   (SELECT w.motion FROM company_workspace w WHERE w.company_id = c.id AND w.workspace = 'partner' LIMIT 1) AS partner_motion,
   EXISTS (SELECT 1 FROM enrollments e JOIN contacts p ON p.id = e.contact_id WHERE p.company_id = c.id AND e.status IN ('active', 'queued')) AS active_sequence,
-  COALESCE((SELECT array_agg(d.stage) FROM deals d WHERE d.company_id = c.id AND d.deleted_at IS NULL), '{}') AS stages,
-  COALESCE((SELECT bool_or(d.do_not_target) FROM deals d WHERE d.company_id = c.id AND d.deleted_at IS NULL), false) AS dnt,
+  COALESCE((SELECT array_agg(d.stage) FROM deals d WHERE d.company_id = c.id AND d.deleted_at IS NULL AND {own_c}), '{{}}') AS stages,
+  COALESCE((SELECT bool_or(d.do_not_target) FROM deals d WHERE d.company_id = c.id AND d.deleted_at IS NULL AND {own_c}), false) AS dnt,
   c.enrichment_sources -> 'crustdata' ->> 'fetched_at' AS fetched_at, c.enrichment_sources -> 'crustdata_find' ->> 'fetched_at' AS found_at,
   (SELECT count(*) FROM contacts p WHERE p.company_id = c.id) AS prospect_count,
   (SELECT s.research -> 'personas' FROM sourcing_accounts s WHERE s.company_id = c.id AND s.is_test IS NOT TRUE ORDER BY s.updated_at DESC LIMIT 1) AS personas
@@ -178,12 +184,12 @@ def plan_accounts(facts: list[AccountFacts], now: datetime, *, force: bool = Fal
     return tiers
 
 
-_PEOPLE = """
+_PEOPLE = f"""
 SELECT p.id, p.company_id, trim(coalesce(p.first_name,'') || ' ' || coalesce(p.last_name,'')) AS name, p.email, p.email_status, p.phone, p.phone_status, p.linkedin_url, p.title, p.seniority, p.do_not_contact,
   EXISTS (SELECT 1 FROM enrollments e WHERE e.contact_id = p.id AND e.status IN ('active', 'queued')) AS active_sequence,
   p.assigned_to_id IS NOT NULL AS owned,
-  EXISTS (SELECT 1 FROM deals d WHERE d.company_id = p.company_id AND d.deleted_at IS NULL AND d.stage NOT IN ('closed_won', 'closed_lost', 'p_lost')) AS open_deal,
-  (c.account_status IN ('not_a_fit', 'dnd') OR EXISTS (SELECT 1 FROM deals d WHERE d.company_id = p.company_id AND d.deleted_at IS NULL AND (d.stage = 'not_a_fit' OR d.do_not_target))) AS not_a_fit,
+  EXISTS (SELECT 1 FROM deals d WHERE d.company_id = p.company_id AND d.deleted_at IS NULL AND {own_p} AND d.stage NOT IN ('closed_won', 'closed_lost', 'p_lost')) AS open_deal,
+  (c.account_status IN ('not_a_fit', 'dnd') OR EXISTS (SELECT 1 FROM deals d WHERE d.company_id = p.company_id AND d.deleted_at IS NULL AND {own_p} AND (d.stage = 'not_a_fit' OR d.do_not_target))) AS not_a_fit,
   EXISTS (SELECT 1 FROM company_workspace w WHERE w.company_id = p.company_id AND w.workspace = 'partner') AS partner
 FROM contacts p LEFT JOIN companies c ON c.id = p.company_id
 """
