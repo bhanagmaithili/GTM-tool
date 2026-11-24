@@ -9,10 +9,10 @@ from gtm.modules.outreach import fit_hold
 from gtm.modules.sequences import sending
 from gtm.modules.sequences.models import EnrollmentRecord
 from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
-from tests.gtm.test_gtm_sequences import EMAIL, automatic_sequences, due_now, live, runs_of  # noqa: F401
+from tests.gtm.test_gtm_sequences import EMAIL, automatic_sequences, due_now, live, pinned_clock, runs_of  # noqa: F401
 
 
-async def test_a_due_email_is_held_with_the_reason_and_goes_once_undone(api, db_session):
+async def test_a_due_email_is_held_with_the_reason_and_goes_once_undone(api, db_session, pinned_clock):  # noqa: F811 - pinned_clock: a Tuesday afternoon, so the sending window and the day's end never depend on when the suite runs
     rep_id = await make_user(db_session, role="sdr", name="Jacob Rao")
     rep = bearer(token_for(rep_id, "sdr"))
     sequence_id = await live(api, rep, [EMAIL])
