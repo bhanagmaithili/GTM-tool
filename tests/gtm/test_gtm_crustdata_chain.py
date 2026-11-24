@@ -267,3 +267,17 @@ async def test_a_key_without_contact_access_never_gets_an_email_or_phone_asked(m
     source.denied.add("contact")
     facts = await source.enrich_person(first_name="Ada", last_name="Lovelace", domain="acme.com", email=None, linkedin_url=None, want=frozenset({"email", "phone", "linkedin_url"}))
     assert hits == ["/person/search"] and facts.linkedin_url == URL and facts.email is None and facts.phone is None
+
+
+async def test_contact_enrich_not_enabled_means_no_email_or_phone_ask_and_no_asked_and_failed_row(db_session):
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    ada = await named(db_session, company)
+    await db_session.commit()
+    server = Server()
+    source = server.people()
+    source.denied.add("contact")  # what source_for does for a key whose /account/endpoints says contact enrich is not enabled
+    assert await crustdata_fill.crustdata_fill(db_session, ada, {"email", "phone"}, NOW, source=source) == [] and server.seen == []  # nothing asked, nothing sent
+    assert [c for c in await calls(db_session)] == []  # and no row: a later key that CAN give emails is not held back for 30 days by a 'none'
+    changed = await crustdata_fill.crustdata_fill(db_session, ada, {"email", "phone", "linkedin_url"}, NOW, source=source)
+    assert changed == ["linkedin_url"] and server.paths() == ["/person/search"] and not any("contact" in p for p in server.paths())
+    assert [(c.field, c.outcome) for c in await calls(db_session)] == [("linkedin_url", "found")]

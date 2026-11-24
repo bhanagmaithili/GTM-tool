@@ -126,7 +126,7 @@ async def test_a_person_with_only_an_email_is_identified_then_enriched_and_a_dif
     crust = PeopleCrust(people=server)
     code, _ = await apply.apply_people(planned["P3"], "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=str(tmp_path / "i.jsonl"), make_client=crust.factory())
     assert code == 0  # two lookups are too few to trip the stranger rule
-    assert crust.paths().count("/person/identify") == 2 and crust.paths().count("/person/enrich") == 1
+    assert crust.paths().count("/person/identify") == 2 and crust.paths().count("/person/enrich") == 0  # they only lacked the address, which the identify answer holds: no person enrich is bought
     assert (await tool.get(ProspectRecord, ada, populate_existing=True)).linkedin_url == URL  # the address of the profile the email resolved to
     assert (await tool.get(ProspectRecord, other, populate_existing=True)).linkedin_url is None  # the identity guard: a profile of someone else is never written
     log = {(cid, outcome) for cid, outcome in (await tool.execute(text("SELECT contact_id, outcome FROM enrichment_provider_calls WHERE provider = 'crustdata' AND field = 'profile'"))).all()}

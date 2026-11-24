@@ -33,6 +33,7 @@ from gtm.tools.crustdata_tiers import AccountFacts, PersonFacts, account_cost, p
 ACCOUNT_PRIOR = ("industry", "employee_count", "headquarters", "description", "funding_stage", "tech_stack", "arr_estimate", "motion")
 PERSON_PRIOR = ("linkedin_url", "title", "seniority")
 ClientFactory = Callable[[str], CrustdataClient]
+MAX_PER_ACCOUNT = 5.0  # a company call (2) with technographics (2) is 4: a batch that really costs more than 5 an account stops the run
 
 
 async def _start(started_by: str, path: str | None) -> tuple[uuid.UUID, str]:
@@ -66,25 +67,34 @@ def _balance_short(balance: float | None, worst: float) -> str | None:
 
 async def _gate(ledger: Ledger, client: CrustdataClient, worst: float) -> str | None:
     """Set the batch's worst case aside in the shared ledger and check the live balance; None means go. A refusal gives the credits back."""
+    balance = await _balance(client)
+    ledger.observe_balance(balance)
     if why := ledger.reserve(worst):
         return why
-    if why := _balance_short(await _balance(client), worst):
+    if why := _balance_short(balance, worst):
         ledger.settle(worst, 0.0)
         return why
     return None
 
 
-async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str], *, size: int, ceiling: float, started_by: str, path: str | None, make_client: ClientFactory = CrustdataClient, technographics: bool = False, ledger: Ledger | None = None, client: CrustdataClient | None = None) -> int:
+async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str], *, size: int, ceiling: float, started_by: str, path: str | None, make_client: ClientFactory = CrustdataClient, technographics: bool = True, ledger: Ledger | None = None, client: CrustdataClient | None = None, first_batch: int = 5) -> int:
     """Ask Crustdata for each account (25 domains a request), write what comes back, a motion where there is none (Sales only), and the intent signals. Returns 0 on a clean stop or finish, 1 on an error stop."""
     user_id, key = await _start(started_by, path)
     client = client or make_client(key)
     ledger = ledger or Ledger(ceiling)
     source = CrustdataSource(client, technographics=technographics)
     done = journal.done_ids(path) if path else set()
+    started_any = bool(done)  # a resumed run has had its small first batch
     journal.write(path, {"event": "start", "kind": "accounts", "tiers": {t: len(tiers[t]) for t in order}, "ceiling": ledger.ceiling, "by": started_by, "balance": await _balance(client)})
     for tier in order:
-        for number, batch in enumerate(_chunks([f for f in tiers[tier] if str(f.id) not in done], size), 1):
-            worst = len(batch) * account_cost() * (2 if technographics else 1)
+        todo = [f for f in tiers[tier] if str(f.id) not in done]
+        if not started_any and todo and first_batch < size:
+            batches = [todo[:first_batch], *_chunks(todo[first_batch:], size)]  # the run's very first batch is small: the real cost per account is seen before the rest goes
+        else:
+            batches = _chunks(todo, size)
+        started_any = started_any or bool(todo)
+        for number, batch in enumerate(batches, 1):
+            worst = len(batch) * account_cost(technographics)
             if why := await _gate(ledger, client, worst):
                 journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
                 return 0
@@ -111,7 +121,12 @@ async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str],
                     journal.write(path, {"event": "unit", "kind": "account", "tier": tier, "id": str(f.id), "domain": f.domain, **line})
                 await session.commit()
             ledger.settle(worst, source.spent - before)
-            journal.write(path, {"event": "batch", "tier": tier, "batch": number, "accounts": len(batch), "matched": matched, "credits": round(source.spent - before, 2), "spent_total": round(ledger.spent, 2)})
+            ledger.observe_balance(await _balance(client))
+            per_account = (source.spent - before) / matched if matched else 0.0
+            journal.write(path, {"event": "batch", "tier": tier, "batch": number, "accounts": len(batch), "matched": matched, "credits": round(source.spent - before, 2), "per_account": round(per_account, 2), "credits_reported": source.reported, "spent_total": round(ledger.spent, 2)})
+            if per_account > MAX_PER_ACCOUNT:
+                journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": f"the real cost was {per_account:.2f} credits an account, over the {MAX_PER_ACCOUNT:g} this run was planned on (worst case {account_cost(technographics):g})"})
+                return 1
             if errors > journal.MAX_ERRORS or errors / len(batch) > journal.MAX_ERROR_SHARE:
                 journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": f"{errors} of {len(batch)} accounts failed to write"})
                 return 1

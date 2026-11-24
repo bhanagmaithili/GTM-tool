@@ -73,16 +73,16 @@ async def test_up_to_25_domains_go_in_one_request_and_an_unmatched_one_is_free()
     source = server.source()
     got = await source.enrich_many(["https://www.Retool.com/", "nobody.example", "retool.com"])
     body = json.loads(server.seen[0].content)
-    assert body == {"domains": ["retool.com", "nobody.example"], "fields": list(FIELDS), "exact_match": True}
+    assert body == {"domains": ["retool.com", "nobody.example"], "fields": [*FIELDS, "technographics"], "exact_match": True}
     assert got["retool.com"].employee_count == 416 and got["nobody.example"] is None
-    assert source.spent == 2.0  # one match at the documented 2 credits; the unmatched one costs nothing
+    assert source.spent == 4.0 and source.reported is False  # one match at the documented 2 + 2 for technographics; the unmatched one costs nothing
     paid = Server(charged="3.5").source()
     await paid.enrich_many(["a.com"])
     assert paid.spent == 3.5  # what Crustdata said it charged beats the estimate
-    with_tech = Server()
-    tech = with_tech.source(technographics=True)
-    await tech.enrich_many(["a.com"])
-    assert "technographics" in json.loads(with_tech.seen[0].content)["fields"] and tech.spent == 4.0
+    cheap = Server()
+    plain = cheap.source(technographics=False)
+    await plain.enrich_many(["a.com"])
+    assert "technographics" not in json.loads(cheap.seen[0].content)["fields"] and plain.spent == 2.0 and "news" in json.loads(cheap.seen[0].content)["fields"]
 
 
 async def test_out_of_credits_is_a_plain_error_without_the_key_or_the_body():
@@ -131,7 +131,7 @@ async def test_the_third_step_for_an_account_asks_only_when_the_switch_is_on_and
     assert server.seen == [] and (await db_session.scalars(select(ProviderCallRecord.reason))).one().startswith("Crustdata isn't connected")  # on, but no key: said in the log
     monkeypatch.setattr(crustdata_fill, "saved_key", key)
     facts, spent = await crustdata_accounts.ask(db_session, "retool.com", NOW)
-    assert facts.employee_count == 416 and spent == 2.0 and len(server.seen) == 1
+    assert facts.employee_count == 416 and spent == 4.0 and len(server.seen) == 1
     await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, crustdata_daily_cap=1)
     providers.record(db_session, "crustdata", "company", None, "found", NOW, credits=2, estimated=False)
     await db_session.commit()

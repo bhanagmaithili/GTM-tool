@@ -77,6 +77,7 @@ class Ledger:
     def __init__(self, ceiling: float) -> None:
         self.ceiling, self.spent, self.reserved = float(ceiling), 0.0, 0.0
         self.halted: str | None = None
+        self.start_balance: float | None = None  # the live balance first seen: what every track has really spent is this minus the balance now
 
     def reserve(self, worst: float) -> str | None:
         """None when the batch may go (its worst case is set aside), else why not."""
@@ -90,6 +91,14 @@ class Ledger:
     def settle(self, worst: float, actual: float) -> None:
         self.reserved = max(0.0, self.reserved - worst)
         self.spent += actual
+
+    def observe_balance(self, balance: float | None) -> None:
+        """Take the real figure: the live balance falls by whatever any track was charged, so ``spent`` never lags behind it (a call whose answer didn't say its price, or tracks running side by side)."""
+        if balance is None:
+            return
+        if self.start_balance is None:
+            self.start_balance = balance + self.spent
+        self.spent = max(self.spent, self.start_balance - balance)
 
     def halt(self, why: str) -> None:
         """A refusal for credits (402) anywhere stops every track at its next batch."""

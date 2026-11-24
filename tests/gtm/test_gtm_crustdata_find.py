@@ -51,7 +51,7 @@ def test_track_f_takes_accounts_with_three_or_fewer_prospects_not_dnc_in_the_acc
     names = {t: [f.name for f in rows] for t, rows in planned.items()}
     assert names == {"A1": ["three"], "A2": [], "A3": ["none"], "A4": [], "A5": ["nofit"]}  # 'asked' was looked up 5 days ago; dnc and the fuller accounts are out
     assert [tiers.find_slots(f) for f in (accounts[0], accounts[1], accounts[2])] == [5, 2, 1] and tiers.find_search_limit(accounts[0]) == 10
-    assert tiers.find_cost(accounts[0]) == pytest.approx(10 * 0.13 + 5 * 1.0)  # 10 search results at 0.13, a person enrich for each of 5 kept
+    assert tiers.find_cost(accounts[0]) == pytest.approx(10 * 0.23 + 5 * 1.0)  # 10 search results at 0.23 (0.03 + the company filter 0.1 + the title 0.1), a person enrich for each of 5 kept
     assert [f.name for f in tiers.plan_find(accounts, now, force=True)["A4"]] == ["asked"]
 
 
@@ -192,7 +192,7 @@ async def test_find_creates_prospects_through_the_existing_path_enriched_in_the_
     people = (await tool.scalars(select(ProspectRecord).where(ProspectRecord.company_id == co, ProspectRecord.first_name != "Ada"))).all()
     assert sorted(p.first_name for p in people) == ["Alan", "Grace"]  # Ada is already there (same LinkedIn address)
     assert all(p.email is None and p.phone is None and p.assigned_to_id is not None and p.linkedin_url for p in people)  # no emails or phones: this key has none
-    assert {(p.first_name, p.title, p.seniority) for p in people} == {("Grace", "Chief Operating Officer", "c_suite"), ("Alan", "Chief Operating Officer", "c_suite")}  # title and seniority from person enrich, in the same pass
+    assert {(p.first_name, p.title, p.seniority) for p in people} == {("Grace", "COO", "c_suite"), ("Alan", "Chief Customer Officer", "c_suite")}  # the search result's own title is kept; the missing seniority came from person enrich
     enrolled = [(await tool.execute(text("SELECT count(*) FROM enrollments WHERE contact_id = :c"), {"c": p.id})).scalar() for p in people]
     assert enrolled == [0, 0]  # no enrollment, nothing sent
     assert crust.paths() == ["/person/search", "/person/enrich"] and len(json.loads(crust.seen[-1].content)["professional_network_profile_urls"]) == 2  # both people in ONE enrich request
@@ -248,3 +248,46 @@ async def test_the_ceiling_is_refreshed_before_every_phase(tmp_path):
 
     await runall.run_all(runner, [2, 3], journal_dir=str(tmp_path), ledger=Ledger(1), before_phase=before)
     assert seen == [2, 3]
+
+
+def test_the_ledger_takes_the_real_figure_from_the_live_balance():
+    ledger = Ledger(1000)
+    ledger.observe_balance(None)  # unreadable: nothing changes
+    assert ledger.spent == 0
+    ledger.observe_balance(5000)
+    ledger.settle(0, 40)  # a track's own (header or estimated) figure
+    ledger.observe_balance(4900)  # the balance really fell by 100: tracks side by side, or a call whose answer didn't say its price
+    assert ledger.spent == 100
+    ledger.observe_balance(4950)  # a refresh of credits never gives spend back
+    assert ledger.spent == 100
+
+
+async def test_find_buys_no_person_enrich_for_a_result_that_already_has_title_and_seniority(tool, tmp_path):  # noqa: F811
+    await _find_setup(tool)
+    _, _, planned = await cli.account_plans(False)
+    complete = {"experience": {"employment_details": {"current": [{"title": "Chief Operating Officer", "seniority_level": "CXO"}]}}}
+
+    def answers(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/person/search"  # nothing else is asked
+        found = [{**profile(2, "Grace Hopper", "grace-hopper"), **complete}, {**profile(3, "Alan Turing", "alan-turing"), **complete}]
+        return httpx.Response(200, json={"profiles": found, "next_cursor": None, "total_count": 2}, headers={"x-credits-used": "0.46"})
+
+    crust = Crust(people=answers)
+    code = await find.apply_find(planned, ["A2"], size=25, ceiling=100, started_by="boss@beacon.test", path=str(tmp_path / "c.jsonl"), make_client=crust.factory())
+    assert code == 0 and crust.paths() == ["/person/search"]
+    made = (await tool.execute(text("SELECT first_name, title, seniority FROM contacts WHERE first_name IN ('Grace', 'Alan') ORDER BY first_name"))).all()
+    assert made == [("Alan", "Chief Operating Officer", "c_suite"), ("Grace", "Chief Operating Officer", "c_suite")]
+    log = (await tool.execute(text("SELECT credits FROM enrichment_provider_calls WHERE provider = 'crustdata' AND field = 'find'"))).scalar()
+    assert log == 1  # 0.46 rounded up
+
+
+def test_company_news_becomes_a_recent_news_signal_only_when_it_is_recent():
+    from gtm.modules.intent import crustdata_signals as signals
+    from gtm.modules.prospecting.crustdata_company import facts_from_company
+
+    data = {"news": {"articles": [{"title": "Acme raises a round", "url": "https://n.example/1", "published_at": "2026-11-10T08:00:00Z"}, {"title": "Old story", "published_at": "2025-01-01"}, {"headline": "No date"}]}}
+    raw = facts_from_company(data).raw
+    assert [n["title"] for n in raw["news"]] == ["Acme raises a round", "Old story", "No date"] and raw["news"][0]["date"] == "2026-11-10"
+    found = signals.candidates(raw, datetime(2026, 11, 24).date())
+    assert [(k, d) for k, _p, _s, d in found if k == "news"] == [("news", "1 recent news item: Acme raises a round")]
+    assert not [k for k, *_ in signals.candidates(raw, datetime(2027, 6, 1).date()) if k == "news"]

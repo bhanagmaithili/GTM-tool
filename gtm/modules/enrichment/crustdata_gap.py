@@ -2,7 +2,7 @@
 
 The key Rakesh entered returns profile data, not emails or phones, so a person who has a title and a LinkedIn address is never sent. A person with a LinkedIn address goes straight to person enrich (1 credit, 25 to a request);
 one without is first found: by a name and company-domain search, else identified by email (the address must then pass the identity guard). A person whose answer is somebody else is dropped (mismatch), a person's own
-edit is never overwritten (apply_enrichment's rule), and only the fields that were gaps are written. Each person is one provider-log row (field "profile"; the LinkedIn address found, if any, a second row) with the credits
+edit is never overwritten (apply_enrichment's rule), and only the fields that were gaps are written. A person found by the search whose result already has what they lacked is not enriched at all. Each person is one provider-log row (field "profile"; the LinkedIn address found, if any, a second row) with the credits
 rounded up. Nothing is asked of the contact endpoints.
 """
 from __future__ import annotations
@@ -54,6 +54,7 @@ async def gap_fill_batch(session: AsyncSession, items: list[tuple[uuid.UUID, set
     urls: dict[uuid.UUID, str] = {}
     spent: dict[uuid.UUID, float] = {pid: 0.0 for pid in people}
     answered: set[uuid.UUID] = set()  # people already given their log row (nobody found for them)
+    from_search: dict[uuid.UUID, dict[str, Any]] = {}  # people whose search result was already enough
     guard: dict[uuid.UUID, bool] = {}  # a URL Crustdata found itself (not the CRM's): the profile must pass the identity guard
     try:
         for pid, wanted in items:
@@ -74,7 +75,13 @@ async def gap_fill_batch(session: AsyncSession, items: list[tuple[uuid.UUID, set
                 answered.add(pid)
                 continue
             urls[pid], guard[pid] = url, True
-        answers = await source.enrich_profiles(list(dict.fromkeys(urls.values())))
+            seen = facts_from_crustdata(profile)
+            if all(getattr(seen, name) for name in wanted if name in GAPS):
+                from_search[pid] = profile  # the search result already carries everything this person was missing: no person enrich (1 credit) is bought
+        need = [url for pid, url in urls.items() if pid not in from_search]
+        answers = await source.enrich_profiles(list(dict.fromkeys(need)))
+        for pid, profile in from_search.items():
+            answers[urls[pid]] = profile
     except ProviderUnavailable as error:
         outcome = "out_of_credits" if source.out_of_credits else "error"
         for pid in people:

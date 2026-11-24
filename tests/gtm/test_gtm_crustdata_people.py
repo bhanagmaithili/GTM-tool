@@ -75,7 +75,7 @@ async def test_without_an_address_the_person_is_found_by_name_and_company_domain
     assert body["filters"] == {"op": "and", "conditions": [{"field": "basic_profile.name", "type": "(.)", "value": "Ada Lovelace"}, {"field": "experience.employment_details.current.company_website_domain", "type": "=", "value": "acme.com"}]}
     assert body["limit"] == 5 and "social_handles.professional_network_identifier.profile_url" in body["fields"]
     assert facts.linkedin_url == URL and facts.email == "ada@acme.com" and facts.provider_id == "4821"
-    assert round(source.spent, 2) == 0.13 + 3.0  # no X-Credits-Used on these answers: the documented prices
+    assert round(source.spent, 2) == 0.23 + 3.0  # no X-Credits-Used on these answers: the documented prices
 
 
 async def test_the_candidate_with_the_same_name_is_taken_not_just_the_first():

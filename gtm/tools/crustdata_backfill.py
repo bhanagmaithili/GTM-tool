@@ -165,7 +165,7 @@ async def run_all_apply(args: argparse.Namespace, plans: dict[str, dict[str, lis
 
     async def runner(phase: int, track: str, order: list[str], path: str) -> int:
         if track == "A":
-            return await apply.apply_accounts(plans["A"], order, path=path, **common)
+            return await apply.apply_accounts(plans["A"], order, path=path, first_batch=args.first_batch, **common)
         if track == "F":
             return await find.apply_find(plans["F"], order, path=path, **common)
         code = 0
@@ -242,7 +242,7 @@ async def run(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ceiling)
     common = dict(size=args.batch, ceiling=args.ceiling, started_by=args.started_by, path=path, ledger=ledger)
     if track == "A":
-        return await apply.apply_accounts(plans["A"], order, technographics=args.technographics, **common)
+        return await apply.apply_accounts(plans["A"], order, first_batch=args.first_batch, **common)
     if track == "F":
         return await find.apply_find(plans["F"], order, **common)
     code = 0
@@ -271,8 +271,8 @@ def parser() -> argparse.ArgumentParser:
         p.add_argument("--xlsx", default=None)
         p.add_argument("--live-balance", action="store_true", dest="live_balance", help="Dry run: read the live balance and this account's prices (two free calls) so the plan shows credits at the real prices and flags the tier that would cross the ceiling")
         p.add_argument("--balance", type=float, default=None, help="Dry run: the balance to plan against, instead of reading it")
-        if name == "accounts":
-            p.add_argument("--technographics", action="store_true", help="Also ask for the tech stack (+2 credits an account)")
+        if name in ("accounts", "run-all"):
+            p.add_argument("--first-batch", type=int, default=5, dest="first_batch", help="Accounts in the run's very first batch (the real cost per account is seen before the rest goes; a batch over 5 credits an account stops the run)")
         if name == "run-all":
             p.add_argument("--phases", default="", help="Named phases to run, in order, for example 1,2,3 (never 'all')")
             p.add_argument("--journal-dir", default=None)

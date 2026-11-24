@@ -1,4 +1,4 @@
-"""Intent signals read from Crustdata's company answer: hiring, headcount growth or decline, and a recent funding round.
+"""Intent signals read from Crustdata's company answer: hiring, headcount growth or decline, a recent funding round, and recent news.
 
 One company call serves the account's data and its signals. Each is an IntentSignalRecord in the existing shape (source "crustdata", keyed by the watched domain and the record the watch
 runs through), never a trigger: no alert, task or notification comes from it. The same signal (domain, type, date) is written once. Nothing here calls Crustdata.
@@ -17,6 +17,7 @@ from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 SOURCE = "crustdata"
 GROWTH_AT = 10.0  # percent over twelve months before headcount growth (or decline) is worth a signal
 FUNDING_WITHIN = timedelta(days=365)
+NEWS_WITHIN = timedelta(days=90)
 
 
 def candidates(raw: dict[str, Any], today: date) -> list[tuple[str, str, str, str]]:
@@ -42,7 +43,18 @@ def candidates(raw: dict[str, Any], today: date) -> list[tuple[str, str, str, st
         stage = str(funding.get("last_round_type") or "a round").replace("_", " ")
         amount = funding.get("last_round_amount_usd")
         found.append(("funding", "positive", "high" if today - raised <= timedelta(days=90) else "medium", f"Raised {stage} on {when}" + (f" (${amount / 1e6:g}M)" if isinstance(amount, int | float) and amount else "")))
+    news = raw.get("news") if isinstance(raw.get("news"), list) else []
+    recent = [n for n in news if isinstance(n, dict) and n.get("title") and _recent(n.get("date"), today)]
+    if recent:
+        found.append(("news", "positive", "low", f"{len(recent)} recent news item{'s' if len(recent) > 1 else ''}: {recent[0]['title']}"[:300]))
     return found
+
+
+def _recent(when: Any, today: date) -> bool:
+    try:
+        return timedelta(0) <= today - date.fromisoformat(str(when)[:10]) <= NEWS_WITHIN
+    except ValueError:
+        return False
 
 
 async def write_signals(session: AsyncSession, domain: str, raw: dict[str, Any], now: datetime, company_id: uuid.UUID | None = None) -> list[uuid.UUID]:

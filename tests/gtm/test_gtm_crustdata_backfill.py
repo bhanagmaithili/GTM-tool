@@ -90,17 +90,17 @@ def test_a_person_asked_of_crustdata_inside_30_days_is_skipped_and_counted():
 
 
 def test_a_persons_worst_case_cost_uses_this_keys_prices():
-    assert tiers.PRICES == {"company": 2.0, "enrich": 1.0, "identify": 1.0, "search_result": 0.13}
-    assert tiers.person_cost(P(linkedin_url="u")) == 1.0 and tiers.person_cost(P()) == pytest.approx(1.13) and tiers.person_cost(P(email="a@b.c")) == pytest.approx(2.13)
-    assert tiers.account_cost() == 2.0
+    assert tiers.PRICES == {"company": 2.0, "technographics": 2.0, "enrich": 1.0, "identify": 1.0, "search_result": 0.23}
+    assert tiers.person_cost(P(linkedin_url="u")) == 1.0 and tiers.person_cost(P()) == pytest.approx(1.23) and tiers.person_cost(P(email="a@b.c")) == pytest.approx(2.23)
+    assert tiers.account_cost() == 4.0 and tiers.account_cost(technographics=False) == 2.0  # a company call with its tech stack: 4 credits worst case
 
 
 def test_the_accounts_real_prices_replace_the_defaults_and_are_restored_by_the_caller():
     saved = dict(tiers.PRICES)
     try:
-        body = {"endpoints": [{"path": "/company/enrich", "status": "enabled", "base_credits": 2.5}, {"path": "/person/enrich", "status": "enabled", "base_credits": 1}, {"path": "/person/identify", "status": "disabled", "base_credits": 9},
-                              {"path": "/person/search", "status": "enabled", "base_credits": 0.03, "premium_filters": [{"field": "experience", "credits": 0.1}]}]}
-        assert tiers.set_prices(body) == {"company": 2.5, "enrich": 1.0, "identify": 1.0, "search_result": 0.13}  # a disabled endpoint's price is not taken
+        body = {"endpoints": [{"path": "/company/enrich", "status": "enabled", "base_credits": 2.5, "premium_fields": [{"field": "technographics", "credits": 2.5}, {"field": "social_posts", "credits": 5}]}, {"path": "/person/enrich", "status": "enabled", "base_credits": 1}, {"path": "/person/identify", "status": "disabled", "base_credits": 9},
+                              {"path": "/person/search", "status": "enabled", "base_credits": 0.03, "premium_filters": [{"field": "experience", "credits": 0.1}], "premium_fields": [{"field": "experience", "credits": 0.1}]}]}
+        assert tiers.set_prices(body) == {"company": 2.5, "technographics": 2.5, "enrich": 1.0, "identify": 1.0, "search_result": 0.23}  # a disabled endpoint's price is not taken
     finally:
         tiers.PRICES.update(saved)
 
@@ -231,7 +231,7 @@ async def test_the_dry_run_reads_the_real_tables_and_changes_nothing(tool, tmp_p
     table = list(csv.DictReader(out.open()))
     assert {"phase", "track", "tier", "id", "name_or_domain", "asks", "worst_case_credits", "workspace", "motion"} == set(table[0]) and any(r["workspace"] == "partner" for r in table)
     assert {r["phase"] for r in table if r["tier"] == "A2"} == {"1"} and all(r["track"] == "A" for r in table)
-    assert next(r for r in rows if r["tier"] == "A2")["credits_worst_case"] == 4.0
+    assert next(r for r in rows if r["tier"] == "A2")["credits_worst_case"] == 8.0  # two accounts at 4 (company + technographics)
     assert (await tool.get(AccountRecord, live_co)).employee_count is None  # a plan writes nothing
 
 
@@ -291,3 +291,27 @@ async def test_the_undo_puts_back_account_values_a_crustdata_run_wrote_removes_i
     assert retool.employee_count is None and not (retool.motion or "") and retool.industry == "Typed by a rep"
     assert (await tool.get(AccountRecord, partner, populate_existing=True)).headquarters == "Typed afterwards"
     assert (await tool.scalars(select(IntentSignalRecord).where(IntentSignalRecord.source == "crustdata", IntentSignalRecord.domain == "retool.com"))).all() == []
+
+
+class Costly(Crust):
+    """Charges 7 credits a matched company: far over the 5 an account this run is planned on."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        reply = super().__call__(request)
+        if request.url.path != "/company/enrich":
+            return reply
+        matched = sum(1 for row in json.loads(reply.content) if row["matches"])
+        return httpx.Response(200, json=json.loads(reply.content), headers={"x-credits-used": str(7 * matched)})
+
+
+async def test_the_first_batch_is_small_the_real_credits_are_journalled_and_a_batch_over_5_an_account_stops_the_run(tool, tmp_path):
+    await _accounts(tool)
+    planned, _ = await _plan(tool)
+    path = str(tmp_path / "g.jsonl")
+    code = await apply.apply_accounts(planned, ["A2"], size=25, ceiling=1000, started_by="boss@beacon.test", path=path, make_client=Costly(companies=answers).factory(), first_batch=1)
+    batches = [e for e in journal.read(path) if e["event"] == "batch"]
+    assert code == 1 and len(batches) == 1 and batches[0]["accounts"] == 1 and batches[0]["per_account"] == 7.0 and batches[0]["credits_reported"] is True  # only the first, small batch went
+    assert "7.00 credits an account" in [e for e in journal.read(path) if e["event"] == "stopped"][0]["why"]
+    path2 = str(tmp_path / "h.jsonl")
+    assert await apply.apply_accounts(planned, ["A2"], size=25, ceiling=1000, started_by="boss@beacon.test", path=path2, make_client=Crust(companies=answers).factory(), first_batch=1) == 0
+    assert [e["accounts"] for e in journal.read(path2) if e["event"] == "batch"] == [1, 1]  # the small first batch, then the rest

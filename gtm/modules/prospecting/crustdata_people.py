@@ -14,9 +14,9 @@ from gtm.modules.prospecting.sources import ProviderUnavailable
 from gtm.modules.prospects.commands import PersonFacts
 
 # What Crustdata's documentation says each call costs, used only when a reply carries no X-Credits-Used.
-PRICE = {"search": 0.13, "search_result": 0.13, "identify": 1.0, "contact_email": 1.0, "contact_phone": 2.0, "enrich": 1.0}
+PRICE = {"search": 0.23, "search_result": 0.23, "identify": 1.0, "contact_email": 1.0, "contact_phone": 2.0, "enrich": 1.0}
 _URL = "social_handles.professional_network_identifier.profile_url"
-_FIELDS = ["basic_profile.name", "basic_profile.first_name", "basic_profile.last_name", "basic_profile.headline", "experience.employment_details.current.title", _URL]
+_FIELDS = ["basic_profile.name", "basic_profile.first_name", "basic_profile.last_name", "basic_profile.headline", "experience.employment_details.current.title", "experience.employment_details.current.seniority_level", _URL]
 _VERIFIED = {"deliverable", "verified", "valid"}
 SEARCH_LIMIT = 5
 

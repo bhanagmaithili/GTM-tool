@@ -96,15 +96,17 @@ def _log(session: AsyncSession, fields: list[str], contact_id: uuid.UUID, outcom
 
 async def crustdata_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[str], now: datetime, *, run_id: uuid.UUID | None = None, by: uuid.UUID | None = None, reason: str | None = None, force: bool = False, source: CrustdataPeople | None = None) -> list[str]:
     """Ask Crustdata for these fields of one person and write what comes back by the usual rule. Returns the fields that changed; never raises for a provider error."""
+    contact = await session.get(ProspectRecord, contact_id)
+    source = source or await source_for(session)
+    if source is not None and "contact" in source.denied:
+        fields = set(fields) - {"email", "phone"}  # this key has no emails or phones: never asked, and no "asked and found nothing" row that would hold back a later key for 30 days
     asked = []
     for field in sorted(fields):
         if field in FIELDS and (force or not await providers.asked_recently(session, contact_id, field, now, PROVIDER)):
             asked.append(field)
     if not asked:
         return []
-    contact = await session.get(ProspectRecord, contact_id)
     stopped = await stop_reason(session, now, run_id)
-    source = source or await source_for(session)
     if contact is None or source is None or stopped:
         why = "The person is gone." if contact is None else stopped or "Crustdata isn't connected: no API key is saved."
         _log(session, asked, contact_id, {f: ("error", why) for f in asked}, now, run_id, by, 0)

@@ -1,7 +1,7 @@
 """Track F of the Crustdata backfill: find people for accounts that have 3 or fewer prospects, up to 5 each, and add them as prospects.
 
 Per account: the titles (the account's own research personas, else its motion's defaults: gtm/modules/enrichment/crustdata_personas.py), one people search by company domain and those titles, the
-people already at the account dropped (same LinkedIn address, email, or first and last name), the first ones that are left kept up to the slots missing, each of them enriched in the same pass (person enrich, 1 credit: title, seniority; this key has no emails or phones, so none is asked) and the people created through the existing prospect-creation path (prospects.commands.create_prospects, source ``crustdata``): owners follow the account, no sequence
+people already at the account dropped (same LinkedIn address, email, or first and last name), the first ones that are left kept up to the slots missing, the people created from the search result itself (name, title, seniority, LinkedIn address), person enrich (1 credit) only for one whose result lacks a title or a seniority; this key has no emails or phones, so none is asked and the people created through the existing prospect-creation path (prospects.commands.create_prospects, source ``crustdata``): owners follow the account, no sequence
 enrollment, nothing is sent. The account is stamped so it isn't looked up again inside RECHECK days. The undo removes the people a run created, if nobody has touched them since.
 """
 from __future__ import annotations
@@ -117,12 +117,14 @@ async def _find_one(session: Any, source: CrustdataPeople, actor: Actor, f: tier
     found = await source.find_people(f.domain, titles, min(25, max(slots, slots * tiers.FIND_LIMIT_FACTOR)))
     urls, emails, names = await _known(session, f.id)
     chosen = keep_new(found, urls, emails, names, slots)
-    answers = await source.enrich_profiles([p.linkedin_url for p in chosen]) if chosen else {}  # the same pass: title and seniority from person enrich (1 credit each)
+    # The search result already carries name, title, seniority and LinkedIn address: those people are created from it. Person enrich (1 credit) is bought only for a person whose result lacks a title or a seniority.
+    lacking = [p.linkedin_url for p in chosen if not (p.title and p.seniority)]
+    answers = await source.enrich_profiles(lacking) if lacking else {}
     people = []
     for person in chosen:
         data = answers.get(person.linkedin_url)
         richer = facts_from_crustdata(data) if data else None
-        people.append(type(person)(**{**person.__dict__, "title": (richer.title if richer else None) or person.title, "seniority": richer.seniority if richer else None}))
+        people.append(type(person)(**{**person.__dict__, "title": person.title or (richer.title if richer else None), "seniority": person.seniority or (richer.seniority if richer else None)}))
     created, _skipped = await commands.create_prospects(session, actor, account, people, source="crustdata") if people else ([], 0)
     account.enrichment_sources = {**(account.enrichment_sources or {}), "crustdata_find": {"fetched_at": utc_now_naive().isoformat() + "Z", "found": len(found), "created": len(created), "titles_from": whence}}
     return {"outcome": "found" if created else "none", "created": [str(i) for i in created], "candidates": len(found), "titles_from": whence}

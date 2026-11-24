@@ -29,9 +29,9 @@ ACCOUNT_RUN_ORDER = ("A1", "A2", "A3", "A4", "A5")
 PROSPECT_RUN_ORDER = ("P1", "P2", "P3", "P4", "T", "P6")
 CLOSED = frozenset({"closed_won", "closed_lost", "p_lost"})
 PARKED = frozenset({"cold", "reprospect", "backlog", "nurture", "churned"})
-# What this key pays per call (Rakesh's Test, 24 Nov: company data 2, company match 0.2, search 0.03, person data 1, person match 1). A people search that filters on the company is 0.1 more a result (the experience group).
+# What this key pays per call (Rakesh's Test, 24 Nov: company data 2, company match 0.2, search 0.03, person data 1, person match 1). A people search that filters on the company and returns the experience group (title, seniority) is 0.1 + 0.1 more a result.
 # ``set_prices`` replaces them from the account's own /account/endpoints when the tool can read it.
-PRICES: dict[str, float] = {"company": 2.0, "enrich": 1.0, "identify": 1.0, "search_result": 0.13}
+PRICES: dict[str, float] = {"company": 2.0, "technographics": 2.0, "enrich": 1.0, "identify": 1.0, "search_result": 0.23}
 
 
 @dataclass
@@ -121,7 +121,11 @@ def set_prices(body: Any) -> dict[str, float]:
         return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
     search = by_path.get("/person/search") or {}
-    extra = next((float(x["credits"]) for x in search.get("premium_filters") or [] if isinstance(x, dict) and x.get("field") == "experience" and isinstance(x.get("credits"), int | float)), PRICES["search_result"] - 0.03)
+    group = lambda key: next((float(x["credits"]) for x in search.get(key) or [] if isinstance(x, dict) and x.get("field") == "experience" and isinstance(x.get("credits"), int | float)), 0.1)  # noqa: E731
+    extra = group("premium_filters") + group("premium_fields")  # filtering on the company's domain and receiving the title are each charged
+    tech = next((float(x["credits"]) for x in (by_path.get("/company/enrich") or {}).get("premium_fields") or [] if isinstance(x, dict) and x.get("field") == "technographics" and isinstance(x.get("credits"), int | float)), None)
+    if tech is not None:
+        PRICES["technographics"] = tech
     for key, path in (("company", "/company/enrich"), ("enrich", "/person/enrich"), ("identify", "/person/identify")):
         if (value := base(path)) is not None:
             PRICES[key] = value
@@ -240,8 +244,9 @@ FIND_UP_TO = 3  # an account with this many prospects or fewer is looked up for 
 FIND_LIMIT_FACTOR = 2  # results asked for per prospect still missing, so duplicates and wrong people can be dropped
 
 
-def account_cost() -> float:
-    return PRICES["company"]
+def account_cost(technographics: bool = True) -> float:
+    """The most one company call costs: the record (2) and, for the tech stack, technographics (+2): 4 by default."""
+    return PRICES["company"] + (PRICES["technographics"] if technographics else 0.0)
 
 
 def find_slots(f: AccountFacts) -> int:
