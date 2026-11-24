@@ -249,7 +249,16 @@ class CrustdataPeople:
         return out
 
     async def _identify(self, email: str) -> dict[str, Any] | None:
-        reply = await self._client.person_identify(emails=[email])
+        """Who an email belongs to (1 credit a match). A 403 means this key may not use person identify: that is remembered (``denied``) and the step is skipped from then on; it is not a failed lookup."""
+        if "identify" in self.denied:
+            return None
+        try:
+            reply = await self._client.person_identify(emails=[email])
+        except CrustdataError as error:
+            if error.status == 403:
+                self.denied.add("identify")
+                return None
+            raise
         row = _first(reply.data)
         match = _first((row or {}).get("matches"))
         self._charge(reply.credits, PRICE["identify"] if match else 0.0)

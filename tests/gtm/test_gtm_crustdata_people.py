@@ -206,3 +206,23 @@ async def test_a_refused_enrich_group_is_dropped_remembered_and_the_person_still
     assert sent == [["basic_profile", "experience", "contact"], ["basic_profile", "experience"]]
     await source.enrich_profiles(["https://www.linkedin.com/in/other"], contact=True)
     assert json.loads(server.seen[-1].content)["fields"] == ["basic_profile", "experience"]  # not tried again
+
+
+async def test_identify_by_email_denied_is_remembered_and_never_asked_again_but_the_name_and_domain_search_still_finds_people():
+    class NoIdentify(Server):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/person/identify":
+                self.seen.append(request)
+                return httpx.Response(403, json={"error": {"type": "permission_error", "message": "not allowed KEY secret"}})
+            return super().__call__(request)
+
+    server = NoIdentify(profiles=[])
+    source = server.people()
+    assert await source.find_profile("Ada", "Lovelace", "acme.com", "ada@acme.com") is None and source.denied == {"identify"}
+    assert await source.find_profile("Grace", "Hopper", "acme.com", "grace@acme.com") is None
+    assert server.paths() == ["/person/search", "/person/identify", "/person/search"]  # identify asked once, then skipped; the search is asked for each
+    found = NoIdentify(profiles=[PROFILE])
+    got = await found.people().find_profile("Ada", "Lovelace", "acme.com", "ada@acme.com")
+    assert got is not None and found.paths() == ["/person/search"]  # the name + company-domain search found her: identify is never reached
+    body = json.loads(found.seen[0].content)
+    assert body["filters"]["conditions"][0] == {"field": "basic_profile.name", "type": "(.)", "value": "Ada Lovelace"}

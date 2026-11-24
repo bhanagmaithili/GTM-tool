@@ -209,3 +209,54 @@ async def test_a_refused_address_in_a_batch_is_isolated_and_the_others_are_enric
     assert (await tool.get(ProspectRecord, ada, populate_existing=True)).email == "ada@acme.com"  # the others were enriched
     log = dict((await tool.execute(text("SELECT contact_id, reason FROM enrichment_provider_calls WHERE provider = 'crustdata' AND field = 'profile' AND outcome = 'none'"))).all())
     assert log[bad] == "Crustdata refused this address"
+
+
+class NoIdentify(PeopleCrust):
+    """This key may not use person identify (403), as in production; search and enrich work."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/person/identify":
+            self.seen.append(request)
+            return httpx.Response(403, json={"error": {"type": "permission_error", "message": "You do not have permission to access /person/identify. KEY secret"}})
+        return super().__call__(request)
+
+
+async def test_a_403_on_person_identify_is_skipped_remembered_recorded_as_none_and_the_batch_completes(tool, tmp_path):  # noqa: F811
+    co, ada, grace, done = await _people(tool)
+    rep = (await tool.execute(text("SELECT assigned_to_id FROM contacts WHERE id = :i"), {"i": ada})).scalar()
+    lost = [await make_prospect(tool, co, first_name=name, last_name="Nobody", linkedin_url=None, title="VP", seniority="vp", email=f"{name.lower()}@acme.com", phone=None, assigned_to_id=rep, do_not_contact=False, prospect_status="ready") for name in ("Zed", "Yan", "Xia")]
+    await tool.commit()
+    planned, _ = await cli.people_plan(False, False)
+    server = enrich_server()
+    server.profiles = []  # the name + company search finds none of the three (but it IS the first thing asked)
+    crust = NoIdentify(people=server)
+    path = str(tmp_path / "i.jsonl")
+    code, _ = await apply.apply_people(planned["P3"], "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=path, make_client=crust.factory())
+    assert code == 0  # an endpoint that is denied is not a failed lookup: it doesn't trip the error rule
+    paths = crust.paths()
+    assert paths.count("/person/search") == 4 and paths.count("/person/identify") == 1 and paths.count("/person/enrich") == 1  # the search for Grace and the three; identify tried ONCE, then remembered; the others enriched in one request
+    assert (await tool.get(ProspectRecord, ada, populate_existing=True)).email == "ada@acme.com"  # the people who could be enriched were
+    rows = (await tool.execute(text("SELECT contact_id, outcome, reason FROM enrichment_provider_calls WHERE provider = 'crustdata' AND field = 'profile'"))).all()
+    assert not [r for r in rows if r[1] in ("error", "out_of_credits")]  # not one error row
+    for person in lost:
+        reason = next(r[2] for r in rows if r[0] == person)
+        assert "identify is not allowed" in reason
+    batch = next(e for e in journal.read(path) if e["event"] == "batch")
+    assert batch["errors"] == 0 and "KEY" not in json.dumps(journal.read(path))
+
+
+async def test_one_persons_failed_search_is_that_persons_error_row_and_the_others_in_the_batch_are_still_enriched(tool, tmp_path):  # noqa: F811
+    co, ada, grace, done = await _people(tool)
+    planned, _ = await cli.people_plan(False, False)
+
+    class Boom(PeopleCrust):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/person/search" and "Grace" in request.content.decode():
+                self.seen.append(request)
+                return httpx.Response(500, json={})
+            return super().__call__(request)
+
+    code, _ = await apply.apply_people(planned["P3"], "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=str(tmp_path / "b.jsonl"), make_client=Boom(people=enrich_server()).factory())
+    assert (await tool.get(ProspectRecord, ada, populate_existing=True)).email == "ada@acme.com"  # Ada was enriched though Grace's search failed
+    rows = {r[0]: r[1] for r in (await tool.execute(text("SELECT contact_id, outcome FROM enrichment_provider_calls WHERE provider = 'crustdata' AND field = 'profile'"))).all()}
+    assert rows[grace] == "error" and rows[ada] == "found" and code == 1  # one failure in two is over the error rule: the run stops after the batch

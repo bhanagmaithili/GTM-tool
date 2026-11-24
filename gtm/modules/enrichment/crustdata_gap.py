@@ -76,11 +76,20 @@ async def gap_fill_batch(session: AsyncSession, items: list[tuple[uuid.UUID, set
             account = await session.get(AccountRecord, person.company_id) if person.company_id else None
             domain = account.domain if account is not None and not account.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX) else None
             before = source.spent
-            profile = await source.find_profile(person.first_name, person.last_name, domain, person.email)
+            try:
+                profile = await source.find_profile(person.first_name, person.last_name, domain, person.email)
+            except ProviderUnavailable as error:
+                if source.out_of_credits:
+                    raise  # no credits left: every person after this one would fail the same way
+                spent[pid] += source.spent - before
+                _log(session, PROFILE, pid, "error", now, by, str(error), spent[pid])  # one person's failed lookup (a 5xx, a timeout) is that person's row; the others go on
+                answered.add(pid)
+                continue
             spent[pid] += source.spent - before
             url = facts_from_crustdata(profile).linkedin_url if profile else None
             if not url:
-                _log(session, PROFILE, pid, "none", now, by, reason, spent[pid])
+                why = "Not found by name and company; person identify is not allowed for this key" if person.email and "identify" in source.denied else reason
+                _log(session, PROFILE, pid, "none", now, by, why, spent[pid])  # a known-denied step is a 'none', never an error
                 answered.add(pid)
                 continue
             urls[pid], guard[pid] = url, True
