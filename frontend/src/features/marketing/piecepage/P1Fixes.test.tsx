@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import PiecePage from "./PiecePage";
 import { stepsOf } from "./steps";
@@ -36,11 +36,14 @@ const open = (data: object) => {
   return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/marketing/pieces/p1"]}><Routes><Route path="/marketing/pieces/:id" element={<PiecePage />} /></Routes></MemoryRouter></QueryClientProvider>);
 };
 
+// The rich editor is loaded lazily (React.lazy -> Tiptap): load it once up front so no test pays for the first load, and wait generously for its toolbar.
+beforeAll(async () => { await import("./PieceRichField"); }, 30_000);
+
 describe("which editor a draft gets", () => {
   const draftPiece = { status: "draft", can_edit: true, can_review: false, can_submit: true, new_flow: true, rich_editor: true, readable: true, channel: "Blog articles" };
   it("an article of a rich channel with a plain Markdown body (readable switch on) gets the rich editor, not a bare textbox", async () => {
     open(piece({ ...draftPiece, kind: "article", body: "## A heading\n\nSome words." }));
-    expect(await screen.findByRole("toolbar", { name: "Draft formatting" })).toBeTruthy();
+    expect(await screen.findByRole("toolbar", { name: "Draft formatting" }, { timeout: 10_000 })).toBeTruthy();
   });
   it("an article whose body is a JSON page draft still opens on the Preview/Edit tabs", async () => {
     open(piece({ ...draftPiece, kind: "article", body: JSON.stringify({ h1: "Title", answer_first: "Short answer.", sections: [{ heading: "H", body: "B" }] }) }));
@@ -54,10 +57,10 @@ describe("which editor a draft gets", () => {
   });
   it("a blog piece of kind post follows the channel (rich), and a person's Rich text choice beats the LinkedIn default", async () => {
     const { unmount } = open(piece({ ...draftPiece, kind: "post", editor: null, body: "Words" }));
-    expect(await screen.findByRole("toolbar", { name: "Draft formatting" })).toBeTruthy();
+    expect(await screen.findByRole("toolbar", { name: "Draft formatting" }, { timeout: 10_000 })).toBeTruthy();
     unmount();
     open(piece({ ...draftPiece, kind: "post", channel: "LinkedIn company page", editor: "rich", body: "Words" }));
-    expect(await screen.findByRole("toolbar", { name: "Draft formatting" })).toBeTruthy();
+    expect(await screen.findByRole("toolbar", { name: "Draft formatting" }, { timeout: 10_000 })).toBeTruthy();
   });
   it("a person's Plain choice gives a plain textbox even for an article", async () => {
     open(piece({ ...draftPiece, kind: "article", editor: "plain", rich_editor: false, body: "## Words" }));
