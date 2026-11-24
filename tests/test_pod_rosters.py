@@ -10,6 +10,7 @@ EXPECTED_US_REPS = {
     "jacob@beacon.li",
     "pravalika@beacon.li",
     "mahesh@beacon.li",
+    "schreiner@beacon.li",
 }
 
 EXPECTED_INDIA_REPS = {

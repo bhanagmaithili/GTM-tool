@@ -22,6 +22,7 @@ POD_DEFINITIONS: dict[str, dict[str, Any]] = {
             {"name": "Jacob", "email": "jacob@beacon.li", "aliases": ["jacob"]},
             {"name": "Pravalika Jamalpur", "email": "pravalika@beacon.li", "aliases": ["pravalika"]},
             {"name": "Mahesh Pothula", "email": "mahesh@beacon.li", "aliases": ["mahesh"]},
+            {"name": "Will Schreiner", "email": "schreiner@beacon.li", "aliases": ["schreiner"]},
         ],
         "ae_emails": ["pravalika@beacon.li", "mahesh@beacon.li"],
     },
