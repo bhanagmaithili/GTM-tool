@@ -61,26 +61,30 @@ def P(**kw) -> tiers.PersonFacts:
     return tiers.PersonFacts(**{**base, **kw})
 
 
-COMPLETE = dict(linkedin_url="https://www.linkedin.com/in/x", title="VP", seniority="vp")
+COMPLETE = dict(linkedin_url="https://www.linkedin.com/in/x", title="VP", seniority="vp", email="x@acme.com")
 
 
-def test_gap_fill_sends_only_people_missing_a_linkedin_address_or_a_title():
-    assert P().gaps() == {"linkedin_url", "title"} and P(**COMPLETE).gaps() == set()
+def test_gap_fill_sends_only_people_missing_a_linkedin_address_a_title_or_a_business_email():
+    assert P().gaps() == {"linkedin_url", "title", "email"} and P(**COMPLETE).gaps() == set()
     assert P(**{**COMPLETE, "title": "  "}).gaps() == {"title"} and P(**{**COMPLETE, "linkedin_url": None}).gaps() == {"linkedin_url"}
-    assert P(**{**COMPLETE, "seniority": None}).gaps() == set()  # seniority is not a gap: the CRM's title rule derives it
-    planned, _ = tiers.plan_people([P(**COMPLETE, owned=True), P(**COMPLETE, owned=True, email=None, phone=None)], force=False)
-    assert all(not rows for rows in planned.values())  # missing only an email or a phone: never sent (this key has no contact data)
+    assert P(**{**COMPLETE, "email": None}).gaps() == {"email"} and P(**{**COMPLETE, "email_status": "bounced"}).gaps() == {"email"}  # a bounced address is a gap too
+    assert P(**{**COMPLETE, "email": None}).gaps(with_email=False) == set()  # --no-email
+    assert P(**{**COMPLETE, "seniority": None, "phone": None}).gaps() == set()  # neither seniority nor a phone is a reason to ask
+    planned, _ = tiers.plan_people([P(**COMPLETE, owned=True), P(**{**COMPLETE, "email": None}, owned=True)], force=False)
+    assert [f.email for f, _ in planned["P3"]] == [None]  # the complete one is not listed; the one lacking only an email is (2 credits)
+    assert all(not rows for rows in tiers.plan_people([P(**{**COMPLETE, "email": None}, owned=True)], force=False, with_email=False)[0].values())
 
 
-def test_a_person_lands_in_the_first_tier_and_t_holds_only_the_apollo_nones_for_a_linkedin_address_that_would_have_waited_for_p6():
+def test_a_person_lands_in_the_first_tier_and_t_holds_the_apollo_nones_for_an_address_or_an_email_that_would_have_waited_for_p6():
     assert [tiers.person_tier(P(**k)) for k in ({"active_sequence": True, "account_open_deal": True}, {"account_open_deal": True, "account_not_a_fit": True}, {"account_not_a_fit": True, "owned": True}, {"do_not_contact": True}, {"owned": True}, {})] == ["P1", "P2", "P6", "P6", "P3", "P4"]
-    waiting, covered = P(account_not_a_fit=True, apollo_none={"linkedin_url"}), P(owned=True, apollo_none={"linkedin_url"})
-    phone_only = P(account_not_a_fit=True, apollo_none={"phone", "email"}, **{**COMPLETE})
-    emailless = P(account_not_a_fit=True, apollo_none={"email"}, title="VP", seniority="vp")  # lacks a LinkedIn address, but Apollo's none was for an email: stays in P6
-    planned, skipped = tiers.plan_people([waiting, covered, phone_only, emailless, P(**COMPLETE)], force=False)
+    no_url = P(account_not_a_fit=True, apollo_none={"linkedin_url"})
+    covered = P(owned=True, apollo_none={"linkedin_url"})
+    no_email = P(account_not_a_fit=True, apollo_none={"email"}, **{**COMPLETE, "email": None})  # Apollo found no email: these run now
+    other_none = P(account_not_a_fit=True, apollo_none={"phone"}, **{**COMPLETE, "title": None})  # Apollo's none was for a phone: stays in P6
+    planned, skipped = tiers.plan_people([no_url, covered, no_email, other_none, P(**COMPLETE)], force=False)
     assert list(planned) == ["P1", "P2", "P3", "P4", "T", "P6"]
-    assert [f.id for f, _ in planned["T"]] == [waiting.id] and [f.id for f, _ in planned["P3"]] == [covered.id] and [f.id for f, _ in planned["P6"]] == [emailless.id]
-    assert [f.id for f, _ in tiers.third_source_people([covered, waiting, emailless, phone_only])] == [covered.id, waiting.id]  # on its own: only the LinkedIn cases
+    assert [f.id for f, _ in planned["T"]] == [no_url.id, no_email.id] and [f.id for f, _ in planned["P3"]] == [covered.id] and [f.id for f, _ in planned["P6"]] == [other_none.id]
+    assert [f.id for f, _ in tiers.third_source_people([covered, no_url, no_email, other_none])] == [covered.id, no_url.id, no_email.id]  # on its own: the address and email cases, by tier
 
 
 def test_a_person_asked_of_crustdata_inside_30_days_is_skipped_and_counted():
@@ -91,17 +95,20 @@ def test_a_person_asked_of_crustdata_inside_30_days_is_skipped_and_counted():
 
 
 def test_a_persons_worst_case_cost_uses_this_keys_prices():
-    assert tiers.PRICES == {"company": 2.0, "technographics": 2.0, "enrich": 1.0, "identify": 1.0, "search_result": 0.23}
-    assert tiers.person_cost(P(linkedin_url="u")) == 1.0 and tiers.person_cost(P()) == pytest.approx(1.23) and tiers.person_cost(P(email="a@b.c")) == pytest.approx(2.23)
+    assert tiers.PRICES == {"company": 2.0, "technographics": 2.0, "enrich": 1.0, "enrich_contact": 1.0, "identify": 1.0, "search_result": 0.43}
+    assert tiers.person_cost(P(linkedin_url="u"), {"title"}) == 1.0 and tiers.person_cost(P(linkedin_url="u"), {"email"}) == 2.0  # person enrich 1; +1 for the contact field
+    assert tiers.person_cost(P(), {"linkedin_url", "title", "email"}) == pytest.approx(2.43) and tiers.person_cost(P(email="a@b.c"), {"linkedin_url"}) == pytest.approx(2.43)  # a search (0.43), an identify, an enrich
     assert tiers.account_cost() == 2.5 and tiers.account_cost(technographics=True) == 4.5  # 2 a match with an allowance for a domain that returns several (each billed); technographics needs a grant this key lacks
 
 
 def test_the_accounts_real_prices_replace_the_defaults_and_are_restored_by_the_caller():
     saved = dict(tiers.PRICES)
     try:
-        body = {"endpoints": [{"path": "/company/enrich", "status": "enabled", "base_credits": 2.5, "premium_fields": [{"field": "technographics", "credits": 2.5}, {"field": "social_posts", "credits": 5}]}, {"path": "/person/enrich", "status": "enabled", "base_credits": 1}, {"path": "/person/identify", "status": "disabled", "base_credits": 9},
-                              {"path": "/person/search", "status": "enabled", "base_credits": 0.03, "premium_filters": [{"field": "experience", "credits": 0.1}], "premium_fields": [{"field": "experience", "credits": 0.1}]}]}
-        assert tiers.set_prices(body) == {"company": 2.5, "technographics": 2.5, "enrich": 1.0, "identify": 1.0, "search_result": 0.23}  # a disabled endpoint's price is not taken
+        body = {"endpoints": [{"path": "/company/enrich", "status": "enabled", "base_credits": 2.5, "premium_fields": [{"field": "technographics", "credits": 2.5}, {"field": "social_posts", "credits": 5}]},
+                              {"path": "/person/enrich", "status": "enabled", "base_credits": 1, "premium_fields": [{"field": "contact", "credits": 1.5}]}, {"path": "/person/identify", "status": "disabled", "base_credits": 9},
+                              {"path": "/person/search", "status": "enabled", "base_credits": 0.03, "premium_filters": [{"field": "experience", "credits": 0.1}],
+                               "premium_fields": [{"field": "experience", "credits": 0.1}, {"field": "basic_profile", "credits": 0.1}, {"field": "social_handles", "credits": 0.1}]}]}
+        assert tiers.set_prices(body) == {"company": 2.5, "technographics": 2.5, "enrich": 1.0, "enrich_contact": 1.5, "identify": 1.0, "search_result": 0.43}  # a disabled endpoint's price is not taken
     finally:
         tiers.PRICES.update(saved)
 

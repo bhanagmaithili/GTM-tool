@@ -52,12 +52,12 @@ async def account_plan(force: bool) -> tuple[dict[str, list[Any]], dict[str, int
     return planned, skipped
 
 
-async def people_plan(force: bool, third_only: bool) -> tuple[dict[str, list[Any]], dict[str, int]]:
+async def people_plan(force: bool, third_only: bool, with_email: bool = True) -> tuple[dict[str, list[Any]], dict[str, int]]:
     async with get_session_factory()() as session:
         facts = await tiers.person_facts(session, utc_now_naive())
     if third_only:
-        return {"T": tiers.third_source_people(facts, force=force)}, {"T": 0}
-    return tiers.plan_people(facts, force=force)
+        return {"T": tiers.third_source_people(facts, force=force, with_email=with_email)}, {"T": 0}
+    return tiers.plan_people(facts, force=force, with_email=with_email)
 
 
 TRACK_OF = {"accounts": "A", "prospects": "P", "third-source": "P", "find": "F"}
@@ -76,7 +76,7 @@ def print_plan(kind: str, planned: dict[str, list[Any]], skipped: dict[str, int]
     return rows
 
 
-def csv_rows(track: str, planned: dict[str, list[Any]]) -> list[list[Any]]:
+def csv_rows(track: str, planned: dict[str, list[Any]], with_email: bool = True) -> list[list[Any]]:
     out = []
     for name, rows in planned.items():
         phase = 2 if track == "F" else runall.phase_of(track, name)
@@ -85,17 +85,17 @@ def csv_rows(track: str, planned: dict[str, list[Any]]) -> list[list[Any]]:
                 f, wanted = row
                 out.append([phase, track, name, f.id, f.name, "+".join(sorted(wanted)), round(tiers.person_cost(f, wanted), 2), "partner" if f.partner else "sales", ""])
             else:
-                asks, cost = ("company", tiers.account_cost()) if track == "A" else (f"find {tiers.find_slots(row)} people", tiers.find_cost(row))
+                asks, cost = ("company", tiers.account_cost()) if track == "A" else (f"find {tiers.find_slots(row)} people", tiers.find_cost(row, with_email))
                 out.append([phase, track, name, row.id, row.domain, asks, cost, "partner" if row.partner else "sales", row.motion or ""])
     return out
 
 
-def write_csv(path: str, plans: dict[str, dict[str, list[Any]]]) -> None:
+def write_csv(path: str, plans: dict[str, dict[str, list[Any]]], with_email: bool = True) -> None:
     with open(path, "w", newline="") as handle:
         out = csv.writer(handle)
         out.writerow(["phase", "track", "tier", "id", "name_or_domain", "asks", "worst_case_credits", "workspace", "motion"])
         for track, planned in plans.items():
-            out.writerows(csv_rows(track, planned))
+            out.writerows(csv_rows(track, planned, with_email))
 
 
 def write_xlsx(path: str, rows: list[dict[str, Any]]) -> None:
@@ -167,7 +167,7 @@ async def run_all_apply(args: argparse.Namespace, plans: dict[str, dict[str, lis
         if track == "A":
             return await apply.apply_accounts(plans["A"], order, path=path, first_batch=args.first_batch, **common)
         if track == "F":
-            return await find.apply_find(plans["F"], order, path=path, **common)
+            return await find.apply_find(plans["F"], order, path=path, with_email=args.with_email, **common)
         code = 0
         for tier in order:
             code, _ = await apply.apply_people(plans["P"][tier], tier, path=path, force=args.force, pause=0.0, **common)  # the buckets pace the searches
@@ -217,8 +217,8 @@ async def run(args: argparse.Namespace) -> int:
     if cmd in ("accounts", "find", "run-all"):
         plans["A"], skipped["A"], plans["F"] = await account_plans(args.force)
     if cmd in ("prospects", "third-source", "run-all"):
-        plans["P"], skipped["P"] = await people_plan(args.force, cmd == "third-source")
-    costs = {"A": lambda _row: tiers.account_cost(), "P": lambda row: tiers.person_cost(*row), "F": lambda row: tiers.find_cost(row)}
+        plans["P"], skipped["P"] = await people_plan(args.force, cmd == "third-source", args.with_email)
+    costs = {"A": lambda _row: tiers.account_cost(), "P": lambda row: tiers.person_cost(*row), "F": lambda row: tiers.find_cost(row, args.with_email)}
     for track in [t for t in ("A", "P", "F") if t in plans]:
         if cmd != "run-all" and track != TRACK_OF[cmd]:
             continue
@@ -227,7 +227,7 @@ async def run(args: argparse.Namespace) -> int:
     if balance is not None:
         print("\n".join(ceiling_flags(summary, balance)))
     if args.plan_csv:
-        write_csv(args.plan_csv, {t: p for t, p in plans.items() if cmd == "run-all" or t == TRACK_OF[cmd]})
+        write_csv(args.plan_csv, {t: p for t, p in plans.items() if cmd == "run-all" or t == TRACK_OF[cmd]}, args.with_email)
     if getattr(args, "xlsx", None):
         write_xlsx(args.xlsx, summary)
     if not args.apply:
@@ -244,7 +244,7 @@ async def run(args: argparse.Namespace) -> int:
     if track == "A":
         return await apply.apply_accounts(plans["A"], order, first_batch=args.first_batch, **common)
     if track == "F":
-        return await find.apply_find(plans["F"], order, **common)
+        return await find.apply_find(plans["F"], order, with_email=args.with_email, **common)
     code = 0
     for tier in order:
         code, _ = await apply.apply_people(plans["P"][tier], tier, force=args.force, pause=args.pause, **common)
@@ -271,6 +271,7 @@ def parser() -> argparse.ArgumentParser:
         p.add_argument("--xlsx", default=None)
         p.add_argument("--live-balance", action="store_true", dest="live_balance", help="Dry run: read the live balance and this account's prices (two free calls) so the plan shows credits at the real prices and flags the tier that would cross the ceiling")
         p.add_argument("--balance", type=float, default=None, help="Dry run: the balance to plan against, instead of reading it")
+        p.add_argument("--no-email", action="store_false", dest="with_email", help="Prospects and find: do not ask for business emails (person enrich's contact field, +1 credit a person); on by default")
         if name in ("accounts", "run-all"):
             p.add_argument("--first-batch", type=int, default=5, dest="first_batch", help="Accounts in the run's very first batch (the real cost per account is seen before the rest goes; a batch over 5 credits an account stops the run)")
         if name == "run-all":

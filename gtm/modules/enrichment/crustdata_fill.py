@@ -14,6 +14,8 @@ import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
+from typing import Any
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.crustdata import CrustdataClient, CrustdataError
@@ -94,6 +96,26 @@ def _log(session: AsyncSession, fields: list[str], contact_id: uuid.UUID, outcom
         providers.record(session, PROVIDER, field, contact_id, outcome, now, run_id=run_id, credits=whole if index == 0 else 0, reason=why, by=by, estimated=False)
 
 
+async def email_verdict(session: AsyncSession, contact: ProspectRecord, account: Any, facts: Any, level: str) -> tuple[bool, tuple[str, str] | None, list[str]]:
+    """The rules for an email a provider gave: (usable, why not as an (outcome, reason), flags to review). A role address (info@, sales@) is never written; with only a weak name match it must be at the account's own domain;
+    the address that bounced is not written again, and a different one replaces it (the old one is kept in the person's data). A sister company's domain is written and flagged."""
+    at_account = providers._email_at_account(facts.email, account)
+    kind = identity.email_kind(facts.email, (contact.first_name, contact.last_name), (facts.first_name, facts.last_name))
+    if kind == "role":
+        return False, ("mismatch", "A role address (info@, sales@ and the like) is never written"), []
+    if level == identity.WEAK and not at_account:
+        return False, ("mismatch", f"Only a weak name match, and the email is at {facts.email.rsplit('@', 1)[-1]}, not the account's domain"[:200]), []
+    flags = (["other-domain"] if not at_account else []) + (["unusual-address"] if kind == "unusual" else [])
+    if contact.email and contact.email_status == "bounced":
+        if facts.email.strip().lower() == contact.email.strip().lower():
+            return False, ("none", "The same address as the one that bounced"), flags
+        data = dict(contact.enrichment_data or {})
+        contact.enrichment_data = {**data, "previous_emails": [*(data.get("previous_emails") or []), contact.email]}
+        contact.email, contact.email_status, contact.email_verified = None, "unknown", False
+        await session.flush()
+    return True, None, flags
+
+
 async def crustdata_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[str], now: datetime, *, run_id: uuid.UUID | None = None, by: uuid.UUID | None = None, reason: str | None = None, force: bool = False, source: CrustdataPeople | None = None) -> list[str]:
     """Ask Crustdata for these fields of one person and write what comes back by the usual rule. Returns the fields that changed; never raises for a provider error."""
     contact = await session.get(ProspectRecord, contact_id)
@@ -134,26 +156,10 @@ async def crustdata_fill(session: AsyncSession, contact_id: uuid.UUID, fields: s
         return []
     keep, outcomes, flags = set(asked), {}, []
     if "email" in keep and facts.email:
-        at_account = providers._email_at_account(facts.email, account)
-        kind = identity.email_kind(facts.email, (contact.first_name, contact.last_name), (facts.first_name, facts.last_name))
-        if kind == "role":
+        usable, verdict, flags = await email_verdict(session, contact, account, facts, level)
+        if not usable:
             keep.discard("email")
-            outcomes["email"] = ("mismatch", "A role address (info@, sales@ and the like) is never written")
-        elif level == identity.WEAK and not at_account:
-            keep.discard("email")
-            outcomes["email"] = ("mismatch", f"Only a weak name match, and the email is at {facts.email.rsplit('@', 1)[-1]}, not the account's domain"[:200])
-        else:
-            flags += ["other-domain"] if not at_account else []
-            flags += ["unusual-address"] if kind == "unusual" else []
-        if "email" in keep and contact.email and contact.email_status == "bounced":
-            if facts.email.strip().lower() == contact.email.strip().lower():
-                keep.discard("email")
-                outcomes["email"] = ("none", "The same address as the one that bounced")
-            else:
-                data = dict(contact.enrichment_data or {})
-                contact.enrichment_data = {**data, "previous_emails": [*(data.get("previous_emails") or []), contact.email]}
-                contact.email, contact.email_status, contact.email_verified = None, "unknown", False
-                await session.flush()
+            outcomes["email"] = verdict
     raw = {k: v for k, v in (("provider_id", facts.provider_id), ("linkedin_url", facts.linkedin_url)) if v}
     changed = await commands.apply_enrichment(session, contact_id, providers._restrict(facts, keep), source=PROVIDER, raw=raw)
     mine = await session.get(ProspectRecord, contact_id)

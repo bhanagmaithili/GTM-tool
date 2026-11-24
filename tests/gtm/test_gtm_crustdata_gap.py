@@ -25,7 +25,7 @@ async def _people(tool):  # noqa: F811
     common = dict(assigned_to_id=rep, do_not_contact=False, prospect_status="ready", email=None, phone=None)
     ada = await make_prospect(tool, co, first_name="Ada", last_name="Lovelace", linkedin_url=URL, title=None, **common)  # has the address, lacks title and seniority
     grace = await make_prospect(tool, co, first_name="Grace", last_name="Hopper", linkedin_url=None, title="Rear Admiral", **common)  # lacks the address and seniority
-    done = await make_prospect(tool, co, first_name="Done", last_name="Person", linkedin_url="https://www.linkedin.com/in/done", title="VP", seniority="vp", **common)  # nothing a gap
+    done = await make_prospect(tool, co, first_name="Done", last_name="Person", linkedin_url="https://www.linkedin.com/in/done", title="VP", seniority="vp", **{**common, "email": "done@acme.com"})  # nothing a gap
     await tool.commit()
     return co, ada, grace, done
 
@@ -40,6 +40,8 @@ def enrich_server() -> Server:
             data = {"crustdata_person_id": 9 if "grace" in u else 4821, "basic_profile": {"name": who, "current_title": "Chief Scientist" if "grace" in u else "VP Delivery"},
                     "experience": {"employment_details": {"current": [{"title": "Chief Scientist", "seniority_level": "CXO"}] if "grace" in u else [{"title": "VP Delivery", "seniority_level": "Vice President"}], "past": [{"company_name": "Navy"}, {"company_name": "Navy"}]}},
                     "social_handles": {"professional_network_identifier": {"profile_url": u}}}
+            if "contact" in body["fields"]:
+                data["contact"] = {"business_emails": [{"email": f"{'grace' if 'grace' in u else 'ada'}@acme.com", "status": "deliverable"}], "phone_numbers": ["+1 415-555-0177"] if "grace" in u else []}
             rows.append({"matched_on": u, "match_type": "professional_network_profile_url", "match_status": "matched", "matches": [{"confidence_score": 1.0, "person_data": data}]})
         return rows
 
@@ -59,29 +61,61 @@ class PeopleCrust(Crust):
         return super().__call__(request)
 
 
-async def test_people_are_gap_filled_a_batch_a_request_with_the_address_found_first_for_those_without_and_an_undo_puts_them_back(tool, tmp_path):  # noqa: F811 - the `tool` fixture comes from test_gtm_crustdata_backfill
+async def test_people_are_gap_filled_with_their_business_email_in_one_enrich_request_and_an_undo_puts_them_back(tool, tmp_path):  # noqa: F811 - the `tool` fixture comes from test_gtm_crustdata_backfill
     co, ada, grace, done = await _people(tool)
     planned, skipped = await cli.people_plan(False, False)
     got = {f.id: w for f, w in planned["P3"]}
-    assert set(got) == {ada, grace} and got[ada] == {"title"} and got[grace] == {"linkedin_url"}  # the complete person is not even listed; seniority is no gap
+    assert set(got) == {ada, grace} and got[ada] == {"title", "email"} and got[grace] == {"linkedin_url", "email"}  # the complete person is not even listed; seniority is no gap
     crust = PeopleCrust(people=enrich_server())
     path = str(tmp_path / "p.jsonl")
     code, spent = await apply.apply_people(planned["P3"], "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=path, make_client=crust.factory())
-    assert code == 0 and crust.paths() == ["/person/search", "/person/enrich"]  # one search for Grace, then ONE enrich request, for Ada alone: Grace's search result already has her title
-    assert json.loads(crust.seen[-1].content)["fields"] == ["basic_profile", "experience"] and json.loads(crust.seen[-1].content)["professional_network_profile_urls"] == [URL]
+    assert code == 0 and crust.paths() == ["/person/search", "/person/enrich"]  # one search for Grace, then ONE enrich request for both, with the contact field
+    sent = json.loads(crust.seen[-1].content)
+    assert sent["fields"] == ["basic_profile", "experience", "contact"] and len(sent["professional_network_profile_urls"]) == 2
     a, g, d = [await tool.get(ProspectRecord, i, populate_existing=True) for i in (ada, grace, done)]
-    assert (a.title, a.seniority, a.linkedin_url) == ("VP Delivery", None, URL)  # the title filled; seniority is never written (the CRM derives it)
-    assert (g.linkedin_url, g.title, g.seniority) == ("https://www.linkedin.com/in/grace-hopper", "Rear Admiral", None)  # her own title stays; the address filled
-    assert (d.title, d.seniority) == ("VP", "vp") and a.email is None and a.phone is None  # nothing about emails or phones is ever asked or written
-    assert all("contact" not in p for p in crust.paths()) and a.enrichment_data["providers"]["crustdata"]["past_companies"] == ["Navy"]
+    assert (a.title, a.seniority, a.linkedin_url, a.email, a.email_verified) == ("VP Delivery", None, URL, "ada@acme.com", False)  # the email is written unverified; seniority never
+    assert (g.linkedin_url, g.title, g.email, g.phone, g.phone_source) == ("https://www.linkedin.com/in/grace-hopper", "Rear Admiral", "grace@acme.com", "+14155550177", "crustdata")  # her own title stays; a phone the answer held is written
+    assert (d.title, d.email) == ("VP", "done@acme.com") and a.phone is None
+    assert a.enrichment_data["providers"]["crustdata"]["past_companies"] == ["Navy"]
     units = [e for e in journal.read(path) if e["event"] == "unit"]
-    assert len(units) == 2 and all(set(e["prior"]) == {"linkedin_url", "title"} for e in units) and spent > 0
+    assert len(units) == 2 and all(set(e["prior"]) == set(apply.PERSON_PRIOR) for e in units) and spent > 0
     log = (await tool.execute(text("SELECT field, outcome FROM enrichment_provider_calls WHERE provider = 'crustdata' ORDER BY field"))).all()
-    assert sorted(log) == [("linkedin_url", "found"), ("profile", "found"), ("profile", "found")]
+    assert sorted(log) == [("email", "found"), ("email", "found"), ("linkedin_url", "found"), ("profile", "found"), ("profile", "found")]
     again, _ = await cli.people_plan(False, False)
     assert all(not rows for rows in again.values())  # asked once: not asked again inside 30 days
     await undo.run(path, apply_it=True)
-    assert (await tool.get(ProspectRecord, ada, populate_existing=True)).title is None and (await tool.get(ProspectRecord, grace, populate_existing=True)).linkedin_url is None
+    restored = [await tool.get(ProspectRecord, i, populate_existing=True) for i in (ada, grace)]
+    assert (restored[0].title, restored[0].email) == (None, None) and (restored[1].linkedin_url, restored[1].email) == (None, None)
+
+
+async def test_without_the_email_flag_the_gap_is_the_address_or_the_title_and_the_search_result_can_be_enough(tool, tmp_path):  # noqa: F811
+    co, ada, grace, done = await _people(tool)
+    planned, _ = await cli.people_plan(False, False, with_email=False)
+    got = {f.id: w for f, w in planned["P3"]}
+    assert set(got) == {ada, grace} and got[ada] == {"title"} and got[grace] == {"linkedin_url"}
+    crust = PeopleCrust(people=enrich_server())
+    code, _ = await apply.apply_people(planned["P3"], "P3", size=25, ceiling=50, started_by="boss@beacon.test", path=str(tmp_path / "n.jsonl"), make_client=crust.factory())
+    assert code == 0 and crust.paths() == ["/person/search", "/person/enrich"]  # Grace's search result already has her title: only Ada is enriched, and without the contact field
+    sent = json.loads(crust.seen[-1].content)
+    assert sent["fields"] == ["basic_profile", "experience"] and sent["professional_network_profile_urls"] == [URL]
+    assert (await tool.get(ProspectRecord, ada, populate_existing=True)).email is None
+
+
+async def test_an_error_row_never_makes_a_person_asked_recently(tool):  # noqa: F811
+    from datetime import timedelta
+
+    from gtm.modules.enrichment import providers
+    from gtm.platform.types import utc_now_naive
+
+    co, ada, grace, done = await _people(tool)
+    now = utc_now_naive()
+    for field, outcome in (("profile", "error"), ("linkedin_url", "out_of_credits")):
+        providers.record(tool, "crustdata", field, ada, outcome, now - timedelta(hours=1), credits=0, reason="403", estimated=False)  # what the first prod run left behind: 25 error rows
+    providers.record(tool, "crustdata", "profile", grace, "none", now - timedelta(hours=1), credits=1, estimated=False)  # a real answer holds for 30 days
+    await tool.commit()
+    planned, skipped = await cli.people_plan(False, False)
+    assert [f.id for f, _ in planned["P3"]] == [ada] and skipped["P3"] == 1  # Ada is asked again; Grace is skipped
+    assert await providers.asked_recently(tool, ada, "profile", now, "crustdata") is False and await providers.asked_recently(tool, grace, "profile", now, "crustdata") is True
 
 
 async def test_a_run_of_strangers_stops_at_the_mismatch_rule_and_a_402_stops_at_once(tool, tmp_path):  # noqa: F811 - the `tool` fixture comes from test_gtm_crustdata_backfill

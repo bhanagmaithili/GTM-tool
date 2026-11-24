@@ -31,7 +31,7 @@ from gtm.tools.crustdata_limits import Ledger
 from gtm.tools.crustdata_tiers import AccountFacts, PersonFacts, account_cost, person_cost
 
 ACCOUNT_PRIOR = ("industry", "employee_count", "headquarters", "description", "funding_stage", "tech_stack", "arr_estimate", "motion")
-PERSON_PRIOR = ("linkedin_url", "title")
+PERSON_PRIOR = ("linkedin_url", "title", "email", "email_verified", "email_status", "phone", "phone_source")
 ClientFactory = Callable[[str], CrustdataClient]
 MAX_PER_ACCOUNT = 5.0  # a company call (2) with technographics (2) is 4: a batch that really costs more than 5 an account stops the run
 

@@ -14,9 +14,10 @@ from gtm.modules.prospecting.sources import ProviderUnavailable
 from gtm.modules.prospects.commands import PersonFacts
 
 # What Crustdata's documentation says each call costs, used only when a reply carries no X-Credits-Used.
-PRICE = {"search": 0.23, "search_result": 0.23, "identify": 1.0, "contact_email": 1.0, "contact_phone": 2.0, "enrich": 1.0}
+PRICE = {"search": 0.43, "search_result": 0.43, "enrich_contact": 1.0, "identify": 1.0, "contact_email": 1.0, "contact_phone": 2.0, "enrich": 1.0}
 _URL = "social_handles.professional_network_identifier.profile_url"
-_FIELDS = ["basic_profile.name", "basic_profile.first_name", "basic_profile.last_name", "basic_profile.headline", "experience.employment_details.current.title", "experience.employment_details.current.seniority_level", _URL]
+# The paths this key may receive (probed 24 Nov: basic_profile.first_name / last_name are refused; the name comes as basic_profile.name and is split here). A path refused later is dropped and remembered (denied_paths).
+_FIELDS = ["basic_profile.name", "experience.employment_details.current.title", "experience.employment_details.current.seniority_level", _URL]
 _VERIFIED = {"deliverable", "verified", "valid"}
 SEARCH_LIMIT = 5
 
@@ -82,18 +83,33 @@ class CrustdataPeople:
         self.spent = 0.0  # credits charged by this source's calls so far
         self.denied: set[str] = set()  # endpoints this key was refused on ("contact")
         self.out_of_credits = False  # the last refusal was a 402: the account has no credits left
+        self.denied_paths: set[str] = set()  # people-search field paths this key was refused on, left out of every later search
+        self.denied_enrich: set[str] = set()  # person-enrich field groups refused ("contact": no business email through person enrich)
         self.shares: dict[str, float] = {}  # profile URL -> that person's share of a person-enrich request's credits
         self._contact: dict[str, tuple[dict[str, Any] | None, float]] = {}  # profile URL -> (that person's contact data or None, their share of the batch's credits)
 
     def _charge(self, credits: float | None, estimate: float) -> None:
         self.spent += credits if credits is not None else estimate
 
+    async def _search(self, filters: dict[str, Any], limit: int) -> Any:
+        """A people search for the fields this key may receive; a 403 that names a refused path drops it (and any path inside it) and asks again at once (a refused call is free), remembering it for the run.
+        Raises CrustdataError when nothing droppable is named, or the URL field itself is refused."""
+        while True:
+            fields = [f for f in _FIELDS if not any(f == d or f.startswith(d + ".") or d.startswith(f + ".") for d in self.denied_paths)]
+            try:
+                return await self._client.person_search(filters, fields=fields, limit=limit)
+            except CrustdataError as error:
+                new = {d for d in error.denied_fields if any(f == d or f.startswith(d + ".") or d.startswith(f + ".") for f in fields)} if error.status == 403 else set()
+                if not new or any(_URL == d or _URL.startswith(d + ".") for d in new):  # nothing droppable named, or the one field a search is for
+                    raise
+                self.denied_paths |= new
+
     async def _find(self, first_name: str, last_name: str, domain: str) -> list[dict[str, Any]]:
         conditions = [
             {"field": "basic_profile.name", "type": "(.)", "value": f"{first_name} {last_name}".strip()},
             {"field": "experience.employment_details.current.company_website_domain", "type": "=", "value": domain},
         ]
-        reply = await self._client.person_search({"op": "and", "conditions": conditions}, fields=_FIELDS, limit=SEARCH_LIMIT)
+        reply = await self._search({"op": "and", "conditions": conditions}, SEARCH_LIMIT)
         self._charge(reply.credits, PRICE["search"])
         profiles = reply.data.get("profiles") if isinstance(reply.data, dict) else None
         return [p for p in profiles or [] if isinstance(p, dict)]
@@ -142,7 +158,7 @@ class CrustdataPeople:
         if titles:
             conditions.append({"op": "or", "conditions": [{"field": f"{current}.title", "type": "(.)", "value": title} for title in titles]})
         try:
-            reply = await self._client.person_search({"op": "and", "conditions": conditions}, fields=_FIELDS, limit=max(1, min(limit, 25)))
+            reply = await self._search({"op": "and", "conditions": conditions}, max(1, min(limit, 25)))
         except CrustdataError as error:
             self.out_of_credits = error.out_of_credits
             raise ProviderUnavailable(str(error)) from None
@@ -177,17 +193,26 @@ class CrustdataPeople:
             raise ProviderUnavailable(str(error)) from None
         return found or None
 
-    async def enrich_profiles(self, urls: list[str]) -> dict[str, dict[str, Any] | None]:
+    async def enrich_profiles(self, urls: list[str], contact: bool = False) -> dict[str, dict[str, Any] | None]:
         """Person enrich for up to 25 LinkedIn addresses in ONE request (1 credit a matched person): title, seniority, past companies and the profile URL. An address with no match (or a redacted person) maps to None and is free.
-        Each matched person's share of what the request was charged is kept in ``shares``."""
+        With ``contact`` the request also asks the ``contact`` field (+1 credit a person): business emails, and phone numbers when Crustdata has them, through this endpoint although the contact endpoint itself is not allowed.
+        A field group refused (403) is dropped and remembered, and the request is asked again. Each matched person's share of what the request was charged is kept in ``shares``."""
         wanted = list(dict.fromkeys(u for u in urls if u))[:MAX_BATCH]
         if not wanted:
             return {}
-        try:
-            reply = await self._client.person_enrich(wanted, fields=["basic_profile", "experience"])
-        except CrustdataError as error:
-            self.out_of_credits = error.out_of_credits
-            raise ProviderUnavailable(str(error)) from None
+        reply = None
+        while reply is None:
+            groups = ["basic_profile", "experience", *(["contact"] if contact else [])]
+            groups = [g for g in groups if g not in self.denied_enrich]
+            try:
+                reply = await self._client.person_enrich(wanted, fields=groups)
+            except CrustdataError as error:
+                refused = ({n.split(".")[0] for n in error.denied_fields} & set(groups)) if error.status == 403 else set()
+                if refused and set(groups) - refused:
+                    self.denied_enrich |= refused  # one group refused: asked again without it, and not tried again
+                    continue
+                self.out_of_credits = error.out_of_credits
+                raise ProviderUnavailable(str(error)) from None
         rows = {_key(str(r.get("matched_on"))): r for r in reply.data if isinstance(r, dict)} if isinstance(reply.data, list) else {}
         out: dict[str, dict[str, Any] | None] = {}
         for url in wanted:
@@ -196,7 +221,7 @@ class CrustdataPeople:
             data = (match or {}).get("person_data")
             out[url] = data if isinstance(data, dict) else None
         hits = sum(1 for d in out.values() if d is not None)
-        total = reply.credits if reply.credits is not None else hits * PRICE["enrich"]
+        total = reply.credits if reply.credits is not None else hits * (PRICE["enrich"] + (PRICE["enrich_contact"] if "contact" in groups else 0.0))
         for url, data in out.items():
             self.shares[url] = total / hits if data is not None and hits else 0.0
         self.spent += total

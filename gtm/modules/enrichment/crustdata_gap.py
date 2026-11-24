@@ -1,9 +1,9 @@
-"""Gap-fill for existing prospects: ask Crustdata only for what the CRM lacks and Crustdata can give with this key (a LinkedIn address or a title; seniority is derived from the title by the CRM's own rule and past companies are kept with the raw answer, so neither is a gap).
+"""Gap-fill for existing prospects: ask Crustdata only for what the CRM lacks and Crustdata can give with this key (a LinkedIn address, a title or a business email; seniority is derived from the title by the CRM's own rule and past companies are kept with the raw answer, so neither is a gap). The email comes from person enrich's contact field (2 credits in all) and is written by the usual email rules (identity guard, role addresses never, a weak match only at the account's domain, the bounced address never again), unverified; a phone is written when the answer holds one and the person has none.
 
 The key Rakesh entered returns profile data, not emails or phones, so a person who has a title and a LinkedIn address is never sent. A person with a LinkedIn address goes straight to person enrich (1 credit, 25 to a request);
 one without is first found: by a name and company-domain search, else identified by email (the address must then pass the identity guard). A person whose answer is somebody else is dropped (mismatch), a person's own
 edit is never overwritten (apply_enrichment's rule), and only the fields that were gaps are written. A person found by the search whose result already has what they lacked is not enriched at all. Each person is one provider-log row (field "profile"; the LinkedIn address found, if any, a second row) with the credits
-rounded up. Nothing is asked of the contact endpoints.
+rounded up. Nothing is asked of the dedicated contact endpoint (this key may not use it).
 """
 from __future__ import annotations
 
@@ -22,12 +22,12 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.errors import Unprocessable
 
 PROVIDER = crustdata_fill.PROVIDER
-GAPS = ("linkedin_url", "title")
+GAPS = ("linkedin_url", "title", "email")
 PROFILE = "profile"
 
 
 def gaps_of(person: Any) -> set[str]:
-    """What the CRM lacks that Crustdata can give: a LinkedIn address or a title."""
+    """What the CRM lacks that Crustdata can give: a LinkedIn address, a title, a business email."""
     return {name for name in GAPS if not str(getattr(person, name, None) or "").strip()}
 
 
@@ -76,10 +76,15 @@ async def gap_fill_batch(session: AsyncSession, items: list[tuple[uuid.UUID, set
                 continue
             urls[pid], guard[pid] = url, True
             seen = facts_from_crustdata(profile)
-            if all(getattr(seen, name) for name in wanted if name in GAPS):
+            if all(getattr(seen, name) for name in wanted if name in ("linkedin_url", "title")) and "email" not in wanted:
                 from_search[pid] = profile  # the search result already carries everything this person was missing: no person enrich (1 credit) is bought
-        need = [url for pid, url in urls.items() if pid not in from_search]
-        answers = await source.enrich_profiles(list(dict.fromkeys(need)))
+        with_contact = list(dict.fromkeys(urls[pid] for pid, wanted in items if "email" in wanted and pid in urls and pid not in from_search))
+        plain = [url for pid, url in urls.items() if pid not in from_search and url not in with_contact]
+        answers: dict[str, dict[str, Any] | None] = {}
+        if with_contact:
+            answers.update(await source.enrich_profiles(with_contact, contact=True))  # 2 credits a person: the profile and the contact field
+        if plain:
+            answers.update(await source.enrich_profiles(list(dict.fromkeys(plain))))  # 1 credit a person: only the people who lacked no email
         for pid, profile in from_search.items():
             answers[urls[pid]] = profile
     except ProviderUnavailable as error:
@@ -103,15 +108,28 @@ async def gap_fill_batch(session: AsyncSession, items: list[tuple[uuid.UUID, set
             who = f"Crustdata matched {facts.first_name or ''} {facts.last_name or ''}".strip()[:200] + f", not {person.first_name} {person.last_name}"
             _log(session, PROFILE, pid, "mismatch", now, by, who, cost)
             continue
-        keep = {"provider_id": facts.provider_id, **{name: getattr(facts, name) for name in wanted if name in GAPS}}
+        keep: dict[str, Any] = {"provider_id": facts.provider_id, **{name: getattr(facts, name) for name in wanted if name in ("title",)}}
         keep["linkedin_url"] = url if "linkedin_url" in wanted else None
+        account = await session.get(AccountRecord, person.company_id) if person.company_id else None
+        if "email" in wanted and facts.email:
+            usable, verdict, _flags = await crustdata_fill.email_verdict(session, person, account, facts, level)
+            if usable:
+                keep["email"], keep["email_verified"] = facts.email, False  # unverified, as the Apollo path leaves one it can't vouch for
+            elif verdict is not None:
+                _log(session, "email", pid, verdict[0], now, by, verdict[1])
+        if facts.phone and not str(person.phone or "").strip():
+            keep["phone"] = facts.phone  # held by Crustdata, so written; never a reason to ask
         raw = {k: v for k, v in {"provider_id": facts.provider_id, "linkedin_url": url, **profile_extras(data)}.items() if v}
         try:
             changed = await commands.apply_enrichment(session, pid, commands.PersonFacts(**keep), source=PROVIDER, raw=raw)
         except Unprocessable:
             changed = []
+        if "phone" in changed:
+            person.phone_source = PROVIDER
         out[pid] = changed
         _log(session, PROFILE, pid, "found" if changed else "kept", now, by, reason if changed else "Nothing new to write: they already have what Crustdata has", cost)
         if pid in guard and "linkedin_url" in changed:
             _log(session, "linkedin_url", pid, "found", now, by, reason)
+        if "email" in wanted and "email" in changed:
+            _log(session, "email", pid, "found", now, by, reason)
     return out

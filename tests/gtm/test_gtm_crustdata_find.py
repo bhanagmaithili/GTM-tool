@@ -51,7 +51,7 @@ def test_track_f_takes_accounts_with_three_or_fewer_prospects_not_dnc_in_the_acc
     names = {t: [f.name for f in rows] for t, rows in planned.items()}
     assert names == {"A1": ["three"], "A2": [], "A3": ["none"], "A4": [], "A5": ["nofit"]}  # 'asked' was looked up 5 days ago; dnc and the fuller accounts are out
     assert [tiers.find_slots(f) for f in (accounts[0], accounts[1], accounts[2])] == [5, 2, 1] and tiers.find_search_limit(accounts[0]) == 10
-    assert tiers.find_cost(accounts[0]) == pytest.approx(10 * 0.23 + 5 * 1.0)  # 10 search results at 0.23 (0.03 + the company filter 0.1 + the title 0.1), a person enrich for each of 5 kept
+    assert tiers.find_cost(accounts[0]) == pytest.approx(10 * 0.43 + 5 * 2.0) and tiers.find_cost(accounts[0], with_email=False) == pytest.approx(10 * 0.43 + 5 * 1.0)  # 10 search results at 0.43 (0.03 + the company filter 0.1 + name, title and URL groups 0.1 each), then person enrich 1 (+1 for the contact field) for each of 5 kept
     assert [f.name for f in tiers.plan_find(accounts, now, force=True)["A4"]] == ["asked"]
 
 
@@ -172,7 +172,8 @@ def people_answers(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"profiles": found, "next_cursor": None, "total_count": 3}, headers={"x-credits-used": "0.69"})
     urls = json.loads(request.content)["professional_network_profile_urls"]
     rows = [{"matched_on": u, "match_type": "professional_network_profile_url", "match_status": "matched", "matches": [{"confidence_score": 1.0, "person_data": {
-        "basic_profile": {"name": "X", "current_title": "Chief Operating Officer"}, "experience": {"employment_details": {"current": [{"title": "Chief Operating Officer", "seniority_level": "CXO"}]}}, "social_handles": {"professional_network_identifier": {"profile_url": u}}}}]} for u in urls]
+        "basic_profile": {"name": "X", "current_title": "Chief Operating Officer"}, "experience": {"employment_details": {"current": [{"title": "Chief Operating Officer", "seniority_level": "CXO"}]}}, "social_handles": {"professional_network_identifier": {"profile_url": u}},
+        "contact": {"business_emails": [{"email": f"{u.rsplit('/', 1)[1].split('-')[0]}@retool.com", "status": "deliverable"}], "phone_numbers": []}}}]} for u in urls]
     return httpx.Response(200, json=rows, headers={"x-credits-used": str(len(urls))})
 
 
@@ -191,15 +192,15 @@ async def test_find_creates_prospects_through_the_existing_path_enriched_in_the_
     assert search["limit"] == 8  # 4 slots left (one prospect already) x 2
     people = (await tool.scalars(select(ProspectRecord).where(ProspectRecord.company_id == co, ProspectRecord.first_name != "Ada"))).all()
     assert sorted(p.first_name for p in people) == ["Alan", "Grace"]  # Ada is already there (same LinkedIn address)
-    assert all(p.email is None and p.phone is None and p.assigned_to_id is not None and p.linkedin_url for p in people)  # no emails or phones: this key has none
+    assert {p.email for p in people} == {"grace@retool.com", "alan@retool.com"} and all(p.email_verified is False and p.assigned_to_id is not None and p.linkedin_url for p in people)  # business emails from person enrich's contact field, unverified
     assert {(p.first_name, p.title) for p in people} == {("Grace", "COO"), ("Alan", "Chief Customer Officer")}  # created from the search result itself: its title is kept
     enrolled = [(await tool.execute(text("SELECT count(*) FROM enrollments WHERE contact_id = :c"), {"c": p.id})).scalar() for p in people]
     assert enrolled == [0, 0]  # no enrollment, nothing sent
-    assert crust.paths() == ["/person/search"]  # both results carry a title: no person enrich (seniority is not asked for: the CRM derives it from the title)
+    assert crust.paths() == ["/person/search", "/person/enrich"] and json.loads(crust.seen[-1].content)["fields"] == ["basic_profile", "experience", "contact"]  # one enrich for both, with the contact field
     account = await tool.get(AccountRecord, co, populate_existing=True)
     assert account.enrichment_sources["crustdata_find"]["created"] == 2 and account.enrichment_sources["crustdata_find"]["titles_from"].startswith("the default titles for M1")
     log = (await tool.execute(text("SELECT field, outcome, credits FROM enrichment_provider_calls WHERE provider = 'crustdata'"))).all()
-    assert log == [("find", "found", 1)]  # 0.69 for the search, rounded up
+    assert log == [("find", "found", 3)]  # 0.69 for the search + 2 for the two enrichments, rounded up
     # Looked up once: the next plan leaves the account out; a resume of the same journal asks nothing.
     _, _, again = await cli.account_plans(False)
     assert all(not rows for rows in again.values()) and journal.done_ids(path) == {str(co)}
@@ -262,7 +263,7 @@ def test_the_ledger_takes_the_real_figure_from_the_live_balance():
     assert ledger.spent == 100
 
 
-async def test_find_buys_no_person_enrich_for_a_result_that_already_has_title_and_seniority(tool, tmp_path):  # noqa: F811
+async def test_find_with_no_email_buys_no_person_enrich_for_a_result_that_already_has_a_title(tool, tmp_path):  # noqa: F811
     await _find_setup(tool)
     _, _, planned = await cli.account_plans(False)
     complete = {"experience": {"employment_details": {"current": [{"title": "Chief Operating Officer", "seniority_level": "CXO"}]}}}
@@ -273,8 +274,8 @@ async def test_find_buys_no_person_enrich_for_a_result_that_already_has_title_an
         return httpx.Response(200, json={"profiles": found, "next_cursor": None, "total_count": 2}, headers={"x-credits-used": "0.46"})
 
     crust = Crust(people=answers)
-    code = await find.apply_find(planned, ["A2"], size=25, ceiling=100, started_by="boss@beacon.test", path=str(tmp_path / "c.jsonl"), make_client=crust.factory())
-    assert code == 0 and crust.paths() == ["/person/search"]
+    code = await find.apply_find(planned, ["A2"], size=25, ceiling=100, started_by="boss@beacon.test", path=str(tmp_path / "c.jsonl"), make_client=crust.factory(), with_email=False)
+    assert code == 0 and crust.paths() == ["/person/search"]  # --no-email: nothing is bought for a result that has what is needed
     made = (await tool.execute(text("SELECT first_name, title, seniority FROM contacts WHERE first_name IN ('Grace', 'Alan') ORDER BY first_name"))).all()
     assert made == [("Alan", "Chief Operating Officer", "c_suite"), ("Grace", "Chief Operating Officer", "c_suite")]
     log = (await tool.execute(text("SELECT credits FROM enrichment_provider_calls WHERE provider = 'crustdata' AND field = 'find'"))).scalar()
@@ -305,7 +306,7 @@ async def test_person_enrich_is_bought_only_for_a_found_person_whose_result_has_
         seen_urls.append(json.loads(request.content)["professional_network_profile_urls"])
         return people_answers(request)
 
-    code = await find.apply_find(planned, ["A2"], size=25, ceiling=100, started_by="boss@beacon.test", path=str(tmp_path / "t.jsonl"), make_client=Crust(people=answers).factory())
+    code = await find.apply_find(planned, ["A2"], size=25, ceiling=100, started_by="boss@beacon.test", path=str(tmp_path / "t.jsonl"), make_client=Crust(people=answers).factory(), with_email=False)
     assert code == 0 and seen_urls == [["https://www.linkedin.com/in/grace-hopper"]]  # one enrich, for her alone
     made = dict((await tool.execute(text("SELECT first_name, title FROM contacts WHERE first_name IN ('Grace', 'Alan')"))).all())
     assert made == {"Grace": "Chief Operating Officer", "Alan": "Chief Customer Officer"}

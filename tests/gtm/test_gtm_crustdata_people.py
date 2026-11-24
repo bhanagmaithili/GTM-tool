@@ -75,7 +75,7 @@ async def test_without_an_address_the_person_is_found_by_name_and_company_domain
     assert body["filters"] == {"op": "and", "conditions": [{"field": "basic_profile.name", "type": "(.)", "value": "Ada Lovelace"}, {"field": "experience.employment_details.current.company_website_domain", "type": "=", "value": "acme.com"}]}
     assert body["limit"] == 5 and "social_handles.professional_network_identifier.profile_url" in body["fields"]
     assert facts.linkedin_url == URL and facts.email == "ada@acme.com" and facts.provider_id == "4821"
-    assert round(source.spent, 2) == 0.23 + 3.0  # no X-Credits-Used on these answers: the documented prices
+    assert round(source.spent, 2) == 0.43 + 3.0  # no X-Credits-Used on these answers: the documented prices
 
 
 async def test_the_candidate_with_the_same_name_is_taken_not_just_the_first():
@@ -150,3 +150,59 @@ async def test_a_failed_contact_call_is_an_error_not_a_nothing_found():
     source = CrustdataPeople(CrustdataClient("KEY", transport=httpx.MockTransport(broken), sleep=_nap, max_retries=0))
     with pytest.raises(ProviderUnavailable):
         await source.enrich_person(domain="acme.com", **{**WHO, "linkedin_url": URL})
+
+
+def refusing_search(*paths: str, enrich_refuses: tuple[str, ...] = ()):
+    """A server that answers a 403 naming a field path the key may not receive (as the real one does), or a person-enrich group, and answers everything else."""
+
+    class Refuser(Server):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content)
+            asked = [f for f in body.get("fields", []) if any(f == p or f.startswith(p + ".") for p in (paths if request.url.path == "/person/search" else enrich_refuses))]
+            if asked:
+                self.seen.append(request)
+                return httpx.Response(403, json={"error": {"type": "permission_error", "message": f"Access denied to fields: {asked} KEY secret", "metadata": [{"denied_fields": asked}]}})
+            if request.url.path == "/person/enrich":
+                self.seen.append(request)
+                rows = [{"matched_on": u, "match_type": "professional_network_profile_url", "match_status": "matched", "matches": [{"confidence_score": 1.0, "person_data": {"basic_profile": {"name": "Ada Lovelace"}, "social_handles": {"professional_network_identifier": {"profile_url": u}}}}]} for u in body["professional_network_profile_urls"]]
+                return httpx.Response(200, json=rows)
+            return super().__call__(request)
+
+    return Refuser
+
+
+async def test_the_search_asks_only_for_paths_this_key_may_receive_and_splits_the_name_itself():
+    server = Server()
+    facts = await server.people().find_profile("Ada", "Lovelace", "acme.com", None)
+    asked = json.loads(server.seen[0].content)["fields"]
+    assert asked == ["basic_profile.name", "experience.employment_details.current.title", "experience.employment_details.current.seniority_level", "social_handles.professional_network_identifier.profile_url"]
+    assert not any(p.endswith(("first_name", "last_name")) for p in asked)  # these two are refused for this key
+    only_name = {**PROFILE, "basic_profile": {"name": "Ada Augusta Lovelace"}}
+    parsed = facts_from_crustdata(only_name)
+    assert (parsed.first_name, parsed.last_name) == ("Ada", "Augusta Lovelace") and facts
+
+
+async def test_a_refused_search_path_is_dropped_the_search_asked_again_and_the_path_remembered():
+    server = refusing_search("experience.employment_details.current.seniority_level")()
+    source = server.people()
+    found = await source.find_people("acme.com", ["COO"], 5)
+    assert found and source.denied_paths == {"experience.employment_details.current.seniority_level"}
+    first, second = json.loads(server.seen[0].content)["fields"], json.loads(server.seen[1].content)["fields"]
+    assert "experience.employment_details.current.seniority_level" in first and "experience.employment_details.current.seniority_level" not in second and len(second) == 3  # asked again at once, without it
+    await source.find_people("acme.com", ["COO"], 5)
+    assert all("seniority_level" not in f for r in server.seen[2:] for f in json.loads(r.content)["fields"]) and len(server.seen) == 3  # remembered for the run
+    # The URL field itself refused, or a 403 that names nothing droppable: the search stops (the caller turns it into a plain error).
+    with pytest.raises(ProviderUnavailable) as caught:
+        await refusing_search("social_handles.professional_network_identifier.profile_url")().people().find_people("acme.com", ["COO"], 5)
+    assert "not allowed" in str(caught.value) and "KEY" not in str(caught.value) and "secret" not in str(caught.value)
+
+
+async def test_a_refused_enrich_group_is_dropped_remembered_and_the_person_still_gets_the_rest():
+    server = refusing_search(enrich_refuses=("contact",))()
+    source = server.people()
+    got = await source.enrich_profiles([URL], contact=True)
+    assert got[URL] is not None and source.denied_enrich == {"contact"}
+    sent = [json.loads(r.content)["fields"] for r in server.seen]
+    assert sent == [["basic_profile", "experience", "contact"], ["basic_profile", "experience"]]
+    await source.enrich_profiles(["https://www.linkedin.com/in/other"], contact=True)
+    assert json.loads(server.seen[-1].content)["fields"] == ["basic_profile", "experience"]  # not tried again
