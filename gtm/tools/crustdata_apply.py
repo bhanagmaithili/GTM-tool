@@ -1,0 +1,171 @@
+"""The apply loops of the Crustdata backfill: batches of 25, a ceiling, a live balance check, a journal with prior values, resume, and the stop rules. Used by crustdata_backfill.
+
+Every batch first checks: the credits this run may still spend (--ceiling, against the worst case of the batch) and the account's live balance (a free call). It stops, and says why, on: out of credits (402),
+errors on more than 5 or 20% of a batch's lookups, or (people) more than 40% of lookups coming back as a different person. Nothing is overwritten that a person set; every write has a journal line with the
+values before it, so ``undo_crustdata_backfill`` can put them back.
+"""
+from __future__ import annotations
+
+import asyncio
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+from sqlalchemy import func, select
+
+from gtm.integrations.crustdata import CrustdataClient, CrustdataError
+from gtm.modules.accounts import motion as account_motion
+from gtm.modules.accounts import motion_rule
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.enrichment import crustdata_accounts, crustdata_fill
+from gtm.modules.enrichment.models import ProviderCallRecord
+from gtm.modules.intent import crustdata_signals
+from gtm.modules.prospecting.crustdata_company import CrustdataSource
+from gtm.modules.prospecting.crustdata_people import CrustdataPeople
+from gtm.modules.prospecting.sources import ProviderUnavailable, normalize_domain
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform.db import get_session_factory
+from gtm.platform.identity import UserRecord
+from gtm.platform.types import utc_now_naive
+from gtm.tools import crustdata_journal as journal
+from gtm.tools.crustdata_tiers import ACCOUNT_PRICE, AccountFacts, PersonFacts, person_cost
+
+ACCOUNT_PRIOR = ("industry", "employee_count", "headquarters", "description", "funding_stage", "tech_stack", "arr_estimate", "motion")
+PERSON_PRIOR = ("email", "linkedin_url", "phone", "phone_source", "phone_type", "email_verified", "email_status", "phone_status")
+ClientFactory = Callable[[str], CrustdataClient]
+
+
+async def _start(started_by: str, path: str | None) -> tuple[uuid.UUID, str]:
+    async with get_session_factory()() as session:
+        user = await session.scalar(select(UserRecord).where(func.lower(UserRecord.email) == started_by.lower()))
+        if user is None:
+            raise SystemExit(f"No user with the email {started_by}.")
+        key = await crustdata_fill.saved_key(session)
+        if not key:
+            raise SystemExit("No Crustdata API key is saved: enter it on Settings > Integrations first.")
+        return user.id, key
+
+
+async def _balance(client: CrustdataClient) -> float | None:
+    try:
+        credits = ((await client.balance()).data or {}).get("account", {}).get("credits")
+    except CrustdataError:
+        return None
+    return float(credits) if isinstance(credits, int | float) and not isinstance(credits, bool) else None
+
+
+def _chunks(rows: list[Any], size: int) -> list[list[Any]]:
+    return [rows[i : i + size] for i in range(0, len(rows), size)]
+
+
+def _blocked(spent: float, worst: float, ceiling: float, balance: float | None) -> str | None:
+    if spent + worst > ceiling:
+        return f"the ceiling would be passed: {spent:g} spent + {worst:g} worst case for the next batch > {ceiling:g}"
+    if balance is not None and balance < worst:
+        return f"Crustdata's balance is {balance:g}, under the {worst:g} the next batch could cost"
+    return None
+
+
+async def apply_accounts(tiers: dict[str, list[AccountFacts]], order: list[str], *, size: int, ceiling: float, started_by: str, path: str | None, make_client: ClientFactory = CrustdataClient, technographics: bool = False) -> int:
+    """Ask Crustdata for each account (25 domains a request), write what comes back, a motion where there is none (Sales only), and the intent signals. Returns 0 on a clean stop or finish, 1 on an error stop."""
+    user_id, key = await _start(started_by, path)
+    client = make_client(key)
+    source = CrustdataSource(client, technographics=technographics)
+    done = journal.done_ids(path) if path else set()
+    journal.write(path, {"event": "start", "kind": "accounts", "tiers": {t: len(tiers[t]) for t in order}, "ceiling": ceiling, "by": started_by, "balance": await _balance(client)})
+    for tier in order:
+        for number, batch in enumerate(_chunks([f for f in tiers[tier] if str(f.id) not in done], size), 1):
+            worst = len(batch) * ACCOUNT_PRICE * (2 if technographics else 1)
+            balance = await _balance(client)
+            if why := _blocked(source.spent, worst, ceiling, balance):
+                journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
+                return 0
+            before = source.spent
+            try:
+                found = await source.enrich_many([f.domain for f in batch])
+            except ProviderUnavailable as error:
+                journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": str(error)})
+                return 1
+            matched = sum(1 for f in batch if found.get(normalize_domain(f.domain)))
+            share = (source.spent - before) / matched if matched else 0.0
+            errors = 0
+            async with get_session_factory()() as session:
+                for f in batch:
+                    try:
+                        async with session.begin_nested():
+                            line = await _write_account(session, f, found.get(normalize_domain(f.domain)), user_id, share)
+                    except Exception as error:  # noqa: BLE001 - one account's failure is a line, never the batch
+                        errors += 1
+                        line = {"outcome": "error", "why": type(error).__name__}
+                    journal.write(path, {"event": "unit", "kind": "account", "tier": tier, "id": str(f.id), "domain": f.domain, **line})
+                await session.commit()
+            journal.write(path, {"event": "batch", "tier": tier, "batch": number, "accounts": len(batch), "matched": matched, "credits": round(source.spent - before, 2), "spent_total": round(source.spent, 2)})
+            if errors > journal.MAX_ERRORS or errors / len(batch) > journal.MAX_ERROR_SHARE:
+                journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": f"{errors} of {len(batch)} accounts failed to write"})
+                return 1
+    journal.write(path, {"event": "done", "credits": round(source.spent, 2)})
+    return 0
+
+
+async def _write_account(session: Any, f: AccountFacts, facts: Any, user_id: uuid.UUID, share: float) -> dict[str, Any]:
+    company = await session.get(AccountRecord, f.id)
+    if company is None:
+        return {"outcome": "gone"}
+    now = utc_now_naive()
+    prior = {name: (str(v) if name == "arr_estimate" and (v := getattr(company, name)) is not None else getattr(company, name)) for name in ACCOUNT_PRIOR}
+    if facts is None:
+        company.enrichment_sources = {**(company.enrichment_sources or {}), "crustdata": {"matched": False, "fetched_at": now.isoformat() + "Z"}}
+        crustdata_accounts.record_none(session, now, by=user_id)
+        return {"outcome": "none", "prior": prior}
+    changed = await crustdata_accounts.write_company(session, f.id, facts, now=now, credits=share, by=user_id)
+    note, motion = "", None
+    if f.partner:
+        note = "partner account: data written, no Sales motion set"
+    else:
+        revenue = company.arr_estimate
+        funding = (facts.raw.get("funding") or {}).get("total_investment_usd") if isinstance(facts.raw.get("funding"), dict) else None
+        offered, _ = motion_rule.from_numbers(company.employee_count, float(revenue) if revenue is not None else None, float(funding) if funding is not None else None)
+        change, note = await account_motion.fill_if_empty(session, company, offered=offered, by=user_id, why="Crustdata", how="Filled from", offered_as="its Crustdata numbers")
+        motion = change.after if change is not None else None
+    signals = await crustdata_signals.write_signals(session, normalize_domain(company.domain), facts.raw, now, company.id)
+    return {"outcome": "found", "changed": changed, "motion_set": motion, "note": note, "signals": [str(s) for s in signals], "prior": prior}
+
+
+async def apply_people(rows: list[tuple[PersonFacts, set[str]]], tier: str, *, size: int, ceiling: float, started_by: str, path: str | None, force: bool = False, pause: float = 2.0, make_client: ClientFactory = CrustdataClient, spent_before: float = 0.0) -> tuple[int, float]:
+    """Ask Crustdata for each person's missing fields (contact data for 25 LinkedIn addresses in one request), through the same fill the chain uses. Returns (exit code, credits this call spent)."""
+    user_id, key = await _start(started_by, path)
+    client = make_client(key)
+    source = CrustdataPeople(client)
+    done = journal.done_ids(path) if path else set()
+    todo = [(f, w) for f, w in rows if str(f.id) not in done]
+    journal.write(path, {"event": "start", "kind": "prospects", "tier": tier, "people": len(todo), "ceiling": ceiling, "by": started_by, "balance": await _balance(client)})
+    for number, batch in enumerate(_chunks(todo, size), 1):
+        worst = sum(person_cost(f, w) for f, w in batch)
+        if why := _blocked(spent_before + source.spent, worst, ceiling, await _balance(client)):
+            journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
+            return 0, source.spent
+        before, started = source.spent, utc_now_naive()
+        groups: dict[frozenset[str], list[str]] = {}
+        for f, w in batch:
+            if f.linkedin_url and w & {"email", "phone"}:
+                groups.setdefault(frozenset(w & {"email", "phone"}), []).append(f.linkedin_url)
+        for want, urls in groups.items():
+            await source.prefetch_contacts(urls, want)
+        async with get_session_factory()() as session:
+            for f, wanted in batch:
+                person = await session.get(ProspectRecord, f.id)
+                prior = {name: getattr(person, name) for name in PERSON_PRIOR} if person is not None else {}
+                changed = await crustdata_fill.crustdata_fill(session, f.id, wanted, utc_now_naive(), by=user_id, reason=f"backfill {tier}", force=force, source=source)
+                failed = bool(await session.scalar(select(func.count()).select_from(ProviderCallRecord).where(ProviderCallRecord.provider == "crustdata", ProviderCallRecord.contact_id == f.id, ProviderCallRecord.at >= started, ProviderCallRecord.outcome.in_(("error", "out_of_credits")))))
+                journal.write(path, {"event": "unit", "kind": "prospect", "tier": tier, "id": str(f.id), "wanted": sorted(wanted), "changed": changed, "prior": prior, "errored": failed})  # an errored unit is not 'done': a resume asks again
+                if not f.linkedin_url and pause:
+                    await asyncio.sleep(pause)
+            await session.commit()
+            rows_now = (await session.execute(select(ProviderCallRecord.outcome).where(ProviderCallRecord.provider == "crustdata", ProviderCallRecord.at >= started, ProviderCallRecord.contact_id.in_([f.id for f, _ in batch])))).scalars().all()
+        calls, errors, mismatches = len(rows_now), sum(1 for o in rows_now if o in ("error", "out_of_credits")), sum(1 for o in rows_now if o == "mismatch")
+        journal.write(path, {"event": "batch", "tier": tier, "batch": number, "people": len(batch), "calls": calls, "errors": errors, "mismatches": mismatches, "credits": round(source.spent - before, 2), "spent_total": round(spent_before + source.spent, 2)})
+        if why := journal.stop_reason(calls, errors, mismatches, source.out_of_credits or "out_of_credits" in rows_now):
+            journal.write(path, {"event": "stopped", "tier": tier, "batch": number, "why": why})
+            return 1, source.spent
+    journal.write(path, {"event": "done", "tier": tier, "credits": round(source.spent, 2)})
+    return 0, source.spent
