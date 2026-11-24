@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from gtm.integrations.crustdata import CrustdataClient, CrustdataError
+from gtm.integrations.crustdata import MAX_BATCH, CrustdataClient, CrustdataError
 from gtm.modules.prospecting.sources import ProviderUnavailable
 from gtm.modules.prospects.commands import PersonFacts
 
@@ -63,6 +63,7 @@ class CrustdataPeople:
         self.spent = 0.0  # credits charged by this source's calls so far
         self.denied: set[str] = set()  # endpoints this key was refused on ("contact")
         self.out_of_credits = False  # the last refusal was a 402: the account has no credits left
+        self._contact: dict[str, tuple[dict[str, Any] | None, float]] = {}  # profile URL -> (that person's contact data or None, their share of the batch's credits)
 
     def _charge(self, credits: float | None, estimate: float) -> None:
         self.spent += credits if credits is not None else estimate
@@ -76,6 +77,42 @@ class CrustdataPeople:
         self._charge(reply.credits, PRICE["search"])
         profiles = reply.data.get("profiles") if isinstance(reply.data, dict) else None
         return [p for p in profiles or [] if isinstance(p, dict)]
+
+    async def _fetch_contacts(self, urls: list[str], want: frozenset[str]) -> None:
+        """One contact-enrich request (up to 25 addresses); each person's answer is kept with their share of the credits the request was charged. Raises CrustdataError."""
+        reply = await self._client.contact_enrich(professional_network_profile_urls=urls, fields=contact_fields(want))
+        rows = {str(r.get("matched_on")): r for r in reply.data if isinstance(r, dict)} if isinstance(reply.data, list) else {}
+        found = {u: (_first((rows.get(u) or {}).get("matches")) or {}).get("person_data") for u in urls}
+        hits = sum(1 for d in found.values() if isinstance(d, dict))
+        each = (PRICE["contact_email"] if "email" in want else 0.0) + (PRICE["contact_phone"] if "phone" in want else 0.0)
+        total = reply.credits if reply.credits is not None else hits * each
+        for url, data in found.items():
+            ok = isinstance(data, dict)
+            self._contact[url] = (data if ok else None, total / hits if ok and hits else 0.0)
+
+    async def prefetch_contacts(self, urls: list[str], want: frozenset[str]) -> None:
+        """Ask for up to 25 people's contact data in ONE request so their lookups find it waiting. A failure is left for each person's own lookup to meet (and report)."""
+        fresh = [u for u in dict.fromkeys(urls) if u and u not in self._contact][:MAX_BATCH]
+        if not fresh or not contact_fields(want) or "contact" in self.denied:
+            return
+        try:
+            await self._fetch_contacts(fresh, want)
+        except CrustdataError as error:
+            if error.status == 403:
+                self.denied.add("contact")
+
+    async def _contact_of(self, url: str, want: frozenset[str]) -> dict[str, Any] | None:
+        if url not in self._contact:
+            try:
+                await self._fetch_contacts([url], want)
+            except CrustdataError as error:
+                if error.status != 403:
+                    raise  # an error is an error, not "nothing found": the caller logs it and the person is asked again later
+                self.denied.add("contact")  # a self-serve key: no email or phone from Crustdata, the rest still stands
+                return None
+        data, share = self._contact.pop(url)
+        self.spent += share
+        return data
 
     async def _identify(self, email: str) -> dict[str, Any] | None:
         reply = await self._client.person_identify(emails=[email])
@@ -107,21 +144,16 @@ class CrustdataPeople:
         if not url:
             return None
         if want & {"email", "phone"} and "contact" not in self.denied:
-            try:
-                reply = await self._client.contact_enrich(professional_network_profile_urls=[url], fields=["contact"])
-            except CrustdataError as error:
-                if error.status != 403:
-                    raise
-                self.denied.add("contact")  # a self-serve key: no email or phone from Crustdata, the rest still stands
-            else:
-                row = _first(reply.data)
-                match = _first((row or {}).get("matches"))
-                data = (match or {}).get("person_data") if match else None
-                self._charge(reply.credits, (PRICE["contact_email"] + PRICE["contact_phone"]) if data else 0.0)
-                if isinstance(data, dict):
-                    got = facts_from_crustdata(data)
-                    facts = PersonFacts(**{**facts.__dict__, "email": got.email, "email_verified": got.email_verified, "phone": got.phone, "provider_id": facts.provider_id or got.provider_id})
+            data = await self._contact_of(url, want)
+            if isinstance(data, dict):
+                got = facts_from_crustdata(data)
+                facts = PersonFacts(**{**facts.__dict__, "email": got.email, "email_verified": got.email_verified, "phone": got.phone, "provider_id": facts.provider_id or got.provider_id})
         return PersonFacts(**{**facts.__dict__, "linkedin_url": url}) if (facts.linkedin_url or facts.email or facts.phone or found) else None
+
+
+def contact_fields(want: frozenset[str] | set[str]) -> list[str]:
+    """Only the contact types asked for are requested, so only those are billed (business email 1, phone 2; personal emails are never used and never requested)."""
+    return [name for field, name in (("email", "contact.business_emails"), ("phone", "contact.phone_numbers")) if field in want]
 
 
 def _same_name(profile: dict[str, Any], first_name: str, last_name: str) -> bool:

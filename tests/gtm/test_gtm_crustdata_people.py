@@ -62,7 +62,7 @@ async def test_a_person_with_a_linkedin_address_goes_straight_to_contact_enrich(
     source = server.people()
     facts = await source.enrich_person(domain="acme.com", **{**WHO, "linkedin_url": URL})
     assert server.paths() == ["/person/contact/enrich"]
-    assert json.loads(server.seen[0].content) == {"professional_network_profile_urls": [URL], "fields": ["contact"]}
+    assert json.loads(server.seen[0].content) == {"professional_network_profile_urls": [URL], "fields": ["contact.business_emails", "contact.phone_numbers"]}
     assert (facts.email, facts.phone, facts.linkedin_url) == ("ada@acme.com", "+1 415-555-0100", URL) and source.spent == 3.0
 
 
@@ -116,3 +116,37 @@ async def test_out_of_credits_is_flagged_and_a_failure_never_carries_the_key_or_
     with pytest.raises(ProviderUnavailable) as caught:
         await source.enrich_person(domain="acme.com", **WHO)
     assert source.out_of_credits is True and "KEY" not in str(caught.value) and "Buy credits" not in str(caught.value)
+
+
+async def test_only_the_contact_types_wanted_are_requested_so_only_those_are_billed():
+    for want, fields in ((frozenset({"email"}), ["contact.business_emails"]), (frozenset({"phone"}), ["contact.phone_numbers"]), (frozenset({"email", "phone", "linkedin_url"}), ["contact.business_emails", "contact.phone_numbers"])):
+        server = Server()
+        source = server.people()
+        await source.enrich_person(domain="acme.com", want=want, **{**WHO, "linkedin_url": URL})
+        assert json.loads(server.seen[0].content)["fields"] == fields
+        assert round(source.spent, 2) == (1.0 if "email" in want else 0.0) + (2.0 if "phone" in want else 0.0)  # the documented price of just those types
+
+
+async def test_a_batch_of_addresses_is_one_request_and_each_person_pays_their_share():
+    second = "https://www.linkedin.com/in/grace-hopper"
+
+    def both(body: dict) -> list[dict]:
+        return [{"matched_on": u, "match_type": "professional_network_profile_url", "matches": [{"confidence_score": 1.0, "person_data": {"contact": {"business_emails": [{"email": f"{u[-5:]}@acme.com", "status": "deliverable"}]}}}]} for u in body["professional_network_profile_urls"]]
+
+    server = Server(contact=both, charged={"/person/contact/enrich": "2"})
+    source = server.people()
+    await source.prefetch_contacts([URL, second, URL], frozenset({"email"}))
+    assert server.paths() == ["/person/contact/enrich"] and json.loads(server.seen[0].content)["professional_network_profile_urls"] == [URL, second]
+    one = await source.enrich_person(domain="acme.com", want=frozenset({"email"}), **{**WHO, "linkedin_url": URL})
+    two = await source.enrich_person(domain="acme.com", want=frozenset({"email"}), **{**WHO, "first_name": "Grace", "last_name": "Hopper", "linkedin_url": second})
+    assert server.paths() == ["/person/contact/enrich"]  # both answered from the one request
+    assert one.email == "elace@acme.com" and two.email == "opper@acme.com" and source.spent == 2.0  # the batch's 2 credits, 1 each
+
+
+async def test_a_failed_contact_call_is_an_error_not_a_nothing_found():
+    def broken(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={})
+
+    source = CrustdataPeople(CrustdataClient("KEY", transport=httpx.MockTransport(broken), sleep=_nap, max_retries=0))
+    with pytest.raises(ProviderUnavailable):
+        await source.enrich_person(domain="acme.com", **{**WHO, "linkedin_url": URL})
