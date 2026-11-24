@@ -30,6 +30,7 @@ ENTRIES: tuple[Entry, ...] = (
     Entry(GOOGLE_SEARCH, "Search Console", SOURCE, ("read",), ("Technical SEO",), source=("Search Console queries",)),
     Entry(GOOGLE_ANALYTICS, "Google Analytics (GA4)", SOURCE, ("read",), source=("GA4 pages",)),
     Entry("beacontrack", "BeaconTrack (AI answers)", SOURCE, ("read",), ("AI answers (AEO)",), source=("AI-answers data",), account_field="project_url", tool="beacontrack"),
+    Entry("crustdata", "Crustdata (company and people data)", SOURCE, ("read",), tool="crustdata"),  # enrichment data for accounts and prospects, not a marketing channel: it only needs a kind here
     Entry("g2", "G2 (reviews)", SOURCE, ("read",), ("Review sites",), source=("G2 reviews",), account_field="product_id", tool="g2"),
     Entry("reddit_api", "Reddit (community reading)", SOURCE, ("read",), ("Reddit and communities",), destination=("Reddit",), where=("Reddit",), tool="reddit_api"),
     Entry("zoom", "Zoom (webinars)", SOURCE, ("read",), ("Webinars",), account_field="account_id", tool="zoom"),
