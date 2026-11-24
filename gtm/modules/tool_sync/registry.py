@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from gtm.modules.tool_sync.beacontrack_spec import SPEC as BEACONTRACK
 from gtm.modules.tool_sync.brevo_spec import SPEC as BREVO
+from gtm.modules.tool_sync.crustdata_spec import SPEC as CRUSTDATA
 from gtm.modules.tool_sync.framer_spec import SPEC as FRAMER
 from gtm.modules.tool_sync.g2_spec import SPEC as G2
 from gtm.modules.tool_sync.google_ads_spec import SPEC as GOOGLE_ADS
@@ -28,5 +29,5 @@ def _named(spec: ToolSpec) -> ToolSpec:
 
 
 SPECS: dict[str, ToolSpec] = {
-    s.tool: _named(s) for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, LINKEDIN_LEADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, BEACONTRACK, VIDEO, ZOOM, FRAMER, REDDIT_API)
+    s.tool: _named(s) for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, LINKEDIN_LEADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, BEACONTRACK, VIDEO, ZOOM, FRAMER, REDDIT_API, CRUSTDATA)
 }

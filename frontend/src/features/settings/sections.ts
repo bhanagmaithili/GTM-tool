@@ -246,7 +246,7 @@ export const SECTIONS: SectionInfo[] = [
     group: "Data & delivery",
     icon: Plug,
     summary: "The report sender, lead senders, tl;dv and how often things sync.",
-    keywords: "gmail report sender tldv sync schedule interval calendar zippy keys",
+    keywords: "gmail report sender tldv sync schedule interval calendar zippy keys crustdata api key credits",
     access: "read",
   },
   {
