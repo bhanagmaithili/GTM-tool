@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FaqPage, MeRead } from "@/shared/api/generated/model";
 import { FaqsSection } from "./FaqsSection";
 
-const api = vi.hoisted(() => ({ data: null as unknown, add: vi.fn(), accept: vi.fn(), dismiss: vi.fn(), merge: vi.fn() }));
+const api = vi.hoisted(() => ({ data: null as unknown, add: vi.fn(), accept: vi.fn(), dismiss: vi.fn(), merge: vi.fn(), restore: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: vi.fn() }) }));
 vi.mock("@/shared/api/generated/faqs/faqs", () => ({
@@ -17,6 +17,7 @@ vi.mock("@/shared/api/generated/faqs/faqs", () => ({
   acceptSuggestion: api.accept,
   dismissSuggestion: api.dismiss,
   mergeSuggestion: api.merge,
+  restoreSuggestion: api.restore,
 }));
 
 const page = (fields: Partial<FaqPage> = {}): FaqPage => ({
@@ -39,7 +40,7 @@ const open = (url = "/settings/faqs") =>
 
 describe("Settings: FAQs", () => {
   beforeEach(() => {
-    for (const mock of [api.add, api.accept, api.dismiss, api.merge]) mock.mockReset().mockResolvedValue(page());
+    for (const mock of [api.add, api.accept, api.dismiss, api.merge, api.restore]) mock.mockReset().mockResolvedValue(page());
     api.data = page();
   });
 
@@ -65,7 +66,7 @@ describe("Settings: FAQs", () => {
     expect(screen.getByText(/Came up 3 times/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     await waitFor(() => expect(api.accept).toHaveBeenCalledWith("s1", expect.objectContaining({ question: "How long is onboarding?", answer: "About six weeks." })));
-    fireEvent.click(screen.getByRole("button", { name: "Reject for good" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ignore" }));
     await waitFor(() => expect(api.dismiss).toHaveBeenCalledWith("s1"));
     fireEvent.click(screen.getByRole("button", { name: "Merge into an FAQ" }));
     fireEvent.click(screen.getByRole("button", { name: "Merge" }));
@@ -150,30 +151,75 @@ describe("Settings: FAQs", () => {
   });
 
   it("a suggestion asked in one call says so", () => {
-    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 1, workspace: "sales" as const, created_at: "2026-11-06T10:00:00Z" };
+    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 1, workspace: "sales" as const, created_at: "2026-11-06T10:00:00Z", kind: "Meeting", source_at: "2026-11-03T10:00:00Z" };
     api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "single_call", ...base }] });
     open("/settings/faqs?tab=suggestions");
-    expect(screen.getByTestId("suggestion-source").textContent).toBe("Source: meeting, asked in one call only.");
+    expect(screen.getByTestId("suggestion-source").textContent).toMatch(/^Source: Meeting, 3 Nov( \d{4})?\. Suggested 6 Nov( \d{4})?\. Asked in one call only\.$/);
   });
 
-  it("each suggestion says whether it came from a meeting or an email", () => {
-    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "sales" as const, created_at: "2026-11-06T10:00:00Z" };
-    api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "meeting", ...base }, { id: "b", question: "From a reply?", ...base }] });
+  it("each suggestion says whether it came from a meeting or an email, and the day, as a kind and a date", () => {
+    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "sales" as const, created_at: "2026-11-13T10:00:00Z" };
+    api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "meeting", kind: "Meeting", source_at: "2026-11-10T10:00:00Z", ...base }, { id: "b", question: "From a reply?", kind: "Email reply", source_at: "2026-11-12T10:00:00Z", ...base }] });
     open("/settings/faqs?tab=suggestions");
-    expect(screen.getAllByTestId("suggestion-source").map((node) => node.textContent)).toEqual(["Source: meeting.", "Source: email."]);
+    const notes = screen.getAllByTestId("suggestion-source").map((node) => node.textContent ?? "");
+    expect(notes[0]).toMatch(/^Source: Meeting, 10 Nov( \d{4})?\. Suggested 13 Nov( \d{4})?\.$/);
+    expect(notes[1]).toMatch(/^Source: Email reply, 12 Nov( \d{4})?\. Suggested 13 Nov( \d{4})?\.$/);
+    expect(notes.join(" ")).not.toMatch(/Globex|@|http/); // a kind and a date: never a company, a person or a link
   });
 
   it("a suggestion from a Partnerships call or reply says so", () => {
-    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "both" as const, created_at: "2026-11-06T10:00:00Z" };
-    api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "meeting_partner", ...base }, { id: "b", question: "From a reply?", added_via: "email_partner", ...base }] });
+    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "both" as const, created_at: "2026-11-06T10:00:00Z", source_at: "2026-11-05T10:00:00Z" };
+    api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "meeting_partner", kind: "Meeting", ...base }, { id: "b", question: "From a reply?", added_via: "email_partner", kind: "Email reply", ...base }] });
     open("/settings/faqs?tab=suggestions");
-    expect(screen.getAllByTestId("suggestion-source").map((node) => node.textContent)).toEqual(["Source: meeting (Partnerships).", "Source: email (Partnerships)."]);
+    const notes = screen.getAllByTestId("suggestion-source").map((node) => node.textContent ?? "");
+    expect(notes[0]).toMatch(/^Source: Meeting, 5 Nov( \d{4})? \(Partnerships\)\./);
+    expect(notes[1]).toMatch(/^Source: Email reply, 5 Nov( \d{4})? \(Partnerships\)\./);
   });
 
   it("a suggestion found in Sales and Partnerships calls together says so", () => {
-    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "both" as const, created_at: "2026-11-06T10:00:00Z" };
+    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "both" as const, created_at: "2026-11-06T10:00:00Z", kind: "Meeting", source_at: "2026-11-05T10:00:00Z" };
     api.data = page({ suggestions: [{ id: "a", question: "From calls?", added_via: "meeting_mixed", ...base }] });
     open("/settings/faqs?tab=suggestions");
-    expect(screen.getAllByTestId("suggestion-source").map((node) => node.textContent)).toEqual(["Source: meeting (Sales and Partnerships)."]);
+    expect(screen.getByTestId("suggestion-source").textContent).toMatch(/^Source: Meeting, 5 Nov( \d{4})? \(Sales and Partnerships\)\./);
+  });
+
+  it("each approved FAQ says how it got in: its source as a kind and a date, when it was suggested, and when it was accepted and by whom", () => {
+    const faq = page().faqs[0];
+    api.data = page({
+      faqs: [
+        { ...faq, history: [{ how: "accepted", kind: "Email reply", source_at: "2026-11-12T10:00:00Z", suggested_at: "2026-11-13T10:00:00Z", decided_at: "2026-11-14T10:00:00Z", by: "Annie Gupta" }] },
+        { ...faq, id: "f2", question: "Is there an API?", history: [{ how: "added", kind: "Added by hand", decided_at: "2026-11-09T10:00:00Z", by: "Rakesh Vaddadi" }] },
+        { ...faq, id: "f3", question: "Which models?", history: [{ how: "accepted", kind: "Meeting", source_at: "2026-11-01T10:00:00Z", suggested_at: "2026-11-02T10:00:00Z", decided_at: "2026-11-03T10:00:00Z", by: "Annie Gupta" }, { how: "merged", kind: "Email reply", source_at: "2026-11-05T10:00:00Z", suggested_at: "2026-11-06T10:00:00Z", decided_at: "2026-11-07T10:00:00Z", by: "John Demko" }] },
+      ],
+    });
+    open();
+    const notes = screen.getAllByTestId("faq-history").map((node) => node.textContent ?? "");
+    expect(notes[0]).toMatch(/^Source: Email reply, 12 Nov( \d{4})?\. Suggested 13 Nov( \d{4})?\. Accepted 14 Nov( \d{4})? by Annie Gupta\.$/);
+    expect(notes[1]).toMatch(/^Added by hand\. Added 9 Nov( \d{4})? by Rakesh Vaddadi\.$/);
+    expect(notes[2]).toMatch(/^Source: Meeting, 1 Nov.* Accepted 3 Nov.* by Annie Gupta\.$/);
+    expect(notes[3]).toMatch(/^Source: Email reply, 5 Nov.* Merged 7 Nov.* by John Demko\.$/);
+  });
+
+  it("the Ignored tab lists what was ignored with where it came from and who ignored it when, and Put back restores it", async () => {
+    api.data = page({
+      ignored: [{ id: "i1", question: "Do you do SOC 2?", proposed_answer: "Yes, we are SOC 2 compliant.", asked_count: 2, workspace: "sales", kind: "Email reply", source_at: "2026-11-10T10:00:00Z", suggested_at: "2026-11-11T10:00:00Z", ignored_at: "2026-11-12T10:00:00Z", ignored_by: "Annie Gupta" }],
+    });
+    open("/settings/faqs");
+    expect(screen.getByRole("tab", { name: /Ignored \(1\)/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Ignored/ }));
+    expect(screen.getByTestId("where").textContent).toBe("?tab=ignored");
+    expect(screen.getByText("Do you do SOC 2?")).toBeTruthy();
+    expect(screen.getByTestId("ignored-note").textContent).toMatch(/^Email reply, 10 Nov.*\. Suggested 11 Nov.*\. Ignored 12 Nov.* by Annie Gupta\.$/);
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    await waitFor(() => expect(api.restore).toHaveBeenCalledWith("i1"));
+  });
+
+  it("says plainly when nothing was ignored, opens on Ignored from the address, and hides the tab from someone who can't review", () => {
+    const first = open("/settings/faqs?tab=ignored");
+    expect(screen.getByText("Nothing has been ignored.")).toBeTruthy();
+    first.unmount();
+    api.data = page({ can_edit: false, suggestions: [] });
+    open();
+    expect(screen.queryByRole("tab", { name: /Ignored/ })).toBeNull();
   });
 });

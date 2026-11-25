@@ -144,21 +144,32 @@ async def _suggest(session: AsyncSession, now: datetime) -> dict[str, dict]:
     dismissed = [k for (k,) in (await session.execute(text("SELECT question_key FROM faq_suggestion WHERE status = 'dismissed'"))).all()]
     report: dict[str, dict] = {}
     total = 0
+    origins: dict[uuid.UUID, uuid.UUID] = {}  # each suggestion made now -> the email or call it was found in, to date it
     for name, (reader, via, strict) in SOURCES.items():
         try:
             async with session.begin_nested():
                 found, extra = await reader(session, now)
                 partner = extra.pop("partner", set())
-                made = _propose(session, now, found, known, dismissed, via, MAX_NEW - total, strict, partner)
+                made = _propose(session, now, found, known, dismissed, via, MAX_NEW - total, strict, partner, origins)
             report[name] = {"found": made, "error": None, **extra}
             total += made
         except Exception as error:  # noqa: BLE001 - one source failing must not stop the other
             log.exception("faq: the %s source failed", name)
             report[name] = {"found": 0, "error": _why(error)}
+    await _date_sources(session, origins)
     return report
 
 
-def _propose(session: AsyncSession, now: datetime, found: list[tuple[uuid.UUID, str, str, uuid.UUID | None]], known: list[str], dismissed: list[str], via: str | None, room: int, meeting_rules: bool = False, partner: set[uuid.UUID] | None = None) -> int:
+async def _date_sources(session: AsyncSession, origins: dict[uuid.UUID, uuid.UUID] | None = None) -> None:
+    """When the email or call a suggestion came from happened: the email's or the meeting's own date for the ones just made, and, for older ones still without it, the activity they point at."""
+    for suggestion, origin in (origins or {}).items():
+        await session.execute(text(
+            "UPDATE faq_suggestion SET source_at = COALESCE((SELECT a.created_at FROM activities a WHERE a.id = :origin), (SELECT m.scheduled_at FROM meetings m WHERE m.id = :origin)) WHERE id = :id AND source_at IS NULL"
+        ), {"id": suggestion, "origin": origin})
+    await session.execute(text("UPDATE faq_suggestion s SET source_at = a.created_at FROM activities a WHERE a.id = s.source_activity_id AND s.source_at IS NULL"))
+
+
+def _propose(session: AsyncSession, now: datetime, found: list[tuple[uuid.UUID, str, str, uuid.UUID | None]], known: list[str], dismissed: list[str], via: str | None, room: int, meeting_rules: bool = False, partner: set[uuid.UUID] | None = None, origins: dict[uuid.UUID, uuid.UUID] | None = None) -> int:
     """Groups near-identical questions and adds those asked in two or more threads or calls, or answered at length, that are new. ``sources`` counts distinct emails or calls. Email: asked twice, or an answer of 300+ characters. Meetings: asked in two calls; or asked once with a rep answer of 25+ words (labelled single_call, at most 5 a day); there is no character door."""
     groups = words.group_questions(found, MAX_ANSWERS)
     made = singles = 0
@@ -172,7 +183,10 @@ def _propose(session: AsyncSession, now: datetime, found: list[tuple[uuid.UUID, 
         if any(words.same_question(group["question"], other) for other in known) or words.key_of(group["question"]) in dismissed:
             continue
         first = sorted(group["sources"], key=str)[0]
-        session.add(_s(id=uuid.uuid4(), question=group["question"][:300], rep_answer=group["answer"], answers=group["answers"], review_for=words.review_reasons(group["answer"]), workspace=SHARED, question_key=words.key_of(group["question"]), source_activity_id=group["links"][first], asked_count=asked, status="pending", created_at=now, added_via=_origin(SINGLE_VIA if once and meeting_rules else via, group["sources"], partner)))
+        suggestion = uuid.uuid4()
+        if origins is not None:
+            origins[suggestion] = first
+        session.add(_s(id=suggestion, question=group["question"][:300], rep_answer=group["answer"], answers=group["answers"], review_for=words.review_reasons(group["answer"]), workspace=SHARED, question_key=words.key_of(group["question"]), source_activity_id=group["links"][first], asked_count=asked, status="pending", created_at=now, added_via=_origin(SINGLE_VIA if once and meeting_rules else via, group["sources"], partner)))
         known.append(group["question"])
         made += 1
         singles += bool(once and meeting_rules)

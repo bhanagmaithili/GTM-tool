@@ -10,6 +10,7 @@ import type { ReleaseView } from "@/shared/api/generated/model";
 import { Button, Dialog, Popover, PopoverContent, PopoverTrigger } from "@/shared/ui";
 import { forRoute, simulationById } from "./catalog";
 import { useTraining } from "./TrainingProvider";
+import { RELEASE_NOTES_PAUSED } from "./pause";
 
 const SHOWN_THIS_VISIT = "crm.training.shown";
 
@@ -38,7 +39,7 @@ export function WhatsNew() {
   const [release, setRelease] = useState<ReleaseView | null>(null);
   const [closed, setClosed] = useState(shownThisVisit);
   useEffect(() => {
-    if (!active && data?.whats_new.length && !shownThisVisit()) setRelease(data.whats_new[0]);
+    if (!RELEASE_NOTES_PAUSED && !active && data?.whats_new.length && !shownThisVisit()) setRelease(data.whats_new[0]);
   }, [active, data]);
   const update = !closed && mine.data?.update_required ? mine.data : null;
   if ((!(release && data) && !update) || active) return null;

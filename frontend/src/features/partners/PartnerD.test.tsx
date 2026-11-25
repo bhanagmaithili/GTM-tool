@@ -24,6 +24,8 @@ vi.mock("@/shared/api/generated/partner-accounts/partner-accounts", () => ({
 }));
 vi.mock("./usePartnerTags", async (load) => ({ ...(await load<object>()), usePartnerTags: () => ({ partner_type: [], platforms: [], tier: [], motion: [], source: [] }) }));
 vi.mock("./PartnerBulkBar", () => ({ PartnerBulkBar: () => null }));
+vi.mock("./PartnerAccountsActions", () => ({ PartnerAccountsActions: () => null }));
+vi.mock("@/shared/session/me", async (load) => ({ ...(await load<object>()), useCan: () => false }));
 vi.mock("@/features/tags/TagFilter", () => ({ TagFilter: ({ onChange }: { onChange: (v: string[]) => void }) => <button onClick={() => onChange(["t1"])}>Tag filter</button> }));
 vi.mock("@/features/tags/TagPicker", () => ({ TagPicker: (props: unknown) => { api.picker(props); return <span>tag picker</span>; } }));
 vi.mock("@/features/analytics/campaigns/CampaignsTab", () => ({ CampaignsTab: () => <p>campaign funnel</p> }));

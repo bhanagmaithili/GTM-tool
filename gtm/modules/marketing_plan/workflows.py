@@ -323,6 +323,7 @@ async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> chann
     from gtm.modules.content_sequences import agent_binding  # noqa: PLC0415 - lazy: that package imports this one
 
     view.step_preflight = [channel_template.AgentPreflightRow(**r) for r in agent_binding.preflight(view.template)]
+    view.step_notes = step_binding.unclear(list(view.template.steps))
     return view
 
 

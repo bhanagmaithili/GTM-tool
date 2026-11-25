@@ -43,6 +43,29 @@ describe("Due today filters", () => {
     expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Call (3)", "Email (1)", "LinkedIn connect (1)"]);
   });
 
+  it("counts the time zones from what the chosen activities leave, and keeps a chosen zone on offer", () => {
+    const { result, rerender } = renderHook(() => useDueFilters(due));
+    const zones = () => {
+      const { unmount } = render(<>{result.current.controls}</>);
+      fireEvent.click(screen.getByRole("button", { name: /^Time zone/ }));
+      const listed = screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent);
+      unmount();
+      return listed;
+    };
+    expect(zones()).toEqual(["India (2)", "US Eastern (2)", "Time zone unknown (1)"]);
+
+    pick(result.current.controls, "Activity", "Email");
+    rerender();
+    expect(zones()).toEqual(["Time zone unknown (1)"]);
+
+    pick(result.current.controls, "Time zone", "Time zone unknown");
+    pick(result.current.controls, "Activity", "Email"); // Email off again, Call on
+    rerender();
+    pick(result.current.controls, "Activity", "Call");
+    rerender();
+    expect(zones()).toEqual(["India (2)", "US Eastern (1)", "Time zone unknown (0)"]);
+  });
+
   it("takes several choices in each filter, and both together", () => {
     const { result, rerender } = renderHook(() => useDueFilters(due));
     pick(result.current.controls, "Activity", "Call");

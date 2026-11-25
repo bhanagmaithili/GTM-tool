@@ -448,6 +448,7 @@ class SalesReportSettingsRead(SQLModel):
     send_days: list[str]
     weekly_report_day: str
     skip_weekends: bool
+    include_india: bool = False
     nonprod_scheduled_enabled: bool
     nonprod_recipients: list[str]
     last_scheduled_send_key: Optional[str] = None
@@ -467,6 +468,7 @@ class SalesReportSettingsUpdate(SQLModel):
     send_days: Optional[list[str]] = None
     weekly_report_day: Optional[str] = None
     skip_weekends: Optional[bool] = None
+    include_india: Optional[bool] = None
     nonprod_scheduled_enabled: Optional[bool] = None
     nonprod_recipients: Optional[list[str]] = None
 

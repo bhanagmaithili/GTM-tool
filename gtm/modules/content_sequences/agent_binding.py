@@ -44,15 +44,30 @@ class Binding:
 ACTION_OF = {"draft": "draft", "redraft": "draft", "research": "research", "recheck": "checker", "package": "package"}  # the stage a run is in -> the template step's agent action that names its agent
 
 
+def _drafters_by_name(steps: list, plain: list[int]) -> dict[int, str] | None:  # noqa: ANN001
+    """Two or more agent steps with no action that all NAME a drafter (a Blog template that has a long-form Draft and a social Social Sharing step, Rakesh 26 Nov 2026): the last-one-drafts rule gave the draft
+    to the social drafter and a 150-word social post came back as the blog. Read by the agent's own name instead: a research agent researches, the FIRST drafter drafts, and a later drafter has no stage of its own
+    ("none"). None whenever it does not apply, so every other template reads exactly as before by position: fewer than two drafters, a step with no agent named, or any stub (the all-stub channel)."""
+    names = {i: (getattr(steps[i], "studio_agent", None) or "").strip().lower() for i in plain}
+    if len(plain) < 2 or not all(names.values()) or any(n.startswith("stub") for n in names.values()):
+        return None
+    drafters = [i for i in plain if not names[i].startswith("research")]
+    if len(drafters) < 2:
+        return None
+    return {**{i: "research" for i in plain if i not in drafters}, drafters[0]: "draft", **{i: "none" for i in drafters[1:]}}
+
+
 def actions_of(steps) -> list[str | None]:  # noqa: ANN001
-    """What each step's agent does, by POSITION, never by label: a step's own agent_action wins. Agent steps with none: when the template says which one drafts, the others research; otherwise the LAST is the draft and any
-    earlier one is research or find-threads. Steps that are not agent steps have none. (Switched-off steps still count for position.)"""
+    """What each step's agent does: a step's own agent_action wins. Agent steps with none: when the template says which one drafts, the others research; when several of them name a drafter, the first drafter drafts and the
+    later ones have no stage (see _drafters_by_name); otherwise, by POSITION and never by label, the LAST is the draft and any earlier one is research or find-threads. Steps that are not agent steps have none.
+    (Switched-off steps still count for position.)"""
     steps = list(steps)
     plain = [i for i, s in enumerate(steps) if s.kind == "agent" and not getattr(s, "agent_action", None)]
     drafted = any(s.kind == "agent" and getattr(s, "agent_action", None) == "draft" and getattr(s, "enabled", True) for s in steps)
     out: list[str | None] = [getattr(s, "agent_action", None) or None for s in steps]
+    named = None if drafted else _drafters_by_name(steps, plain)
     for i in plain:
-        out[i] = "draft" if (i == plain[-1] and not drafted) else "research"
+        out[i] = named[i] if named else "draft" if (i == plain[-1] and not drafted) else "research"
     return out
 
 

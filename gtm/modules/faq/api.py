@@ -47,6 +47,12 @@ async def dismiss_suggestion(suggestion_id: uuid.UUID, session: DbSession, actor
     return await service.dismiss(session, actor, suggestion_id, utc_now_naive())
 
 
+@router.post("/suggestions/{suggestion_id}/restore", response_model=FaqPage)
+async def restore_suggestion(suggestion_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> FaqPage:
+    """Puts an ignored suggestion back in Suggestions."""
+    return await service.restore(session, actor, suggestion_id)
+
+
 @router.post("/suggestions/{suggestion_id}/merge", response_model=FaqPage)
 async def merge_suggestion(suggestion_id: uuid.UUID, body: FaqMerge, session: DbSession, actor: CurrentActor) -> FaqPage:
     """Fold it into an FAQ that already exists, with the merged answer the admin sends."""

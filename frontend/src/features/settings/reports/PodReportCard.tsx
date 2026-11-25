@@ -102,6 +102,11 @@ export function PodReportCard({ pod, canEdit, me }: Props) {
       <SettingRow label="Skip weekends" description="No daily report for a Saturday or Sunday sales day.">
         <Switch checked={s.skip_weekends} disabled={disabled} label="Skip weekend sales days" onChange={(skip_weekends) => patch({ skip_weekends })} />
       </SettingRow>
+      {pod === "us" ? (
+        <SettingRow label="One email for both pods" description="The US pod's email gets an India Pod section on the same sales day, and goes to both recipient lists, each person once. The India pod's own email is paused while this is on. It needs the US pod on the classic report, not the rebuilt one.">
+          <Switch checked={Boolean(s.include_india)} disabled={disabled} label="Include the India pod in this email" onChange={(include_india) => patch({ include_india })} />
+        </SettingRow>
+      ) : null}
       <DeliveryRows s={s} patch={patch} disabled={disabled} onValid={schedule.onValid} />
     </SettingsCard>
   );

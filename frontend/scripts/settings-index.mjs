@@ -148,8 +148,157 @@ function attribute(element, name) {
   return null;
 }
 
-function collect(file, section, entries, anchors, adminOnly) {
+const unwrap = (node) => {
+  while (node && (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node))) node = node.expression;
+  return node;
+};
+
+/** The top-level constants of a file, by name. */
+function constants(source) {
+  const found = new Map();
+  source.forEachChild((node) => {
+    if (!ts.isVariableStatement(node)) return;
+    for (const declaration of node.declarationList.declarations) if (ts.isIdentifier(declaration.name) && declaration.initializer) found.set(declaration.name.text, declaration.initializer);
+  });
+  return found;
+}
+
+/** What a `.map` callback's parameter stands for in one element of the list: the element, a field of it, or a place in it. */
+function bind(parameter, element, env) {
+  const value = unwrap(element);
+  if (ts.isIdentifier(parameter.name)) env.set(parameter.name.text, value);
+  else if (ts.isObjectBindingPattern(parameter.name) && ts.isObjectLiteralExpression(value)) {
+    for (const part of parameter.name.elements) {
+      const key = (part.propertyName ?? part.name).getText();
+      const property = value.properties.find((item) => ts.isPropertyAssignment(item) && item.name.getText().replace(/["']/g, "") === key);
+      if (property && ts.isIdentifier(part.name)) env.set(part.name.text, property.initializer);
+    }
+  } else if (ts.isArrayBindingPattern(parameter.name) && ts.isArrayLiteralExpression(value)) {
+    parameter.name.elements.forEach((part, index) => {
+      if (ts.isBindingElement(part) && ts.isIdentifier(part.name) && value.elements[index]) env.set(part.name.text, value.elements[index]);
+    });
+  }
+}
+
+/** The texts an expression can be, when only fixed text goes into it: a string, a choice between two, a template over a fixed list's items. Null when anything else does. */
+function evaluate(node, env, consts) {
+  node = unwrap(node);
+  if (!node) return null;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return [node.text];
+  if (ts.isIdentifier(node)) {
+    const bound = env.get(node.text) ?? consts.get(node.text);
+    return bound && bound !== node ? evaluate(bound, env, consts) : null;
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    const owner = ts.isIdentifier(node.expression) ? unwrap(env.get(node.expression.text)) : null;
+    const property = owner && ts.isObjectLiteralExpression(owner) ? owner.properties.find((item) => ts.isPropertyAssignment(item) && item.name.getText().replace(/["']/g, "") === node.name.text) : null;
+    return property ? evaluate(property.initializer, env, consts) : null;
+  }
+  if (ts.isConditionalExpression(node)) {
+    const one = evaluate(node.whenTrue, env, consts);
+    const other = evaluate(node.whenFalse, env, consts);
+    return one && other ? [...one, ...other] : null;
+  }
+  if (ts.isTemplateExpression(node)) {
+    let texts = [node.head.text];
+    for (const span of node.templateSpans) {
+      const parts = evaluate(span.expression, env, consts);
+      if (!parts) return null;
+      texts = texts.flatMap((text) => parts.map((part) => text + part + span.literal.text));
+    }
+    return texts;
+  }
+  if (ts.isJsxElement(node)) {
+    const texts = node.children.map((child) => (ts.isJsxText(child) ? child.text.replace(/\s+/g, " ").trim() : null));
+    return texts.every((text) => text !== null) ? [texts.join(" ").trim()].filter(Boolean) : null;
+  }
+  return null;
+}
+
+/** Every text a label can be where it is drawn, going through the fixed lists it is mapped over. Null when it depends on data. */
+function labelsOf(expression, at, consts) {
+  const locals = new Map();
+  for (let up = at.parent; up; up = up.parent) {
+    if (!ts.isFunctionLike(up) || !up.body || !ts.isBlock(up.body)) continue;
+    for (const statement of up.body.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name) && declaration.initializer && !locals.has(declaration.name.text)) locals.set(declaration.name.text, declaration.initializer);
+    }
+  }
+  let envs = [new Map(locals)];
+  for (let up = at.parent; up; up = up.parent) {
+    if (!ts.isCallExpression(up) || !ts.isPropertyAccessExpression(up.expression) || up.expression.name.text !== "map") continue;
+    const callback = up.arguments[0];
+    if (!callback || !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) || !callback.parameters[0]) continue;
+    let list = unwrap(up.expression.expression);
+    if (ts.isIdentifier(list)) list = unwrap(consts.get(list.text));
+    if (!list || !ts.isArrayLiteralExpression(list)) return null;
+    envs = envs.flatMap((env) => list.elements.map((element) => { const next = new Map(env); bind(callback.parameters[0], element, next); return next; }));
+  }
+  const found = [];
+  for (const env of envs) {
+    const texts = evaluate(expression, env, consts);
+    if (!texts) return null;
+    found.push(...texts);
+  }
+  return [...new Set(found.filter(Boolean))];
+}
+
+/** The expression an attribute is set to, when it is not plain text. */
+function expressionOf(element, name) {
+  for (const attr of element.attributes.properties) {
+    if (ts.isJsxAttribute(attr) && attr.name.getText() === name && attr.initializer && ts.isJsxExpression(attr.initializer)) return attr.initializer.expression;
+  }
+  return null;
+}
+
+/**
+ * A helper component draws the setting and takes its label from a prop (`function Num({ label }) { return <SettingRow label={label}> }`):
+ * what it is called with is the setting. Name -> the props that carry the label (or card title) and the description.
+ */
+function discoverHelpers(file, helpers) {
   const source = parse(file);
+  const visit = (node) => {
+    const element = ts.isJsxSelfClosingElement(node) ? node : ts.isJsxElement(node) ? node.openingElement : null;
+    const tag = element?.tagName.getText();
+    if (tag === "SettingRow" || tag === "SettingsCard") {
+      const prop = tag === "SettingsCard" ? "title" : "label";
+      const expression = unwrap(expressionOf(element, prop));
+      if (expression && ts.isIdentifier(expression)) {
+        for (let up = node.parent; up; up = up.parent) {
+          if (!ts.isFunctionLike(up)) continue;
+          const parameter = up.parameters?.[0];
+          const part = parameter && ts.isObjectBindingPattern(parameter.name) ? parameter.name.elements.find((item) => ts.isIdentifier(item.name) && item.name.text === expression.text) : null;
+          const owner = ts.isFunctionDeclaration(up) ? up.name : ts.isVariableDeclaration(up.parent) ? up.parent.name : null;
+          if (part && owner && /^[A-Z]/.test(owner.text ?? owner.getText())) {
+            const description = unwrap(expressionOf(element, "description"));
+            const described = description && ts.isIdentifier(description) ? parameter.name.elements.find((item) => ts.isIdentifier(item.name) && item.name.text === description.text) : null;
+            helpers.set(owner.getText(), { tag, label: (part.propertyName ?? part.name).getText(), help: described ? (described.propertyName ?? described.name).getText() : null });
+          }
+          break;
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+}
+
+/** The title of the card a setting is drawn inside, when it is written out. */
+function enclosingCard(node) {
+  for (let up = node.parent; up; up = up.parent) {
+    const outer = ts.isJsxElement(up) ? up.openingElement : null;
+    if (outer && outer.tagName.getText() === "SettingsCard") {
+      const card = attribute(outer, "title");
+      if (card) return card;
+    }
+  }
+  return null;
+}
+
+function collect(file, section, entries, anchors, adminOnly, helpers) {
+  const source = parse(file);
+  const consts = constants(source);
   const visit = (node) => {
     if (ts.isJsxAttribute(node) && node.name.getText() === "data-setting") {
       const value = textOf(node.initializer);
@@ -160,31 +309,37 @@ function collect(file, section, entries, anchors, adminOnly) {
       const tag = element.tagName.getText();
       if (tag === "Field" || tag === "Dialog") {
         // A setting inside a dialog or an editor: there is nothing on the page to scroll to, so a search opens the section.
-        const label = attribute(element, tag === "Field" ? "label" : "title");
-        if (label) {
-          let card = null;
-          for (let up = node.parent; up && !card; up = up.parent) {
-            const outer = ts.isJsxElement(up) ? up.openingElement : null;
-            const name = outer?.tagName.getText();
-            if (outer && (name === "Dialog" || name === "SettingsCard")) card = attribute(outer, name === "Dialog" ? "title" : "title");
-          }
-          entries.push({ section, kind: tag === "Field" ? "row" : "card", title: label, card: tag === "Field" ? card : null, help: tag === "Field" ? attribute(element, "hint") : null, inside: true, adminOnly });
+        const prop = tag === "Field" ? "label" : "title";
+        const plain = attribute(element, prop);
+        const built = plain ? null : expressionOf(element, prop) ? labelsOf(expressionOf(element, prop), node, consts) : null;
+        let card = null;
+        for (let up = node.parent; up && !card; up = up.parent) {
+          const outer = ts.isJsxElement(up) ? up.openingElement : null;
+          const name = outer?.tagName.getText();
+          if (outer && (name === "Dialog" || name === "SettingsCard")) card = attribute(outer, name === "Dialog" ? "title" : "title");
+        }
+        // A dialog whose title is built ("Edit" or "Add a community", "Revoke the service token?") is a question, not a setting: only written-out titles count.
+        for (const label of plain ? [plain] : tag === "Field" ? (built ?? []) : []) {
+          entries.push({ section, kind: tag === "Field" ? "row" : "card", title: label, card: tag === "Field" ? card : null, help: tag === "Field" && plain ? attribute(element, "hint") : null, inside: true, adminOnly });
         }
       }
       if (tag === "SettingsCard" || tag === "SettingRow") {
-        const title = attribute(element, tag === "SettingsCard" ? "title" : "label");
+        const prop = tag === "SettingsCard" ? "title" : "label";
+        const plain = attribute(element, prop);
+        // Text built with a little code (a choice of two, a fixed list mapped over) counts when only fixed text goes into it.
+        const built = plain ? null : expressionOf(element, prop) ? labelsOf(expressionOf(element, prop), node, consts) : null;
+        for (const title of plain ? [plain] : (built ?? [])) {
+          const card = tag === "SettingRow" ? enclosingCard(node) : null;
+          entries.push({ section, kind: tag === "SettingsCard" ? "card" : "row", title, card, cardAnchored: Boolean(card), help: plain ? attribute(element, "description") : null, adminOnly });
+        }
+      }
+      const helper = helpers.get(tag);
+      if (helper) {
+        // A helper component is used here: its label prop is the setting's name.
+        const title = attribute(element, helper.label);
         if (title) {
-          let card = null;
-          if (tag === "SettingRow") {
-            for (let up = node.parent; up; up = up.parent) {
-              const outer = ts.isJsxElement(up) ? up.openingElement : null;
-              if (outer && outer.tagName.getText() === "SettingsCard") {
-                card = attribute(outer, "title");
-                if (card) break;
-              }
-            }
-          }
-          entries.push({ section, kind: tag === "SettingsCard" ? "card" : "row", title, card, cardAnchored: Boolean(card), help: attribute(element, "description"), adminOnly });
+          const card = helper.tag === "SettingRow" ? enclosingCard(node) : null;
+          entries.push({ section, kind: helper.tag === "SettingsCard" ? "card" : "row", title, card, cardAnchored: Boolean(card), help: helper.help ? attribute(element, helper.help) : null, adminOnly });
         }
       }
     }
@@ -201,7 +356,9 @@ export function buildIndex() {
     scanned[section] = files.length;
     const found = [];
     const anchors = new Set();
-    for (const file of files) collect(file, section, found, anchors, adminOnly.has(file));
+    const helpers = new Map();
+    for (const file of files) discoverHelpers(file, helpers);
+    for (const file of files) collect(file, section, found, anchors, adminOnly.has(file), helpers);
     // A dialog whose opening button carries data-setting="<slug of its title>" is found at that button, not just by section.
     for (const entry of found) if (entry.inside && entry.kind === "card" && anchors.has(slug(entry.title))) entry.inside = false;
     // The same card or setting can sit in a file two sections share; list it once per section.

@@ -310,3 +310,12 @@ async def test_both_present_the_one_with_more_turns_is_read_and_the_call_counts_
     got = await reading(db_session)
     assert (got.calls, got.tldv, got.notes_text) == (2, 1, 1), "the notes have more turns on the second call, and nothing is double counted"
     assert got.sources() == {"notes_text": 1, "tldv": 1, "cut_at_cap": 0, "still_cut": 0}
+
+
+async def test_a_tldv_recording_with_no_calendar_twin_is_read_and_does_not_stop_the_source(db_session):
+    """Prod, 25 Nov: a recording that is its own call (no calendar meeting beside it) made the whole meetings read fail with "Could not locate column 'research_data'"."""
+    rep = await rep_actor(db_session)
+    alone = await call(db_session, owner=rep.user_id, text_="")
+    await db_session.execute(text("UPDATE meetings SET external_source = 'tldv', research_data = CAST(:data AS jsonb) WHERE id = :id"), {"id": alone, "data": '{"tldv": {"transcript": {"data": %s}}}' % __import__("json").dumps(segments())})
+    got = await reading(db_session)
+    assert (got.calls, got.tldv) == (1, 1) and len(got.found) == 3

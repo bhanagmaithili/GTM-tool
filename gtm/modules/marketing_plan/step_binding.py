@@ -17,6 +17,19 @@ def family(name: str | None) -> str | None:
     return None
 
 
+def unclear(steps: list[Any]) -> list[str]:
+    """One plain note per agent step that has no Agent action and would not run: another step with a drafting agent drafts first, so this one has no stage of its own. Not a refusal (the template still saves): the
+    note says what to set, so the template says what it does instead of leaving it to the order of the steps."""
+    from gtm.modules.content_sequences import agent_binding  # noqa: PLC0415 - lazy: that package imports this one
+
+    steps = list(steps)
+    out = []
+    for n, (step, act) in enumerate(zip(steps, agent_binding.actions_of(steps), strict=True), 1):
+        if step.kind == "agent" and not getattr(step, "agent_action", None) and act == "none":
+            out.append(f"Step {n} ({getattr(step, 'label', None) or step.kind}): the agent '{step.studio_agent}' drafts too, but an earlier step drafts first, so this one is not run by itself. Set its Agent action to say what it does.")
+    return out
+
+
 def wrong_kind(steps: list[Any]) -> list[str]:
     """One plain sentence per enabled step whose agent is the wrong kind for the stage it would run: a checker-family agent on a draft or research stage, or a packager on a draft or research stage."""
     from gtm.modules.content_sequences import agent_binding  # noqa: PLC0415 - lazy: that package imports this one

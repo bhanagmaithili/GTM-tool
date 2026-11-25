@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.faq import audience, suggest, words
+from gtm.modules.faq import audience, history, suggest, words
 from gtm.modules.faq.models import FaqRecord, FaqSuggestionRecord
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
@@ -37,6 +37,17 @@ class FaqIn(BaseModel):
     reviewed: bool = False
 
 
+class FaqHistoryRead(BaseModel):
+    """One time a suggestion became part of this FAQ, or the FAQ was added by hand: a kind and dates, never a company or a name of who was asked."""
+
+    how: Literal["accepted", "merged", "added"]
+    kind: str  # "Email reply", "Meeting", "Asked through Zippy", "Asked by a rep" or "Added by hand"
+    source_at: datetime | None = None  # when the email or call happened
+    suggested_at: datetime | None = None
+    decided_at: datetime | None = None  # when it was accepted, merged or added
+    by: str | None = None  # the reviewer who did it
+
+
 class FaqRead(BaseModel):
     id: uuid.UUID
     question: str
@@ -48,6 +59,7 @@ class FaqRead(BaseModel):
     approved_by: str | None
     use_count: int
     updated_at: datetime
+    history: list[FaqHistoryRead] = []
 
 
 class SuggestionRead(BaseModel):
@@ -63,6 +75,23 @@ class SuggestionRead(BaseModel):
     added_by: str | None = None
     added_via: str | None = None
     needs_answer: bool = False
+    kind: str = "Email reply"  # where it came from, as a kind: shown with source_at as "Email reply, 12 Nov"
+    source_at: datetime | None = None
+
+
+class IgnoredRead(BaseModel):
+    """A suggestion a reviewer ignored: its words are kept here, and it can be put back."""
+
+    id: uuid.UUID
+    question: str
+    proposed_answer: str | None
+    asked_count: int
+    workspace: Where
+    kind: str
+    source_at: datetime | None = None
+    suggested_at: datetime
+    ignored_at: datetime | None = None
+    ignored_by: str | None = None
 
 
 class FaqSourceCheck(BaseModel):
@@ -94,6 +123,7 @@ class FaqCheck(BaseModel):
 class FaqPage(BaseModel):
     faqs: list[FaqRead]
     suggestions: list[SuggestionRead]
+    ignored: list[IgnoredRead] = []
     can_edit: bool
     last_checked: FaqCheck | None = None
 
@@ -139,6 +169,20 @@ async def _names(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid
     return {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(wanted)))).all()} if wanted else {}
 
 
+def _when(value: str | None) -> datetime | None:
+    return datetime.fromisoformat(value) if value else None
+
+
+def _history(row: FaqRecord, names: dict[uuid.UUID, str]) -> list[FaqHistoryRead]:
+    """How this FAQ got in: each suggestion accepted or merged into it, or, with none, that it was added by hand."""
+    if not row.provenance:
+        return [FaqHistoryRead(how="added", kind="Added by hand", decided_at=row.created_at, by=names.get(row.created_by) if row.created_by else None)]
+    return [
+        FaqHistoryRead(how=e["how"], kind=e["kind"], source_at=_when(e.get("source_at")), suggested_at=_when(e.get("suggested_at")), decided_at=_when(e.get("decided_at")), by=names.get(uuid.UUID(e["by"])) if e.get("by") else None)
+        for e in row.provenance
+    ]
+
+
 async def page(session: AsyncSession, actor: Actor) -> FaqPage:
     mine = audience.held(actor.can)
     editor = bool(mine)
@@ -147,11 +191,15 @@ async def page(session: AsyncSession, actor: Actor) -> FaqPage:
     faqs = (await session.scalars(select(_f).where(_f.status == "approved", _f.workspace.in_([here, BOTH])).order_by(_f.product_area.nulls_last(), _f.question))).all()
     pending = (await session.scalars(select(_s).where(_s.status == "pending", _s.workspace.in_(suggested)).order_by(_s.asked_count.desc(), _s.created_at.desc()).limit(300))).all() if editor else []
     pending = [r for r in pending if audience.sees(mine, r.added_via, r.workspace)][:100]
-    names = await _names(session, {row.approved_by for row in faqs} | {row.added_by for row in pending})
+    ignored = (await session.scalars(select(_s).where(_s.status == "dismissed", _s.question != "", _s.workspace.in_(suggested)).order_by(_s.decided_at.desc().nulls_last()).limit(300))).all() if editor else []
+    ignored = [r for r in ignored if audience.sees(mine, r.added_via, r.workspace)][:200]
+    deciders = {uuid.UUID(entry["by"]) for row in faqs for entry in row.provenance or [] if entry.get("by")}
+    names = await _names(session, {row.approved_by for row in faqs} | {row.created_by for row in faqs} | deciders | {row.added_by for row in pending} | {row.decided_by_id for row in ignored})
     extras = await suggest.last_extras(session) if editor else {}
     return FaqPage(
-        faqs=[FaqRead(id=r.id, question=r.question, answer=r.answer, product_area=r.product_area, motion=r.motion, persona=r.persona, workspace=r.workspace, approved_by=names.get(r.approved_by) if r.approved_by else None, use_count=r.use_count or 0, updated_at=r.updated_at) for r in faqs],  # type: ignore[arg-type]
-        suggestions=[SuggestionRead(id=r.id, question=r.question, proposed_answer=r.rep_answer, rep_answers=list(r.answers or []), review_for=list(r.review_for or []), asked_count=r.asked_count, workspace=r.workspace if r.workspace in ("sales", "partner") else BOTH, created_at=r.created_at, added_by=names.get(r.added_by) if r.added_by else None, added_via=r.added_via, needs_answer=r.rep_answer is None) for r in pending],  # type: ignore[arg-type]
+        faqs=[FaqRead(id=r.id, question=r.question, answer=r.answer, product_area=r.product_area, motion=r.motion, persona=r.persona, workspace=r.workspace, approved_by=names.get(r.approved_by) if r.approved_by else None, use_count=r.use_count or 0, updated_at=r.updated_at, history=_history(r, names)) for r in faqs],  # type: ignore[arg-type]
+        suggestions=[SuggestionRead(id=r.id, question=r.question, proposed_answer=r.rep_answer, rep_answers=list(r.answers or []), review_for=list(r.review_for or []), asked_count=r.asked_count, workspace=r.workspace if r.workspace in ("sales", "partner") else BOTH, created_at=r.created_at, added_by=names.get(r.added_by) if r.added_by else None, added_via=r.added_via, needs_answer=r.rep_answer is None, kind=history.kind_of(r), source_at=r.source_at or r.created_at) for r in pending],  # type: ignore[arg-type]
+        ignored=[IgnoredRead(id=r.id, question=r.question, proposed_answer=r.rep_answer, asked_count=r.asked_count, workspace=r.workspace if r.workspace in ("sales", "partner") else BOTH, kind=history.kind_of(r), source_at=r.source_at or r.created_at, suggested_at=r.created_at, ignored_at=r.decided_at, ignored_by=names.get(r.decided_by_id) if r.decided_by_id else None) for r in ignored],  # type: ignore[arg-type]
         can_edit=editor,
         last_checked=FaqCheck(on=checked[0], found=checked[1], error=checked[2], sources=[FaqSourceCheck(source=n, found=f, error=e, **(extras.get(n) or {})) for n, f, e in await suggest.last_sources(session)]) if (checked := await suggest.last_checked(session) if editor else None) else None,
     )  # fmt: skip
@@ -204,7 +252,7 @@ async def _suggestion(session: AsyncSession, suggestion_id: uuid.UUID) -> FaqSug
 
 
 async def accept(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, body: FaqIn, now: datetime) -> FaqPage:
-    """Accept, or edit then accept: it moves into Approved with the wording sent. The suggestion, and the rep's words in it, are then deleted."""
+    """Accept, or edit then accept: it moves into Approved with the wording sent, and the FAQ keeps where it came from and who accepted it, as a kind and dates. The suggestion, and the rep's words in it, are then deleted."""
     row = await _suggestion(session, suggestion_id)
     _review(actor, row)
     if body.workspace == "sales":
@@ -212,6 +260,7 @@ async def accept(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, 
     _checked(body.question.strip(), body.answer.strip(), body.reviewed or not (row.review_for or words.review_reasons(body.answer)))
     faq = _f(id=uuid.uuid4(), status="approved", created_by=actor.user_id, created_at=now, use_count=0)
     _fill(faq, body, actor, now)
+    history.keep(faq, row, "accepted", actor.user_id, now)
     session.add(faq)
     await session.delete(row)
     await session.commit()
@@ -228,16 +277,28 @@ async def merge(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, b
     _editor(actor, target.workspace)
     _checked(target.question, body.answer.strip(), body.reviewed)
     target.answer, target.approved_by, target.updated_at = body.answer.strip(), actor.user_id, now
+    history.keep(target, row, "merged", actor.user_id, now)
     await session.delete(row)
     await session.commit()
     return await page(session, actor)
 
 
 async def dismiss(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, now: datetime) -> FaqPage:
-    """Rejected for good, and never suggested again: the rep's words are deleted and only the cleaned question's key stays to recognise it."""
+    """Ignored: never suggested again. It moves to the Ignored tab with its cleaned question and answer, where it came from, who ignored it and when, and can be put back."""
     row = await _suggestion(session, suggestion_id)
     _review(actor, row)
-    row.status, row.rep_answer, row.answers, row.question, row.source_activity_id, row.decided_at = "dismissed", None, None, "", None, now
+    row.status, row.decided_at, row.decided_by_id = "dismissed", now, actor.user_id
+    await session.commit()
+    return await page(session, actor)
+
+
+async def restore(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID) -> FaqPage:
+    """Puts an ignored suggestion back in Suggestions."""
+    row = await session.get(_s, suggestion_id)
+    if row is None or row.status != "dismissed" or not row.question:
+        raise NotFound("That isn't an ignored suggestion.")
+    _review(actor, row)
+    row.status, row.decided_at, row.decided_by_id = "pending", None, None
     await session.commit()
     return await page(session, actor)
 

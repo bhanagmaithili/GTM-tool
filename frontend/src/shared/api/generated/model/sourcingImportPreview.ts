@@ -25,4 +25,6 @@ export interface SourcingImportPreview {
   returning: number;
   rows: number;
   will_import: number;
+  /** Rows that will go in with an AE or an SDR from the file. */
+  with_owners?: number;
 }

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/shared/ui";
 import MarketingPage from "./MarketingPage";
 
-const state = vi.hoisted(() => ({ canApprove: true, inbox: { counts: { pending: 2 }, can_approve: true } as Record<string, unknown> | undefined }));
+const state = vi.hoisted(() => ({ canApprove: true, inbox: { tab_counts: { new: 2 }, can_approve: true } as Record<string, unknown> | undefined }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "1", role: "marketing_head", is_admin: false, view_only: false } }) }));
 vi.mock("@/shared/api/generated/intake/intake", () => ({ useGetLeadInbox: () => ({ data: state.inbox }) }));
 vi.mock("./assets/AssetsPanel", () => ({ AssetsPanel: () => null }));
@@ -32,7 +32,7 @@ const show = (path: string) =>
 
 describe("Add lead on the Marketing workspace dashboard", () => {
   beforeEach(() => {
-    state.inbox = { counts: { pending: 2 }, can_approve: true };
+    state.inbox = { tab_counts: { new: 2 }, can_approve: true };
   });
 
   it("shows for someone who may work the lead inbox", () => {
@@ -41,7 +41,7 @@ describe("Add lead on the Marketing workspace dashboard", () => {
   });
 
   it("stays hidden for someone the server would refuse", () => {
-    state.inbox = { counts: { pending: 2 }, can_approve: false };
+    state.inbox = { tab_counts: { new: 2 }, can_approve: false };
     show("/marketing");
     expect(screen.queryByRole("button", { name: /Add lead/ })).toBeNull();
   });

@@ -49,6 +49,7 @@ export function ImportAccountsDialog({ section, open, onClose, onImported }: { s
     setText(await file.text());
     setPreview(null);
   };
+  const owners = Boolean(preview?.lines.some((line) => line.ae || line.sdr || /^Imported without /.test(line.note ?? "")));
   const counts: [string, number][] = preview
     ? [["New", preview.new], ["Near duplicates (flagged)", preview.near_duplicates], ["Returning", preview.returning], ["Existing accounts (skipped)", preview.existing], ["Already in this queue (skipped)", preview.already_queued], ["Invalid or free-mail domain", preview.invalid + preview.free_mail], ["Repeated in the list", preview.duplicates_in_list], ["Empty rows", preview.empty]]
     : [];
@@ -57,7 +58,7 @@ export function ImportAccountsDialog({ section, open, onClose, onImported }: { s
       open={open}
       onOpenChange={(next) => !next && reset()}
       title="Import accounts"
-      description="A company name and its domain per line. They go to the review queue marked Imported; nothing becomes an account until someone approves it there."
+      description="A company name and its domain per line, and optionally its AE and SDR. They go to the review queue marked Imported; nothing becomes an account until someone approves it there, and then it goes to the AE and SDR you named."
       footer={
         <>
           <Button variant="ghost" onClick={reset}>
@@ -93,13 +94,13 @@ export function ImportAccountsDialog({ section, open, onClose, onImported }: { s
           </label>
           <span className="min-w-0 text-sm break-words text-fg-muted">{filename ?? "No file chosen"}</span>
         </div>
-        <Field label="Or paste the list" hint="First row: Company, Domain. Any number of rows.">
-          <Textarea rows={6} value={text} placeholder={"Company,Domain\nAcme,acme.com"} onChange={(event) => { setText(event.target.value); setPreview(null); }} />
+        <Field label="Or paste the list" hint="First row: Company, Domain, and optionally AE and SDR (work emails or full names). Any number of rows.">
+          <Textarea rows={6} value={text} placeholder={"Company,Domain,AE,SDR\nAcme,acme.com,ae@beacon.li,sdr@beacon.li"} onChange={(event) => { setText(event.target.value); setPreview(null); }} />
         </Field>
         {busy && !preview ? <Spinner /> : null}
         {preview ? (
           <div className="flex flex-col gap-2" data-tour="account-import-result">
-            <p className="text-sm text-fg">{preview.rows} rows: {preview.will_import} will go to {preview.queue}.</p>
+            <p className="text-sm text-fg">{preview.rows} rows: {preview.will_import} will go to {preview.queue}{preview.with_owners ? `, ${preview.with_owners} with an AE or SDR from the file` : ""}.</p>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm sm:grid-cols-4">
               {counts.map(([label, value]) => (
                 <div key={label} className="flex min-w-0 flex-col rounded-md bg-surface-overlay px-2 py-1">
@@ -111,7 +112,7 @@ export function ImportAccountsDialog({ section, open, onClose, onImported }: { s
             <div className="max-h-72 overflow-auto rounded-md border border-line">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-surface-overlay text-xs text-fg-muted">
-                  <tr><th className="px-2 py-1">Row</th><th className="px-2 py-1">Company</th><th className="px-2 py-1">Domain</th><th className="px-2 py-1">Result</th></tr>
+                  <tr><th className="px-2 py-1">Row</th><th className="px-2 py-1">Company</th><th className="px-2 py-1">Domain</th>{owners ? <th className="px-2 py-1">AE / SDR</th> : null}<th className="px-2 py-1">Result</th></tr>
                 </thead>
                 <tbody>
                   {preview.lines.slice(0, SHOWN).map((line) => (
@@ -119,6 +120,7 @@ export function ImportAccountsDialog({ section, open, onClose, onImported }: { s
                       <td className="px-2 py-1 tabular-nums text-fg-muted">{line.row}</td>
                       <td className="px-2 py-1 break-words">{line.company || "—"}</td>
                       <td className="px-2 py-1 break-all">{line.domain || "—"}</td>
+                      {owners ? <td className="px-2 py-1 break-words">{line.ae || line.sdr ? [line.ae && `AE ${line.ae}`, line.sdr && `SDR ${line.sdr}`].filter(Boolean).join(" · ") : "—"}</td> : null}
                       <td className="px-2 py-1"><Badge tone={OUTCOME[line.outcome].tone}>{OUTCOME[line.outcome].label}</Badge>{line.note ? <span className="mt-0.5 block text-xs text-fg-muted">{line.note}</span> : null}</td>
                     </tr>
                   ))}

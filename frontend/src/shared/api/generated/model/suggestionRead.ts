@@ -7,6 +7,7 @@
 import type { SuggestionReadAddedBy } from './suggestionReadAddedBy';
 import type { SuggestionReadAddedVia } from './suggestionReadAddedVia';
 import type { SuggestionReadProposedAnswer } from './suggestionReadProposedAnswer';
+import type { SuggestionReadSourceAt } from './suggestionReadSourceAt';
 import type { SuggestionReadWorkspace } from './suggestionReadWorkspace';
 
 export interface SuggestionRead {
@@ -15,10 +16,12 @@ export interface SuggestionRead {
   asked_count: number;
   created_at: string;
   id: string;
+  kind?: string;
   needs_answer?: boolean;
   proposed_answer: SuggestionReadProposedAnswer;
   question: string;
   rep_answers: string[];
   review_for: string[];
+  source_at?: SuggestionReadSourceAt;
   workspace: SuggestionReadWorkspace;
 }

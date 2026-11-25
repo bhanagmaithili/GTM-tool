@@ -14,6 +14,7 @@ vi.mock("@/shared/api/generated/enrichment/enrichment", () => ({
   },
   useGetProviderSpend: () => ({ data: { days: 30, rows: [], totals: {} }, isLoading: false }),
   useGetCrustdataBalance: () => ({ data: { connected: true, credits_left: 9406.5, message: null, used_24h: 0 }, isLoading: false }),
+  useGetProspeoBalance: () => ({ data: { connected: true, credits_left: 1899, plan: "STARTER", message: null, used_24h: 0 }, isLoading: false }),
   putEnrichmentSettings: api.put,
   getEnrichmentSettings: vi.fn(),
   getGetEnrichmentSettingsQueryKey: () => ["enrichment-settings"],
@@ -22,7 +23,7 @@ vi.mock("@/shared/api/generated/enrichment/enrichment", () => ({
 const view = (fields: Partial<EnrichmentSettings> = {}): EnrichmentSettings => ({
   order: { phone: ["moltsets", "apollo"], email: ["moltsets", "apollo"], linkedin_url: ["moltsets", "apollo"] }, phone_token_floor: 10, records_per_hour: 1000, alert_emails: [],
   phone_tokens_left: 92, phone_tokens_last: 92, phone_tokens_at: null, phone_tokens_source: "studio", phone_tokens_set_by: null, phone_tokens_stale: false, tokens_stale_hours: 24,
-  apollo_fill_on: true, apollo_daily_alert: 600, apollo_credits_24h: 0, crustdata_fill_on: false, crustdata_daily_cap: 0, crustdata_credits_24h: 0, records_last_hour: 0, serving: { phone: true, email: true, linkedin_url: true },
+  apollo_fill_on: true, apollo_daily_alert: 600, apollo_credits_24h: 0, crustdata_fill_on: false, crustdata_daily_cap: 0, crustdata_credits_24h: 0, prospeo_fill_on: false, prospeo_credits_24h: 0, records_last_hour: 0, serving: { phone: true, email: true, linkedin_url: true },
   provider_alerts_on: false, moltsets_low_at: 30, exa_low_at: 50, no_success_runs: 5, exa_credits_left: null, ...fields,
 });
 
@@ -149,5 +150,32 @@ describe("Contact data providers card", () => {
     const sent = api.put.mock.calls[0][0] as Record<string, unknown>;
     expect(sent.crustdata_fill_on).toBeUndefined();
     expect(sent.crustdata_daily_cap).toBeUndefined();
+  });
+
+  it("shows the Prospeo switch off by default with the balance and what was used, no cap and no end date, and sends the switch only when it was changed", async () => {
+    api.data = view({ prospeo_credits_24h: 120 });
+    api.put.mockResolvedValue(view({ prospeo_fill_on: true }));
+    render(<ProviderSpendCard />);
+    expect(screen.getByTestId("prospeo-fill-state").textContent).toBe("OFF");
+    expect(screen.getByTestId("prospeo-balance").textContent).toContain("1,899");
+    expect(screen.getByTestId("prospeo-balance").textContent).toContain("starter plan");
+    expect(screen.getByTestId("prospeo-used").textContent).toContain("120 credits");
+    expect(screen.queryByLabelText("Prospeo daily cap")).toBeNull();
+    expect(screen.queryByRole("switch", { name: /Prospeo looks for mobiles/ })).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: /Prospeo fills after the others/ }));
+    expect(screen.getByTestId("prospeo-fill-state").textContent).toBe("ON");
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    expect((api.put.mock.calls[0][0] as Record<string, unknown>).prospeo_fill_on).toBe(true);
+  });
+
+  it("leaves the Prospeo switch out of a save that didn't touch it", async () => {
+    api.data = view({ prospeo_fill_on: true });
+    api.put.mockResolvedValue(view());
+    render(<ProviderSpendCard />);
+    fireEvent.change(screen.getByLabelText("Apollo daily alert level"), { target: { value: "700" } });
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    expect((api.put.mock.calls[0][0] as Record<string, unknown>).prospeo_fill_on).toBeUndefined();
   });
 });

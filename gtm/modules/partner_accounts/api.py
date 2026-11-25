@@ -4,16 +4,17 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from gtm.modules.accounts.names import terms_of
-from gtm.modules.partner_accounts import people, reads, routing, writes
-from gtm.modules.partner_accounts.schemas import BulkPartnerChange, BulkPartnerResult, PartnerActivityLine, PartnerContact, PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, RouteResult, RouteToPartnerships, SalesDealLink, SalesDealOption
+from gtm.modules.partner_accounts import add, people, reads, routing, writes
+from gtm.modules.partner_accounts.schemas import BulkPartnerChange, BulkPartnerResult, NewPartnerAccount, PartnerActivityLine, PartnerImportResult, PartnerContact, PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, RouteResult, RouteToPartnerships, SalesDealLink, SalesDealOption
 from gtm.platform.assigned_window import AssignedWithin, assigned_cutoff
+from gtm.platform import access_log
 from gtm.platform.auth import CurrentActor, require_capability
 from gtm.platform.db import DbSession
-from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 from gtm.platform.workspace import CAPABILITY
 
@@ -33,24 +34,59 @@ def _ids(given: list[str] | None, name: str) -> tuple[uuid.UUID, ...]:
         raise Unprocessable(f"{name} must be a user id.") from None
 
 
-@router.get("", response_model=PartnerAccountPage)
-async def list_partner_accounts(
-    session: DbSession, actor: CurrentActor, q: str | None = None, ae: Many = None, sdr: Many = None, partner_type: Many = None, platform: Many = None, tier: Many = None,
+def partner_filters(
+    actor: CurrentActor, q: str | None = None, ae: Many = None, sdr: Many = None, partner_type: Many = None, platform: Many = None, tier: Many = None,
     motion: Many = None, source: Many = None, status: Many = None, tag: Many = None,
     industry_contains: Annotated[str | None, Query(max_length=100, description="Industry has these words.")] = None,
     designation_contains: Annotated[str | None, Query(max_length=100, description="Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.")] = None,
     exact: Annotated[bool, Query(description="With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.")] = False,
     assigned_within: Annotated[AssignedWithin | None, Query(description="A partner AE or SDR was set in the last 7, 30 or 90 days (a rolling window from now).")] = None,
-    no_campaign: bool = False, mine: bool = False, sort: Literal["name", "last_touch", "assigned"] = "name",
-    limit: Annotated[int, Query(ge=1, le=200)] = 50, offset: Annotated[int, Query(ge=0)] = 0,
-) -> PartnerAccountPage:  # fmt: skip
-    """The partner accounts, with every tag filterable (46.4a)."""
-    filters = reads.Filters(
+    no_campaign: bool = False, mine: bool = False,
+) -> reads.Filters:  # fmt: skip
+    return reads.Filters(
         q=q, exact=exact, ae_ids=_ids(ae, "ae"), sdr_ids=_ids(sdr, "sdr"), partner_types=_values(partner_type), platforms=_values(platform), tiers=_values(tier),
         motions=_values(motion), sources=_values(source), statuses=_values(status), show_stopped=False, no_campaign=no_campaign, mine_for=actor.user_id if mine else None,
         assigned_since=assigned_cutoff(assigned_within), tags=_ids(tag, "tag"), viewer_id=actor.user_id, industry_contains=industry_contains, designation_contains=designation_contains,
     )  # fmt: skip
+
+
+Filtered = Annotated[reads.Filters, Depends(partner_filters)]
+
+
+@router.get("", response_model=PartnerAccountPage)
+async def list_partner_accounts(
+    session: DbSession, filters: Filtered, sort: Literal["name", "last_touch", "assigned"] = "name",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50, offset: Annotated[int, Query(ge=0)] = 0,
+) -> PartnerAccountPage:  # fmt: skip
+    """The partner accounts, with every tag filterable (46.4a)."""
     return await reads.page(session, filters, sort, limit, offset)
+
+
+@router.get("/export", response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}})
+async def export_partner_accounts(session: DbSession, actor: CurrentActor, filters: Filtered, sort: Literal["name", "last_touch", "assigned"] = "name") -> Response:
+    """The filtered list as CSV, in list order. Needs "Export lists"; logged."""
+    if not actor.can("export_data"):
+        raise Forbidden("Exports aren't part of your role.")
+    content = await add.export_csv(session, filters, sort)
+    await access_log.record(session, actor_id=actor.user_id, action="export", summary=f"Exported {max(0, content.count(chr(10)) - 1)} partner accounts", detail={"sort": sort})
+    await session.commit()
+    name = f"partner-accounts-{utc_now_naive():%Y-%m-%d}.csv"
+    return Response(content="\ufeff" + content, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.post("", response_model=PartnerAccountRecord, status_code=201)
+async def add_partner_account(body: NewPartnerAccount, session: DbSession, actor: CurrentActor) -> PartnerAccountRecord:
+    """One partner account by hand: the company (an existing one by its domain, else a new one) and its Partnerships row."""
+    return await get_partner_account(await add.add(session, actor, body), session)
+
+
+@router.post("/import", response_model=PartnerImportResult)
+async def import_partner_accounts(session: DbSession, actor: CurrentActor, file: UploadFile = File(...)) -> PartnerImportResult:
+    """A CSV or .xlsx of partner accounts (Account, Domain, Partner AE, then optionally Partner SDR, Partner type, Platforms, Tier, Motion, Source). Each row on its own."""
+    content = await file.read(add.MAX_BYTES + 1)
+    if len(content) > add.MAX_BYTES:
+        raise Unprocessable("That file is too big (over 10 MB). Split it and upload it in parts.")
+    return await add.import_rows(session, actor, add.read_file(content, file.filename or ""))
 
 
 class PartnerTermFound(BaseModel):

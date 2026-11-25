@@ -21,6 +21,8 @@ vi.mock("./usePartnerTags", async (load) => ({
   usePartnerTags: () => ({ partner_type: [], platforms: [], tier: [], motion: [], source: [] }),
 }));
 vi.mock("./PartnerBulkBar", () => ({ PartnerBulkBar: () => null }));
+vi.mock("./PartnerAccountsActions", () => ({ PartnerAccountsActions: () => null }));
+vi.mock("@/shared/session/me", async (load) => ({ ...(await load<object>()), useCan: () => false }));
 
 const open = (url: string) =>
   render(

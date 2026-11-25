@@ -32,17 +32,18 @@ describe("the settings that live in data", () => {
     data.asked.length = 0;
     const { result } = renderHook(() => useDataSettings(SECTIONS, false));
     expect(data.asked).toEqual([]);
-    expect(result.current.every((entry) => entry.section === "pipeline" || entry.section === "team")).toBe(true);
+    expect(result.current.every((entry) => ["pipeline", "team", "reports"].includes(entry.section))).toBe(true);
   });
 
   it("finds fields, options, alert rules and settings, stages and prompts, each opening the right place", () => {
     const { result } = renderHook(() => useDataSettings(SECTIONS, true));
-    const find = (query: string, title: string) => {
-      const hit = searchSettings(SECTIONS, query, 40, result.current).find((item) => item.title === title);
+    // Two settings can share a name ("Not a fit" is a field option and an exclusion window), so a search can name the section it means.
+    const find = (query: string, title: string, section?: string) => {
+      const hit = searchSettings(SECTIONS, query, 40, result.current).find((item) => item.title === title && (!section || item.section.key === section));
       expect(hit, `${title} for "${query}"`).toBeDefined();
       return settingsUrl(hit!);
     };
-    expect(find("not a fit", "Not a fit")).toBe("/settings/fields?field=prospect.status&find=not-a-fit&in=prospect-status");
+    expect(find("not a fit", "Not a fit", "fields")).toBe("/settings/fields?field=prospect.status&find=not-a-fit&in=prospect-status");
     expect(find("prospect status", "Prospect status")).toBe("/settings/fields?field=prospect.status&find=prospect-status");
     expect(find("stage limit", "Deals over their stage limit")).toBe("/settings/alerts?find=deals-over-their-stage-limit");
     expect(find("stage limit days", "Days")).toBe("/settings/alerts?find=days&in=deals-over-their-stage-limit");

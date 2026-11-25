@@ -44,6 +44,8 @@ class EnrichmentSettings(BaseModel):
     crustdata_fill_on: bool = Field(description="Crustdata, the third source, asks for what MoltSets and Apollo left blank (and for an account neither knows). Off until an admin turns it on.")
     crustdata_daily_cap: int = Field(description="Crustdata asks no more once this many credits were used in any 24 hours. 0 means no cap.")
     crustdata_credits_24h: int = Field(description="Crustdata credits used in the last 24 hours, as logged (each call rounded up to whole credits).")
+    prospeo_fill_on: bool = Field(description="Prospeo, the fourth source, asks for a mobile number that MoltSets, Apollo and Crustdata left blank (the email that comes with it is kept when the person has none). Off until an admin turns it on.")
+    prospeo_credits_24h: int = Field(description="Prospeo credits used in the last 24 hours, as worked out from what was found (1 an email, 10 a mobile).")
     provider_alerts_on: bool = Field(description="Heads-ups before MoltSets or Exa runs out, and when runs keep finding nothing. Off until an admin turns it on; sends only the provider-problem mail, once a day.")
     moltsets_low_at: int = Field(description="Heads-up when MoltSets phone tokens are at or below this (and above the floor). Default 3 x the floor.")
     exa_low_at: int = Field(description="Heads-up when Studio reports Exa credits left at or below this. Needs Studio to report exa_credits_left.")
@@ -63,6 +65,7 @@ class EnrichmentSettingsChange(BaseModel):
     apollo_daily_alert: int | None = Field(None, ge=1, description="The Apollo daily alert level. Left out, it stays as it is.")
     crustdata_fill_on: bool | None = Field(None, description="Turn the Crustdata third step on or off. Left out, it stays as it is.")
     crustdata_daily_cap: int | None = Field(None, ge=0, description="Crustdata credits allowed in any 24 hours; 0 means no cap. Left out, it stays as it is.")
+    prospeo_fill_on: bool | None = Field(None, description="Turn the Prospeo fourth step on or off. Left out, it stays as it is.")
     phone_tokens_now: int | None = Field(None, ge=0, description="The count MoltSets shows now; it stands until Studio reports a newer one.")
     provider_alerts_on: bool | None = Field(None, description="Turn the low-balance and no-success heads-ups on or off. Left out, it stays as it is.")
     moltsets_low_at: int | None = Field(None, ge=0, description="MoltSets low-balance level, in phone tokens. Left out, it stays as it is.")
@@ -104,7 +107,7 @@ async def _view(session: Any) -> EnrichmentSettings:
     who = await session.scalar(select(UserRecord.name).where(UserRecord.id == tokens.by_id)) if tokens.by_id else None
     return EnrichmentSettings(
         order=ProviderOrder(**settings.order), phone_token_floor=settings.phone_token_floor, records_per_hour=settings.records_per_hour, alert_emails=settings.alert_emails,
-        phone_tokens_left=tokens.value, phone_tokens_last=tokens.last, phone_tokens_at=tokens.at, phone_tokens_source=tokens.source, phone_tokens_set_by=who, phone_tokens_stale=tokens.stale, tokens_stale_hours=settings.tokens_stale_hours, apollo_fill_on=settings.apollo_fill_on, apollo_daily_alert=await spend.daily_alert_level(session), apollo_credits_24h=await spend.credits_last_24_hours(session, now), crustdata_fill_on=settings.crustdata_fill_on, crustdata_daily_cap=settings.crustdata_daily_cap, crustdata_credits_24h=await spend.credits_last_24_hours(session, now, "crustdata"), records_last_hour=await guards.records_since(session, now - _td(hours=1)), serving=await providers.availability(session, now),
+        phone_tokens_left=tokens.value, phone_tokens_last=tokens.last, phone_tokens_at=tokens.at, phone_tokens_source=tokens.source, phone_tokens_set_by=who, phone_tokens_stale=tokens.stale, tokens_stale_hours=settings.tokens_stale_hours, apollo_fill_on=settings.apollo_fill_on, apollo_daily_alert=await spend.daily_alert_level(session), apollo_credits_24h=await spend.credits_last_24_hours(session, now), crustdata_fill_on=settings.crustdata_fill_on, crustdata_daily_cap=settings.crustdata_daily_cap, crustdata_credits_24h=await spend.credits_last_24_hours(session, now, "crustdata"), prospeo_fill_on=settings.prospeo_fill_on, prospeo_credits_24h=await spend.credits_last_24_hours(session, now, "prospeo"), records_last_hour=await guards.records_since(session, now - _td(hours=1)), serving=await providers.availability(session, now),
         provider_alerts_on=levels["on"], moltsets_low_at=levels["moltsets_low_at"], exa_low_at=levels["exa_low_at"], no_success_runs=levels["no_success_runs"], exa_credits_left=await alerts.exa_credits(session, now, 24 * 365),
     )  # fmt: skip
 
@@ -118,7 +121,7 @@ async def get_enrichment_settings(session: DbSession, actor: CurrentActor) -> En
 @router.put("/settings", response_model=EnrichmentSettings)
 async def put_enrichment_settings(body: EnrichmentSettingsChange, session: DbSession, actor: CurrentActor) -> EnrichmentSettings:
     _admin(actor)
-    await providers.save_settings(session, body.order.model_dump(), body.phone_token_floor, body.records_per_hour, body.alert_emails, actor.user_id, utc_now_naive(), tokens_stale_hours=body.tokens_stale_hours, tokens_now=body.phone_tokens_now, apollo_fill_on=body.apollo_fill_on, apollo_daily_alert=body.apollo_daily_alert, crustdata_fill_on=body.crustdata_fill_on, crustdata_daily_cap=body.crustdata_daily_cap, alerts={alerts.ON_KEY: body.provider_alerts_on, alerts.MOLTSETS_LOW_KEY: body.moltsets_low_at, alerts.EXA_LOW_KEY: body.exa_low_at, alerts.RUNS_KEY: body.no_success_runs})
+    await providers.save_settings(session, body.order.model_dump(), body.phone_token_floor, body.records_per_hour, body.alert_emails, actor.user_id, utc_now_naive(), tokens_stale_hours=body.tokens_stale_hours, tokens_now=body.phone_tokens_now, apollo_fill_on=body.apollo_fill_on, apollo_daily_alert=body.apollo_daily_alert, crustdata_fill_on=body.crustdata_fill_on, crustdata_daily_cap=body.crustdata_daily_cap, prospeo_fill_on=body.prospeo_fill_on, alerts={alerts.ON_KEY: body.provider_alerts_on, alerts.MOLTSETS_LOW_KEY: body.moltsets_low_at, alerts.EXA_LOW_KEY: body.exa_low_at, alerts.RUNS_KEY: body.no_success_runs})
     await session.commit()
     return await _view(session)
 
@@ -169,3 +172,33 @@ async def get_crustdata_balance(session: DbSession, actor: CurrentActor) -> Crus
     left = account.get("credits") if isinstance(account, dict) else None
     ok = isinstance(left, int | float) and not isinstance(left, bool)
     return CrustdataBalance(connected=True, credits_left=float(left) if ok else None, message=None if ok else "Crustdata didn't say how many credits are left.", used_24h=used)
+
+
+class ProspeoBalance(BaseModel):
+    connected: bool = Field(description="A Prospeo API key is saved (Settings > Integrations).")
+    credits_left: int | None = Field(description="What Prospeo says the account has left (a free call), None when it couldn't be read.")
+    plan: str | None = Field(description="The Prospeo plan, as Prospeo names it.")
+    message: str | None = Field(description="Why the balance couldn't be read, in plain words. Never the key or Prospeo's own text.")
+    used_24h: int = Field(description="Credits the CRM logged against Prospeo in the last 24 hours.")
+
+
+@router.get("/prospeo-balance", response_model=ProspeoBalance)
+async def get_prospeo_balance(session: DbSession, actor: CurrentActor) -> ProspeoBalance:
+    """The Prospeo credits left, read live with the saved key (free), beside what the CRM logged. Admins only."""
+    from gtm.integrations.prospeo import ProspeoClient, ProspeoError
+    from gtm.modules.enrichment import prospeo_fill
+
+    _admin(actor)
+    used = await spend.credits_last_24_hours(session, utc_now_naive(), "prospeo")
+    key = await prospeo_fill.saved_key(session)
+    if not key:
+        return ProspeoBalance(connected=False, credits_left=None, plan=None, message="No Prospeo API key is saved yet (Settings, Integrations).", used_24h=used)
+    try:
+        account = ((await ProspeoClient(key).account()).data or {}).get("response") or {}
+    except ProspeoError as error:
+        return ProspeoBalance(connected=True, credits_left=None, plan=None, message=str(error), used_24h=used)
+    left = account.get("remaining_credits")
+    ok = isinstance(left, int) and not isinstance(left, bool)
+    plan = str(account.get("current_plan") or "")[:40] or None
+    return ProspeoBalance(connected=True, credits_left=left if ok else None, plan=plan, message=None if ok else "Prospeo didn't say how many credits are left.", used_24h=used)
+

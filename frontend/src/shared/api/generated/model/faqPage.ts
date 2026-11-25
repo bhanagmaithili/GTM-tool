@@ -5,12 +5,14 @@
  * OpenAPI spec version: 2
  */
 import type { FaqRead } from './faqRead';
+import type { IgnoredRead } from './ignoredRead';
 import type { FaqPageLastChecked } from './faqPageLastChecked';
 import type { SuggestionRead } from './suggestionRead';
 
 export interface FaqPage {
   can_edit: boolean;
   faqs: FaqRead[];
+  ignored?: IgnoredRead[];
   last_checked?: FaqPageLastChecked;
   suggestions: SuggestionRead[];
 }

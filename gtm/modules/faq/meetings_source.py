@@ -100,7 +100,7 @@ async def read(session: AsyncSession, now: datetime) -> Reading:
     for row in todo:
         body = notes.get(row.id) or ""
         turns, cut = turns_of(body), is_cut(body)
-        partner = by_id.get(twin.get(row.id)) if row.id in twin else row if row.external_source == "tldv" else None
+        partner = by_id.get(twin.get(row.id)) if row.id in twin else by_id.get(row.id) if row.external_source == "tldv" else None  # by_id rows carry research_data; the allowed row does not (a recording with no calendar twin crashed the whole read)
         recording = partner.research_data.get("tldv") if partner is not None and isinstance(partner.research_data, dict) else None
         spoken = segment_turns(recording)
         from_tldv = bool(spoken) and (not turns or cut or len(spoken) > len(turns))

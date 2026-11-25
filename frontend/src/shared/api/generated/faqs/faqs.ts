@@ -671,6 +671,77 @@ export const useMergeSuggestion = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Puts an ignored suggestion back in Suggestions.
+ * @summary Restore Suggestion
+ */
+export const getRestoreSuggestionUrl = (suggestionId: string,) => {
+
+
+  
+
+  return `/api/v2/faqs/suggestions/${suggestionId}/restore`
+}
+
+export const restoreSuggestion = async (suggestionId: string, options?: RequestInit): Promise<FaqPage> => {
+  
+  return apiFetch<FaqPage>(getRestoreSuggestionUrl(suggestionId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRestoreSuggestionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreSuggestion>>, TError,{suggestionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreSuggestion>>, TError,{suggestionId: string}, TContext> => {
+
+const mutationKey = ['restoreSuggestion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreSuggestion>>, {suggestionId: string}> = (props) => {
+          const {suggestionId} = props ?? {};
+
+          return  restoreSuggestion(suggestionId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreSuggestionMutationResult = NonNullable<Awaited<ReturnType<typeof restoreSuggestion>>>
+    
+    export type RestoreSuggestionMutationError = HTTPValidationError
+
+    /**
+ * @summary Restore Suggestion
+ */
+export const useRestoreSuggestion = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreSuggestion>>, TError,{suggestionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreSuggestion>>,
+        TError,
+        {suggestionId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRestoreSuggestionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Archived, not deleted: it stops going to agents.
  * @summary Archive Faq
  */

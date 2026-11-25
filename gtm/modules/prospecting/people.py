@@ -189,6 +189,12 @@ async def run_prospect_enrichment(sessions: SessionFactory, run_id: uuid.UUID, s
 
                 if left := await crustdata_fill.still_blank(session, prospect.id, set(blank)):
                     updated = [*updated, *await crustdata_fill.crustdata_fill(session, prospect.id, left, now, by=run.requested_by_id, reason=reason, force=not bulk)]
+            if settings.prospeo_fill_on and not holding:
+                # The fourth step for a click answered at once: what Apollo and Crustdata left blank goes to Prospeo.
+                from gtm.modules.enrichment import prospeo_fill
+
+                if left := await prospeo_fill.still_blank(session, prospect.id, set(blank) & {"phone"}):  # only a mobile is asked of Prospeo
+                    updated = [*updated, *await prospeo_fill.prospeo_fill(session, prospect.id, left, now, by=run.requested_by_id, reason=reason, force=not bulk)]
             run.fields_updated = updated
             if holding:
                 await session.commit()

@@ -3,14 +3,16 @@ import { CircleHelp, Plus } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import type { FaqIn, FaqPage, FaqRead } from "@/shared/api/generated/model";
+import type { FaqHistoryRead, FaqIn, FaqPage, FaqRead } from "@/shared/api/generated/model";
 import { addFaq, archiveFaq, editFaq, getGetFaqsQueryKey, useGetFaqs } from "@/shared/api/generated/faqs/faqs";
 import { isApiError } from "@/shared/api/http";
+import { formatShortDay } from "@/shared/lib/format";
 import { Button, ErrorState, Skeleton, toast } from "@/shared/ui";
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { FaqForm, WHERE_LABELS } from "./FaqForm";
 import { sourceNote } from "./faqCheck";
+import { IgnoredTab } from "./IgnoredTab";
 import { SuggestionsTab } from "./SuggestionsTab";
 
 /** When the daily step that finds suggestions last ran and what it found, so "why nothing new?" is answered here. */
@@ -28,6 +30,13 @@ function CheckedNote({ view }: { view: FaqPage }) {
   );
 }
 
+/** How it got in: where it came from as a kind and a date, when it was suggested, and when it was accepted or merged and by whom. Added by hand has only the last. */
+const historyNote = (entry: FaqHistoryRead) => {
+  const how = entry.how === "merged" ? "Merged" : entry.how === "added" ? "Added" : "Accepted";
+  const when = `${how}${entry.decided_at ? ` ${formatShortDay(entry.decided_at)}` : ""}${entry.by ? ` by ${entry.by}` : ""}`;
+  return entry.how === "added" ? `${entry.kind}. ${when}.` : `Source: ${entry.kind}${entry.source_at ? `, ${formatShortDay(entry.source_at)}` : ""}. ${entry.suggested_at ? `Suggested ${formatShortDay(entry.suggested_at)}. ` : ""}${when}.`;
+};
+
 const EMPTY: FaqIn = { question: "", answer: "", product_area: "", motion: "", persona: "", workspace: "sales", reviewed: false };
 const asInput = (faq: FaqRead): FaqIn => ({ question: faq.question, answer: faq.answer, product_area: faq.product_area ?? "", motion: faq.motion ?? "", persona: faq.persona ?? "", workspace: faq.workspace, reviewed: false });
 
@@ -37,8 +46,8 @@ export function FaqsSection({ canEdit }: SectionProps) {
   const query = useGetFaqs();
   // The tab is in the address (?tab=suggestions), so a bell or My day item can open it and a reload keeps it.
   const [params, setParams] = useSearchParams();
-  const tab: "approved" | "suggestions" = params.get("tab") === "suggestions" ? "suggestions" : "approved";
-  const setTab = (next: "approved" | "suggestions") => setParams(next === "suggestions" ? { tab: next } : {}, { replace: true });
+  const tab: "approved" | "suggestions" | "ignored" = params.get("tab") === "suggestions" ? "suggestions" : params.get("tab") === "ignored" ? "ignored" : "approved";
+  const setTab = (next: "approved" | "suggestions" | "ignored") => setParams(next === "approved" ? {} : { tab: next }, { replace: true });
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   if (query.isLoading) return <Skeleton className="h-64" />;
@@ -69,8 +78,15 @@ export function FaqsSection({ canEdit }: SectionProps) {
             Suggestions ({pending})
           </Button>
         ) : null}
+        {editable ? (
+          <Button size="sm" role="tab" aria-selected={tab === "ignored"} variant={tab === "ignored" ? "primary" : "ghost"} onClick={() => setTab("ignored")}>
+            Ignored ({(view.ignored ?? []).length})
+          </Button>
+        ) : null}
       </div>
-      {tab === "suggestions" && editable ? (
+      {tab === "ignored" && editable ? (
+        <IgnoredTab view={view} busy={busy} run={run} />
+      ) : tab === "suggestions" && editable ? (
         <>
           <CheckedNote view={view} />
           <SuggestionsTab view={view} busy={busy} run={run} />
@@ -97,6 +113,11 @@ export function FaqsSection({ canEdit }: SectionProps) {
                     {[faq.product_area, faq.motion, faq.persona].filter(Boolean).join(" · ") || "No tags"} · {WHERE_LABELS[faq.workspace]} · used {faq.use_count} times
                     {faq.approved_by ? ` · approved by ${faq.approved_by}` : ""}
                   </p>
+                  {(faq.history ?? []).map((entry, index) => (
+                    <p key={index} className="mt-0.5 text-xs text-fg-muted" data-testid="faq-history">
+                      {historyNote(entry)}
+                    </p>
+                  ))}
                 </div>
                 {editable ? (
                   <div className="flex gap-2">

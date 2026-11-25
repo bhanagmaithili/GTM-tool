@@ -7,10 +7,11 @@ import { TrainingSection } from "@/features/settings/admin/TrainingSection";
 import TrainingLibraryPage from "./TrainingLibraryPage";
 import { PageHelp, TrainingBanner, WhatsNew } from "./TrainingPrompts";
 
-const api = vi.hoisted(() => ({ watchtower: undefined as unknown, home: null as unknown, report: null as unknown, run: vi.fn(), later: vi.fn(() => Promise.resolve()) }));
+const api = vi.hoisted(() => ({ paused: false, watchtower: undefined as unknown, home: null as unknown, report: null as unknown, run: vi.fn(), later: vi.fn(() => Promise.resolve()) }));
 
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: api.watchtower }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock("./pause", () => ({ get RELEASE_NOTES_PAUSED() { return api.paused; } }));
 vi.mock("./TrainingProvider", () => ({ useTraining: () => ({ active: false, starting: false, run: api.run }) }));
 vi.mock("@/shared/api/generated/training/training", () => ({
   useGetTraining: () => ({ data: api.home, isLoading: false, error: null }),
@@ -89,6 +90,20 @@ describe("the training library", () => {
 });
 
 describe("the prompts", () => {
+  it("shows no release note while What's new is paused, and still shows the Watchtower update", () => {
+    api.paused = true;
+    window.sessionStorage.clear();
+    show(<WhatsNew />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    api.watchtower = { update_required: true, min_version: "0.3.3", version: "0.3.0", download_url: "https://drive.google.com/uc?export=download&id=file1" };
+    window.sessionStorage.clear();
+    show(<WhatsNew />);
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: /Download Watchtower/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Your drafts/)).not.toBeInTheDocument();
+    api.watchtower = undefined;
+    api.paused = false;
+  });
+
   it("reads a note once in What's new when an admin who's also Annie has the same text under each", () => {
     const same = "Partner pipeline filters: pick several and any one matches.";
     api.home = { ...HOME, personas: ["admin", "annie"], whats_new: [{ ...RELEASE, notes: { admin: same, annie: same } }] };

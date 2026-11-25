@@ -71,10 +71,12 @@ async def _async_send_us_pod_call_report(
     from app.services.us_pod_call_report import (
         WEEKDAY_TO_KEY,
         _resolve_report_recipients,
+        combined_recipients,
         current_report_local_date,
         default_report_date,
         is_production_environment,
         load_sales_report_settings,
+        merges_india,
         scheduled_report_type,
         send_us_pod_call_report_email,
     )
@@ -120,6 +122,12 @@ async def _async_send_us_pod_call_report(
 
         if not report_settings["enabled"]:
             return {"status": "skipped", "reason": "disabled"}
+
+        if config_key == "india_sales_report":
+            # While the US pod's email carries the India section (Settings → Reports), the India pod sends nothing of its own: one email, on the US timings.
+            us_settings = await load_sales_report_settings(session, key="sales_report")
+            if await merges_india(session, us_settings):
+                return {"status": "skipped", "reason": "included_in_us_report"}
 
         send_tz = ZoneInfo(report_settings["send_timezone"])
         local_now = now.astimezone(send_tz)
@@ -191,6 +199,8 @@ async def _async_send_us_pod_call_report(
         # non-prod allowlist anywhere else — the same resolution an unattended
         # send has always used, never the real list outside production.
         intended, _blocked = _resolve_report_recipients(None, report_settings)
+        if config_key == "sales_report" and await merges_india(session, report_settings):
+            intended = await combined_recipients(session, report_settings)  # both pods' lists, each person once
 
         per_type_results: list[dict] = []
         for rtype in types_to_send:

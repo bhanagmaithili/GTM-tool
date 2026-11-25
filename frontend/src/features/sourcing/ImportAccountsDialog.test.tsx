@@ -62,4 +62,24 @@ describe("Import accounts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     expect(await screen.findByText(/Showing the first 200 of 450 rows/)).toBeTruthy();
   });
+
+  it("tells people the AE and SDR columns exist, and shows who each row will go to and why one was left out", async () => {
+    api.preview.mockResolvedValue(
+      preview({
+        will_import: 2,
+        with_owners: 1,
+        lines: [
+          { row: 1, company: "Newco", domain: "newco.com", outcome: "new", ae: "Ada AE", sdr: "Sam SDR" },
+          { row: 2, company: "Oldco", domain: "oldco.com", outcome: "new", ae: "", sdr: "", note: "Imported without AE (AE: nobody@beacon.li isn't a user here)." },
+        ],
+      }),
+    );
+    open();
+    expect(screen.getByText(/optionally AE and SDR/)).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText(/Company,Domain,AE,SDR/), { target: { value: "Company,Domain,AE,SDR\nNewco,newco.com,ada@beacon.li,sam@beacon.li" } });
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText("AE Ada AE · SDR Sam SDR")).toBeTruthy();
+    expect(screen.getByText(/1 with an AE or SDR from the file/)).toBeTruthy();
+    expect(screen.getByText(/Imported without AE \(AE: nobody@beacon.li isn't a user here\)/)).toBeTruthy();
+  });
 });

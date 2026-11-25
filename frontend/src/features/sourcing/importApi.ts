@@ -9,6 +9,9 @@ export interface SourcingImportLine {
   outcome: ImportOutcome;
   note?: string | null;
   matched_name?: string | null;
+  /** The AE and SDR the row will go to by name, empty when none was given or the one given can't be used (the note says why). */
+  ae?: string;
+  sdr?: string;
 }
 export interface SourcingImportPreview {
   rows: number;
@@ -23,6 +26,8 @@ export interface SourcingImportPreview {
   duplicates_in_list: number;
   empty: number;
   queue: string;
+  /** Rows that will go in with an AE or an SDR from the file. */
+  with_owners?: number;
   lines: SourcingImportLine[];
 }
 export interface SourcingImportDone {

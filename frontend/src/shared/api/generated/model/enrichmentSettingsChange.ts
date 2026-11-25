@@ -13,6 +13,7 @@ import type { EnrichmentSettingsChangeMoltsetsLowAt } from './enrichmentSettings
 import type { EnrichmentSettingsChangeNoSuccessRuns } from './enrichmentSettingsChangeNoSuccessRuns';
 import type { ProviderOrder } from './providerOrder';
 import type { EnrichmentSettingsChangePhoneTokensNow } from './enrichmentSettingsChangePhoneTokensNow';
+import type { EnrichmentSettingsChangeProspeoFillOn } from './enrichmentSettingsChangeProspeoFillOn';
 import type { EnrichmentSettingsChangeProviderAlertsOn } from './enrichmentSettingsChangeProviderAlertsOn';
 import type { EnrichmentSettingsChangeTokensStaleHours } from './enrichmentSettingsChangeTokensStaleHours';
 
@@ -37,6 +38,8 @@ export interface EnrichmentSettingsChange {
   phone_token_floor: number;
   /** The count MoltSets shows now; it stands until Studio reports a newer one. */
   phone_tokens_now?: EnrichmentSettingsChangePhoneTokensNow;
+  /** Turn the Prospeo fourth step on or off. Left out, it stays as it is. */
+  prospeo_fill_on?: EnrichmentSettingsChangeProspeoFillOn;
   /** Turn the low-balance and no-success heads-ups on or off. Left out, it stays as it is. */
   provider_alerts_on?: EnrichmentSettingsChangeProviderAlertsOn;
   /** @minimum 1 */

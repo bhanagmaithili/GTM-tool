@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { FaqIn, FaqPage, SuggestionRead } from "@/shared/api/generated/model";
 import { acceptSuggestion, dismissSuggestion, mergeSuggestion } from "@/shared/api/generated/faqs/faqs";
+import { formatShortDay } from "@/shared/lib/format";
 import { Button, Field, Select, Textarea } from "@/shared/ui";
 import { SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { FaqForm } from "./FaqForm";
@@ -10,12 +11,12 @@ type Run = (task: () => Promise<FaqPage>, done: string) => Promise<void>;
 
 const asInput = (item: SuggestionRead): FaqIn => ({ question: item.question, answer: item.proposed_answer ?? "", product_area: "", motion: "", persona: "", workspace: item.workspace, reviewed: false });
 
-/** Where the CRM found it: a client meeting, an email reply, or Zippy (which says who asked). */
-const SOURCES: Record<string, string> = { meeting: "meeting", single_call: "meeting, asked in one call only", email_partner: "email", meeting_partner: "meeting", single_call_partner: "meeting, asked in one call only", email_mixed: "email", meeting_mixed: "meeting", single_call_mixed: "meeting, asked in one call only" };
-const sourceOf = (item: SuggestionRead) => {
-  const via = item.added_via;
-  const what = via ? SOURCES[via] : "email";
-  return what ? `Source: ${what}${via?.endsWith("_partner") ? " (Partnerships)" : via?.endsWith("_mixed") ? " (Sales and Partnerships)" : ""}.` : "";
+/** Where it came from as a kind and a date, "Email reply, 12 Nov", and when it was suggested: never a company or a person's name. */
+const sourceOf = (item: { kind?: string; source_at?: string | null; created_at: string; added_via?: string | null }) => {
+  const via = item.added_via ?? "";
+  const side = via.endsWith("_partner") ? " (Partnerships)" : via.endsWith("_mixed") ? " (Sales and Partnerships)" : "";
+  const once = via.startsWith("single_call") ? " Asked in one call only." : "";
+  return `Source: ${item.kind ?? "Email reply"}${item.source_at ? `, ${formatShortDay(item.source_at)}` : ""}${side}. Suggested ${formatShortDay(item.created_at)}.${once}`;
 };
 
 function One({ item, view, busy, run }: { item: SuggestionRead; view: FaqPage; busy: boolean; run: Run }) {
@@ -78,7 +79,7 @@ function One({ item, view, busy, run }: { item: SuggestionRead; view: FaqPage; b
           ) : null}
           <Button size="sm" variant="ghost" onClick={() => setMode("edit")}>{risky ? "Check and accept" : "Edit then accept"}</Button>
           {view.faqs.length ? <Button size="sm" variant="ghost" onClick={() => setMode("merge")}>Merge into an FAQ</Button> : null}
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => dismissSuggestion(item.id), "Rejected. It won't be suggested again.")}>Reject for good</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => dismissSuggestion(item.id), "Ignored. It's on the Ignored tab, and won't be suggested again.")}>Ignore</Button>
         </div>
       ) : null}
     </div>

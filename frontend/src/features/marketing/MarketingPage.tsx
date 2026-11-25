@@ -37,8 +37,13 @@ export function MarketingPage() {
   const { range, setRange } = useMarketingRange();
   const refresh = useRefreshMarketing();
   const summary = useGetMarketingSummary({ days: range.days }, { query: { placeholderData: keepPreviousData } });
-  const inbox = useGetLeadInbox({ status: "pending", limit: 1 }, { query: { staleTime: 60_000 } }).data;
-  const waiting = inbox?.counts?.pending ?? 0;
+  // What's waiting is what the inbox's New tab shows: the Sales queue and the Unclear one, not Partnership leads (they wait in the Partnerships inbox) and not tests.
+  const inbox = useGetLeadInbox({ side: "sales", tab: "new", limit: 1 }, { query: { staleTime: 60_000 } }).data;
+  const unclear = useGetLeadInbox({ side: "unclear", tab: "new", limit: 1 }, { query: { staleTime: 60_000 } }).data?.tab_counts?.new ?? 0;
+  const inSales = inbox?.tab_counts?.new ?? 0;
+  const waiting = inSales + unclear;
+  // The inbox opens on its Sales queue, so when only Unclear has leads Review opens that one.
+  const review = !inSales && unclear ? `${links.inbound}?side=unclear` : links.inbound;
   // One lead typed in by hand, for whoever the server lets work the lead inbox; it runs as Sales, so nothing is tagged Marketing.
   const addsLead = Boolean(inbox?.can_approve) && !me?.view_only;
   // A lead approver hands unassigned leads to an SDR from the Hand-off list too; the server lets approvers do this for Marketing Inbound accounts only.
@@ -63,7 +68,7 @@ export function MarketingPage() {
           <>
             <Segmented label="Range" options={RANGES.map(({ value, label }) => ({ value, label }))} value={range.value} onChange={setRange} />
             <Button asChild size="sm" variant="ghost">
-              <Link to={links.inbound}>
+              <Link to={review}>
                 <Inbox /> Lead inbox {waiting ? <span className="rounded-full bg-brand-soft px-1.5 text-xs text-fg tabular-nums">{waiting}</span> : null}
               </Link>
             </Button>
@@ -78,7 +83,7 @@ export function MarketingPage() {
       <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
         {waiting ? (
           <Link
-            to={links.inbound}
+            to={review}
             className="flex items-center gap-2.5 rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-sm text-fg transition-colors duration-(--ui-duration-fast) motion-rise hover:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {/* The beacon: leads are waiting right now. */}

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PhoneCall } from "lucide-react";
 import { useState } from "react";
 
-import { getEnrichmentSettings, getGetEnrichmentSettingsQueryKey, putEnrichmentSettings, useGetCrustdataBalance, useGetEnrichmentSettings, useGetProviderSpend } from "@/shared/api/generated/enrichment/enrichment";
+import { getEnrichmentSettings, getGetEnrichmentSettingsQueryKey, putEnrichmentSettings, useGetCrustdataBalance, useGetEnrichmentSettings, useGetProspeoBalance, useGetProviderSpend } from "@/shared/api/generated/enrichment/enrichment";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber, formatStoredTime } from "@/shared/lib/format";
 import { Field, Input, Select, Skeleton, Switch, toast } from "@/shared/ui";
@@ -27,7 +27,8 @@ export function ProviderSpendCard() {
   const settings = useGetEnrichmentSettings({ query: { staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true } });
   const spend = useGetProviderSpend({ days: 30 });
   const balance = useGetCrustdataBalance({ query: { staleTime: 60_000 } });
-  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; apollo_daily_alert?: string; crustdata_fill_on?: boolean; crustdata_daily_cap?: string; provider_alerts_on?: boolean; moltsets_low_at?: string; exa_low_at?: string; no_success_runs?: string; order?: Record<string, string> }>({});
+  const prospeoBalance = useGetProspeoBalance({ query: { staleTime: 60_000 } });
+  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; apollo_daily_alert?: string; crustdata_fill_on?: boolean; crustdata_daily_cap?: string; prospeo_fill_on?: boolean; provider_alerts_on?: boolean; moltsets_low_at?: string; exa_low_at?: string; no_success_runs?: string; order?: Record<string, string> }>({});
   const [busy, setBusy] = useState(false);
   if (settings.isLoading) return <Skeleton className="h-48" />;
   const view = settings.data;
@@ -48,6 +49,7 @@ export function ProviderSpendCard() {
         apollo_daily_alert: edits.apollo_daily_alert === undefined || edits.apollo_daily_alert === "" ? undefined : Number(edits.apollo_daily_alert),
         crustdata_fill_on: edits.crustdata_fill_on,
         crustdata_daily_cap: edits.crustdata_daily_cap === undefined || edits.crustdata_daily_cap === "" ? undefined : Number(edits.crustdata_daily_cap),
+        prospeo_fill_on: edits.prospeo_fill_on,
         // Same rule as the Apollo switch: only what this person changed is sent.
         provider_alerts_on: edits.provider_alerts_on,
         moltsets_low_at: edits.moltsets_low_at === undefined || edits.moltsets_low_at === "" ? undefined : Number(edits.moltsets_low_at),
@@ -77,13 +79,14 @@ export function ProviderSpendCard() {
   const fillOn = edits.apollo_fill_on ?? view.apollo_fill_on;
   const alertsOn = edits.provider_alerts_on ?? view.provider_alerts_on;
   const crustdataOn = edits.crustdata_fill_on ?? view.crustdata_fill_on;
+  const prospeoOn = edits.prospeo_fill_on ?? view.prospeo_fill_on;
   const totals = Object.entries(spend.data?.totals ?? {});
   return (
     <SettingsCard
       tour="provider-spend"
       title="Contact data providers"
       icon={<PhoneCall aria-hidden className="size-4 text-fg-muted" />}
-      description="MoltSets (the Studio agents) is asked first. When it has no data, errors, or can't serve a field, Apollo fills what is still blank, then Crustdata (when switched on), and the people named below are told. Apollo has no limit; Crustdata has a daily cap you set; what each spends is shown here."
+      description="MoltSets (the Studio agents) is asked first. When it has no data, errors, or can't serve a field, Apollo fills what is still blank, then Crustdata and then Prospeo (each when switched on), and the people named below are told. Apollo has no limit; Crustdata has a daily cap you set; what each spends is shown here."
       save={{ dirty, saving: busy, onSave: () => void save(), onDiscard: () => setEdits({}) }}
     >
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-sm md:grid-cols-4">
@@ -135,6 +138,31 @@ export function ProviderSpendCard() {
           <div className="text-sm" data-testid="crustdata-balance">
             <p className="text-xs text-fg-muted">Credits left at Crustdata</p>
             <p className="text-fg tabular-nums">{balance.isLoading ? "Reading…" : balance.data?.credits_left == null ? (balance.data?.message ?? "Unknown") : formatNumber(balance.data.credits_left)}</p>
+          </div>
+        </div>
+      </div>
+      <div className="border-t border-line-subtle px-4 py-3">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0 text-sm">
+            <p className="text-fg">
+              Prospeo looks for a mobile number that MoltSets, Apollo and Crustdata left blank:{" "}
+              <strong data-testid="prospeo-fill-state" className={prospeoOn ? "text-success" : "text-fg-muted"}>
+                {prospeoOn ? "ON" : "OFF"}
+              </strong>
+              {edits.prospeo_fill_on !== undefined ? " (not saved yet)" : ""}
+            </p>
+            <p className="text-xs text-fg-muted">The fourth and last source, for mobile numbers only: 10 credits for each mobile found (the email that comes with it is kept when the person has none). There is no cap. Off: nothing is sent to Prospeo. It only looks at the people of new runs, never at contacts that are already blank, and never overwrites what a person typed. The API key is saved on Settings, Integrations.</p>
+          </div>
+          <Switch label="Prospeo fills after the others" checked={prospeoOn} onChange={(on) => setEdits((current) => ({ ...current, prospeo_fill_on: on }))} />
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="text-sm" data-testid="prospeo-used">
+            <p className="text-xs text-fg-muted">Used in the last 24 hours</p>
+            <p className="text-fg tabular-nums">{formatNumber(view.prospeo_credits_24h)} credits</p>
+          </div>
+          <div className="text-sm" data-testid="prospeo-balance">
+            <p className="text-xs text-fg-muted">Credits left at Prospeo{prospeoBalance.data?.plan ? ` (${prospeoBalance.data.plan.toLowerCase()} plan)` : ""}</p>
+            <p className="text-fg tabular-nums">{prospeoBalance.isLoading ? "Reading…" : prospeoBalance.data?.credits_left == null ? (prospeoBalance.data?.message ?? "Unknown") : formatNumber(prospeoBalance.data.credits_left)}</p>
           </div>
         </div>
       </div>

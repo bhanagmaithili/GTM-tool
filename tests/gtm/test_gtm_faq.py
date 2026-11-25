@@ -84,7 +84,7 @@ async def test_the_agent_reporting_what_it_used_is_counted_and_a_gap_is_kept(db_
 
 
 async def seed_suggestion(db_session, **fields):
-    row = FaqSuggestionRecord(id=uuid.uuid4(), question=ASK, rep_answer=ANSWER, answers=[ANSWER], review_for=[], question_key=words.key_of(ASK), asked_count=2, status="pending", workspace="sales", created_at=now(), **fields)
+    row = FaqSuggestionRecord(id=uuid.uuid4(), question=ASK, rep_answer=ANSWER, answers=[ANSWER], review_for=[], question_key=words.key_of(ASK), asked_count=2, status="pending", workspace="sales", **{"created_at": now(), **fields})
     db_session.add(row)
     await db_session.flush()
     return row
@@ -103,7 +103,7 @@ async def test_accept_merge_and_reject_never_again(db_session):
     third = await seed_suggestion(db_session)
     await service.dismiss(db_session, admin, third.id, now())
     kept = await db_session.get(FaqSuggestionRecord, third.id)
-    assert kept.status == "dismissed" and kept.rep_answer is None and kept.question == "" and kept.question_key
+    assert kept.status == "dismissed" and kept.rep_answer == ANSWER and kept.question == ASK and kept.question_key  # ignored, not wiped: it stays on the Ignored tab (25 Nov 2026)
 
 
 async def test_a_risky_suggestion_cant_be_accepted_without_the_tick(db_session):

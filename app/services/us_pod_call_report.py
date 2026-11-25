@@ -66,7 +66,6 @@ INDIA_POD_REPS = [
 INDIA_POD_REPORT_RECIPIENTS = [
     "annie@beacon.li",
     "dyuthith@beacon.li",
-    "yash@beacon.li",
     "bhavya@beacon.li",
     "sandeep@beacon.li",
     "rakesh@beacon.li",  # boss
@@ -199,6 +198,9 @@ def normalize_sales_report_settings(value: dict | None, defaults: dict | None = 
         # Mon-Fri summary on Friday morning. Set false to keep the old
         # one-email-per-day behavior.
         "weekly_day_also_sends_daily": bool(merged.get("weekly_day_also_sends_daily", True)),
+        # US block only: when true, the US pod's email also carries an India Pod section (same sales day, US timings, both recipient lists) and the India pod's own
+        # scheduled send is paused. Off by default; turning it off brings the India pod's own email back.
+        "include_india": bool(merged.get("include_india", False)),
     }
 
 
@@ -608,6 +610,16 @@ def _deal_meeting_times(meetings, now: datetime) -> dict[UUID, datetime]:
     return times
 
 
+def meeting_after_call(call_at: datetime, email: str | None, meetings: list[Any]) -> datetime | None:
+    """The meeting a booked call most likely booked, when no deal is linked to the call: the first one on the account after the call that the prospect is invited to, else the first
+    one on the account after the call. ``meetings`` are the account's, ordered by time. Only reads: a night-shift booking often has its calendar meeting before it has its deal."""
+    after = [m for m in meetings if m.scheduled_at and m.scheduled_at >= call_at]
+    mine = (email or "").strip().lower()
+    invited = [m for m in after if mine and any(str((a or {}).get("email") or "").strip().lower() == mine for a in (m.attendees if isinstance(m.attendees, list) else []) if isinstance(a, dict))]
+    found = invited or after
+    return found[0].scheduled_at if found else None
+
+
 def _meeting_time_label(meeting_at: datetime, tz: ZoneInfo) -> str:
     """Meeting start in the report's label zone, with the zone named.
     Stored times are naive UTC and used to be printed as-is, unlabelled."""
@@ -669,6 +681,28 @@ async def _build_call_detail_rows(
             )
         ).all()
         meeting_by_deal = _deal_meeting_times(meetings, datetime.utcnow())
+    # A booked call with no deal behind it (or a deal with no meeting yet) used to show Pending although the meeting was on the calendar: look it up from the prospect and the account.
+    meeting_by_call: dict[UUID, datetime] = {}
+    unmatched = [c for c in candidates if c["is_meeting_booked"] and c["contact_id"] and not meeting_by_deal.get(c["deal_id"])]
+    if unmatched:
+        from gtm.modules.meetings.work import hidden_ids
+
+        wanted = {contacts_by_id[c["contact_id"]].company_id for c in unmatched if c["contact_id"] in contacts_by_id and contacts_by_id[c["contact_id"]].company_id}
+        by_company: dict[UUID, list[Any]] = {}
+        if wanted:
+            for row in (
+                await session.execute(
+                    select(Meeting.company_id, Meeting.scheduled_at, Meeting.attendees)
+                    .where(Meeting.company_id.in_(wanted), Meeting.scheduled_at.is_not(None), Meeting.id.not_in(hidden_ids()))
+                    .order_by(Meeting.scheduled_at.asc())
+                )
+            ).all():
+                by_company.setdefault(row.company_id, []).append(row)
+        for c in unmatched:
+            contact = contacts_by_id.get(c["contact_id"])
+            found = meeting_after_call(c["created_at"], contact.email if contact else None, by_company.get(contact.company_id, []) if contact and contact.company_id else [])
+            if found:
+                meeting_by_call[c["activity_id"]] = found
 
     close_date_by_deal: dict[UUID, date] = {}
     deals = (
@@ -685,7 +719,7 @@ async def _build_call_detail_rows(
         contact = contacts_by_id.get(candidate["contact_id"]) if candidate["contact_id"] else None
         company = companies_by_id.get(contact.company_id) if contact and contact.company_id else None
         deal_id = candidate["deal_id"] if candidate["deal_id"] else None
-        meeting_at = meeting_by_deal.get(deal_id) if deal_id else None
+        meeting_at = (meeting_by_deal.get(deal_id) if deal_id else None) or meeting_by_call.get(candidate["activity_id"])
         close_date = close_date_by_deal.get(deal_id) if deal_id else None
         if meeting_at:
             meeting_date_display = _meeting_time_label(meeting_at, label_tz)
@@ -1257,7 +1291,7 @@ def _render_report_text(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _render_report_html(report: dict[str, Any]) -> str:
+def _render_report_html(report: dict[str, Any], *, with_logic: bool = True) -> str:
     """Render the report as an HTML table.
 
     The plain-text version uses fixed-width column padding which Gmail's
@@ -1350,16 +1384,8 @@ def _render_report_html(report: dict[str, Any]) -> str:
     </div>
     """
 
-    return f"""
-    <h2 style="margin:0 0 6px 0;font-size:17px;font-weight:500;color:#1f2a37;">{html.escape(_report_title(report))}</h2>
-    <p style="margin:0 0 20px 0;color:#94a3b8;font-size:12px;">Reporting timezone: {html.escape(report['timezone'])}</p>
-    <div style="border:1px solid #e5e3dc;border-radius:14px;overflow:hidden;">
-    <table style="border-collapse:collapse;width:100%;background:#fff;">
-      <thead><tr style="background:#fafaf8;">{header_html}</tr></thead>
-      <tbody>{''.join(rows_html)}</tbody>
-    </table>
-    </div>
-    {call_details_html}
+    logic_html = (
+        f"""
     <h3 style="margin:24px 0 6px 0;font-size:13px;color:#475569;text-transform:uppercase;letter-spacing:0.04em;">Counting logic</h3>
     <ul style="margin:0;padding-left:20px;color:#475569;font-size:13px;line-height:1.6;">
       <li>Includes activities where type or medium is <code>call</code>.</li>
@@ -1370,7 +1396,53 @@ def _render_report_html(report: dict[str, Any]) -> str:
       <li><strong>Flags</strong>: per-rep exceptions to act on &mdash; &ldquo;0 calls logged&rdquo;, &ldquo;below 50% of working-day average&rdquo;, or &ldquo;many calls missing outcome&rdquo;. A dash (&mdash;) means no issues that day.</li>
       <li>Uses {html.escape(report['timezone'])} so the report matches the configured US pod business day.</li>
     </ul>
+    """
+    ) if with_logic else ""
+
+    return f"""
+    <h2 style="margin:0 0 6px 0;font-size:17px;font-weight:500;color:#1f2a37;">{html.escape(_report_title(report))}</h2>
+    <p style="margin:0 0 20px 0;color:#94a3b8;font-size:12px;">Reporting timezone: {html.escape(report['timezone'])}</p>
+    <div style="border:1px solid #e5e3dc;border-radius:14px;overflow:hidden;">
+    <table style="border-collapse:collapse;width:100%;background:#fff;">
+      <thead><tr style="background:#fafaf8;">{header_html}</tr></thead>
+      <tbody>{''.join(rows_html)}</tbody>
+    </table>
+    </div>
+    {call_details_html}
+    {logic_html}
     """.strip()
+
+
+async def merges_india(session: AsyncSession, report_settings: dict[str, Any]) -> bool:
+    """True when the US pod's email also carries the India Pod section: the switch is on and the US pod is on the classic report (the rebuilt report has no India section)."""
+    if not report_settings.get("include_india"):
+        return False
+    from gtm.modules.reports import settings as rebuilt_settings
+
+    return rebuilt_settings.engine_of(await rebuilt_settings.record(session), "us")[0] != "new"
+
+
+async def combined_recipients(session: AsyncSession, us_settings: dict[str, Any]) -> list[str]:
+    """Who the one email goes to: the US pod's list and the India pod's list together, each person once, in production; the non-production allowlists anywhere else."""
+    india_settings = await load_sales_report_settings(session, key="india_sales_report", defaults=INDIA_DEFAULT_SALES_REPORT_SETTINGS)
+    both = [*_resolve_report_recipients(None, us_settings)[0], *_resolve_report_recipients(None, india_settings)[0]]
+    return list(dict.fromkeys(both))
+
+
+async def _add_india_section(
+    session: AsyncSession, report: dict[str, Any], config: dict[str, Any], *,
+    report_type: str, report_date: date | None, period_start: date | None, period_end: date | None,
+) -> None:  # fmt: skip
+    """The India pod's rows, for the same sales day as the US pod's (US timings), as a second section of the one email."""
+    india = await build_us_pod_period_call_report(
+        session, report_type=report_type, report_date=report_date, period_start=period_start, period_end=period_end, report_settings=config, reps=INDIA_POD_REPS,
+    )  # fmt: skip
+    india["pod_label"] = "India Pod"
+    report["subject"] = _report_subject({**report, "pod_label": "US & India Pod"})
+    report["body"] = f"{report['body']}\n\n{_render_report_text(india)}"
+    report["html_body"] = f'{report["html_body"]}<hr style="margin:32px 0;border:0;border-top:1px solid #e5e3dc;">{_render_report_html(india, with_logic=False)}'
+    report["sections"] = ["US Pod", "India Pod"]
+    report["india_rows"] = india["rows"]
 
 
 async def send_us_pod_call_report_email(
@@ -1413,6 +1485,11 @@ async def send_us_pod_call_report_email(
     ), config_key)  # fmt: skip
     if rebuilt is not None:
         report.update(subject=rebuilt.subject, body=rebuilt.text, html_body=rebuilt.html, engine="rebuilt")
+    elif config_key == "sales_report" and await merges_india(session, report_settings):
+        # One email for both pods (Rakesh, 25 Nov 2026): a US section and an India section, on the US sales day, to both lists.
+        await _add_india_section(session, report, report_settings, report_type=report_type, report_date=report_date, period_start=period_start, period_end=period_end)
+        if recipients is None:
+            recipients = await combined_recipients(session, report_settings)
     safe_recipients, blocked_recipients = _resolve_report_recipients(recipients, report_settings)
     report["recipients"] = safe_recipients
     if blocked_recipients:

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Response
 from sqlalchemy import select
 
 from gtm.modules.partner_accounts import routing as partner_routing
-from gtm.modules.sourcing import ignored, review
+from gtm.modules.sourcing import ignored, import_owners, review
 from gtm.modules.sourcing.ignored_schemas import IgnoredPage, UnignoreAccounts
 from gtm.modules.sourcing.models import CommentAudioRecord, ReviewCommentRecord, SourcingAccountRecord
 from gtm.modules.sourcing.schemas import AccountIds, CommentOnAccounts, IgnoreAccounts, ReviewResult, SkippedAccount
@@ -33,7 +33,10 @@ def result_of(outcome: review.Outcome) -> ReviewResult:
 @router.post("/queue/approve", response_model=ReviewResult)
 async def approve_sourced_accounts(body: AccountIds, session: DbSession, actor: CurrentActor) -> ReviewResult:
     """Move these to Account Backlog."""
-    return result_of(await review.approve(session, actor.user_id, allowed_sections(actor), body.ids, utc_now_naive()))
+    now = utc_now_naive()
+    outcome = await review.approve(session, actor.user_id, allowed_sections(actor), body.ids, now)
+    await import_owners.apply(session, actor, allowed_sections(actor), body.ids, now)  # an imported row goes to the AE its file named
+    return result_of(outcome)
 
 
 @router.post("/queue/route-to-partnerships", response_model=ReviewResult)

@@ -153,3 +153,29 @@ class BulkPartnerChange(BaseModel):
 class BulkPartnerResult(BaseModel):
     changed: int
     failed: list[str] = Field(default_factory=list, description="Accounts that couldn't take the change, with why.")
+
+
+class NewPartnerAccount(BaseModel):
+    """A partner account added by hand: the company (found by its domain, else made) and its Partnerships row. The tags must be on their lists."""
+
+    name: str = Field(min_length=1, max_length=200)
+    domain: str = Field(min_length=3, max_length=200, description="The company's website domain, e.g. infosys.com. A company with this domain already in the CRM is used as is.")
+    ae_id: uuid.UUID = Field(description="The partner AE: someone who works in Partnerships.")
+    sdr_id: uuid.UUID | None = Field(None, description="The partner SDR; empty takes Settings' default SDR for partner accounts.")
+    partner_types: list[str] = Field(default_factory=list, max_length=10)
+    platforms: list[str] = Field(default_factory=list, max_length=20)
+    tier: str | None = None
+    motion: str | None = None
+    source: str | None = None
+
+
+class ImportRowRefused(BaseModel):
+    row: int = Field(description="The row's number in the file, counting the header as row 1.")
+    name: str
+    reason: str
+
+
+class PartnerImportResult(BaseModel):
+    created: int = Field(description="Partner accounts made (the company too, when the CRM had none with that domain).")
+    already: int = Field(description="Rows skipped because that company is already a partner account.")
+    refused: list[ImportRowRefused]

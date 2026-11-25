@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { FaqReadApprovedBy } from './faqReadApprovedBy';
+import type { FaqHistoryRead } from './faqHistoryRead';
 import type { FaqReadMotion } from './faqReadMotion';
 import type { FaqReadPersona } from './faqReadPersona';
 import type { FaqReadProductArea } from './faqReadProductArea';
@@ -13,6 +14,7 @@ import type { FaqReadWorkspace } from './faqReadWorkspace';
 export interface FaqRead {
   answer: string;
   approved_by: FaqReadApprovedBy;
+  history?: FaqHistoryRead[];
   id: string;
   motion: FaqReadMotion;
   persona: FaqReadPersona;

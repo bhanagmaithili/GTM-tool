@@ -26,6 +26,8 @@ export interface PodSchedule extends Schedule {
   report_label_timezone: string;
   weekly_report_day: string;
   skip_weekends: boolean;
+  /** US pod only: its email also carries the India pod's section, on the US sales day, to both lists; the India pod's own email is paused. */
+  include_india?: boolean;
 }
 
 export type ReportKey = "us" | "india" | "digest" | "activity";

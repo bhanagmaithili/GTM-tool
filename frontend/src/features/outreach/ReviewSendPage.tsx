@@ -77,7 +77,8 @@ export default function ReviewSendPage() {
 
   const justConfirmed = useJustConfirmed(useMemo(() => onLinkedIn(data), [data]));
   const due = useDueFilters(data?.due_today); // narrows Due today; Start calling and Save & next follow what's showing
-  const workable = useMemo(() => workOrder(data ? { needs_you: data.needs_you, replies: data.replies, due_today: due.shown, overdue: data.overdue } : undefined), [data, due.shown]);
+  const overdue = useDueFilters(data?.overdue); // Overdue gets the same activity and time zone filters and Start calling
+  const workable = useMemo(() => workOrder(data ? { needs_you: data.needs_you, replies: data.replies, due_today: due.shown, overdue: overdue.shown } : undefined), [data, due.shown, overdue.shown]);
   const cards = useMemo(() => new Map(workable.map((card) => [card.id, card])), [workable]);
   // A card that's been dealt with leaves the page, and its tick goes with it.
   useEffect(() => {
@@ -261,8 +262,8 @@ export default function ReviewSendPage() {
             <Section id="review-due-today-section" title="Due today" count={data.due_today.length} shown={due.shown.length} tour="review-due-today" controls={due.controls} end={due.calls.length ? <Button size="sm" variant="primary" onClick={() => call(due.calls[0], true)}>{`Start calling (${due.calls.length})`}</Button> : null}>
               {due.shown.length ? due.shown.map((card, index) => row(card, false, `draft-row-${index}`)) : <li className="px-4 py-3 text-sm text-fg-muted">Nothing due today matches these filters.</li>}
             </Section>
-            <Section id="review-overdue-section" title="Overdue" count={data.overdue.length}>
-              {data.overdue.map((card) => row(card))}
+            <Section id="review-overdue-section" title="Overdue" count={data.overdue.length} shown={overdue.shown.length} controls={overdue.controls} end={overdue.calls.length ? <Button size="sm" variant="primary" onClick={() => call(overdue.calls[0], true)}>{`Start calling (${overdue.calls.length})`}</Button> : null}>
+              {overdue.shown.length ? overdue.shown.map((card) => row(card)) : <li className="px-4 py-3 text-sm text-fg-muted">Nothing overdue matches these filters.</li>}
             </Section>
             <Anchor id="review-finished"><FinishedCampaigns finished={data.finished} onChanged={refresh} /></Anchor>
             <Section id="review-approved-section" title="Approved" count={data.approved.length} hint="They can be cancelled until they go." tour="review-approved">

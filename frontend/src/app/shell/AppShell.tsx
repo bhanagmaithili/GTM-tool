@@ -22,6 +22,7 @@ import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
 import { Sidebar } from "./Sidebar";
 import { ViewAsChip } from "./ViewAs";
+import { FaqCheckPopup } from "@/features/faqcheck/FaqCheckPopup";
 import { PageHelp, TrainingBanner, WhatsNew } from "@/features/training/TrainingPrompts";
 import { TrainingProvider } from "@/features/training/TrainingProvider";
 
@@ -154,6 +155,7 @@ export default function AppShell() {
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <GiveFeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <WhatsNew />
+      <FaqCheckPopup />
     </ReachProvider>
     </ZippyProvider>
     </TrainingProvider>

@@ -13,6 +13,8 @@ Outcome = Literal["new", "near_duplicate", "returning", "existing", "already_que
 class SourcingImportRowIn(BaseModel):
     company: str = Field(default="", max_length=300)
     domain: str = Field(default="", max_length=300)
+    ae: str = Field(default="", max_length=320, description="The AE this company goes to once approved: a work email, or a full name. Left blank, it waits in the backlog as before.")
+    sdr: str = Field(default="", max_length=320, description="The SDR, the same way.")
 
 
 class SourcingImportAccountsIn(BaseModel):
@@ -32,6 +34,8 @@ class SourcingImportLine(BaseModel):
     outcome: Outcome
     note: str | None = None
     matched_name: str | None = Field(default=None, description="The account or queue row an existing or near-duplicate line matches.")
+    ae: str = Field(default="", description="The AE the row will go to, by name; empty when none was given or the one given could not be used (the note says why).")
+    sdr: str = Field(default="", description="The SDR the row will go to, by name; empty the same way.")
 
 
 class SourcingImportPreview(BaseModel):
@@ -47,6 +51,7 @@ class SourcingImportPreview(BaseModel):
     duplicates_in_list: int
     empty: int
     queue: str = Field(description="Whose queue they go to, in words.")
+    with_owners: int = Field(default=0, description="Rows that will go in with an AE or an SDR from the file.")
     lines: list[SourcingImportLine]
 
 

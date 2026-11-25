@@ -6,8 +6,18 @@
  */
 
 export interface SourcingImportRowIn {
+  /**
+   * The AE this company goes to once approved: a work email, or a full name. Left blank, it waits in the backlog as before.
+   * @maxLength 320
+   */
+  ae?: string;
   /** @maxLength 300 */
   company?: string;
   /** @maxLength 300 */
   domain?: string;
+  /**
+   * The SDR, the same way.
+   * @maxLength 320
+   */
+  sdr?: string;
 }

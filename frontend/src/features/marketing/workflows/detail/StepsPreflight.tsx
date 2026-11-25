@@ -6,6 +6,7 @@ type Row = { stage: string; label: string; agent?: string | null; kind: "real" |
 export function StepsPreflight({ channelId }: { channelId: string }) {
   const { view } = useChannelTemplate(channelId);
   const rows = ((view as { step_preflight?: Row[] } | undefined)?.step_preflight ?? []) as Row[];
+  const notes = ((view as { step_notes?: string[] } | undefined)?.step_notes ?? []) as string[];
   if (!rows.length) return null;
   return (
     <ul aria-label="Agents each stage would use" data-testid="steps-preflight" className="mt-3 flex flex-col gap-0.5 rounded-md border border-line-subtle p-2 text-xs">
@@ -14,6 +15,11 @@ export function StepsPreflight({ channelId }: { channelId: string }) {
         <li key={r.stage} className="flex flex-wrap items-center gap-2">
           <span className="w-16 text-fg-muted">{r.label}</span>
           {r.agent ? <span className="break-all font-medium">{r.agent}{r.kind === "stub" ? " (test stub)" : ""}</span> : <span className={r.kind === "none" ? "text-danger" : "text-fg-muted"}>{r.kind === "none" ? "No agent named: this stage would be refused" : "Done by hand"}</span>}
+        </li>
+      ))}
+      {notes.map((note) => (
+        <li key={note} className="text-warning" data-testid="steps-note">
+          {note}
         </li>
       ))}
     </ul>

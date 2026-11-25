@@ -38,6 +38,7 @@ RECHECK = timedelta(days=30)
 FILL_KEY = "apollo_fill_on"
 ALERT_KEY = "apollo_daily_alert"
 CRUSTDATA_FILL_KEY = "crustdata_fill_on"  # Crustdata asks for what MoltSets and Apollo left blank; off until an admin turns it on
+PROSPEO_FILL_KEY = "prospeo_fill_on"  # Prospeo, the fourth step: it asks for what MoltSets, Apollo and Crustdata left blank; off until an admin turns it on
 CRUSTDATA_CAP_KEY = "crustdata_daily_cap"  # credits in any rolling 24 hours before Crustdata stops asking; 0 = no cap
 BLOCK_PHONE, BLOCK_LOOKUP = timedelta(hours=6), timedelta(hours=1)
 _LIMIT_WORDS = ("token", "credit", "quota", "rate limit", "rate-limit", "too many requests", "429", "limit reached", "out of")
@@ -53,6 +54,7 @@ class Settings:
     apollo_fill_on: bool = False
     crustdata_fill_on: bool = False
     crustdata_daily_cap: int = 0
+    prospeo_fill_on: bool = False
     tokens_stale_hours: int = 24
     tokens_override: int | None = None
     tokens_override_at: datetime | None = None
@@ -84,7 +86,8 @@ async def load_settings(session: AsyncSession) -> Settings:
         order=order, phone_token_floor=row.phone_token_floor if row is not None else 10, records_per_hour=row.records_per_hour if row is not None else 1000,
         alert_emails=[str(email) for email in (row.alert_emails if row is not None and isinstance(row.alert_emails, list) else [])], blocked=dict(row.blocked or {}) if row is not None else {},
         apollo_fill_on=bool((row.blocked or {}).get(FILL_KEY)) if row is not None else False, crustdata_fill_on=bool((row.blocked or {}).get(CRUSTDATA_FILL_KEY)) if row is not None else False,
-        crustdata_daily_cap=_cap(row.blocked if row is not None else None), tokens_stale_hours=row.tokens_stale_hours if row is not None else 24, tokens_override=row.tokens_override if row is not None else None,
+        crustdata_daily_cap=_cap(row.blocked if row is not None else None),
+        prospeo_fill_on=bool((row.blocked or {}).get(PROSPEO_FILL_KEY)) if row is not None else False, tokens_stale_hours=row.tokens_stale_hours if row is not None else 24, tokens_override=row.tokens_override if row is not None else None,
         tokens_override_at=row.tokens_override_at if row is not None else None, tokens_override_by_id=row.tokens_override_by_id if row is not None else None,
     )  # fmt: skip
 
@@ -93,7 +96,7 @@ async def load_order(session: AsyncSession) -> dict[str, list[str]]:
     return (await load_settings(session)).order
 
 
-async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None, apollo_fill_on: bool | None = None, apollo_daily_alert: int | None = None, crustdata_fill_on: bool | None = None, crustdata_daily_cap: int | None = None, alerts: dict[str, Any] | None = None) -> Settings:
+async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None, apollo_fill_on: bool | None = None, apollo_daily_alert: int | None = None, crustdata_fill_on: bool | None = None, crustdata_daily_cap: int | None = None, prospeo_fill_on: bool | None = None, alerts: dict[str, Any] | None = None) -> Settings:
     clean: dict[str, list[str]] = {}
     for field in FIELDS:
         names = order.get(field)
@@ -116,6 +119,8 @@ async def save_settings(session: AsyncSession, order: dict[str, list[str]], phon
         if crustdata_daily_cap < 0:
             raise Unprocessable("The Crustdata daily cap can't be negative (0 means no cap).")
         row.blocked = {**(row.blocked or {}), CRUSTDATA_CAP_KEY: int(crustdata_daily_cap)}
+    if prospeo_fill_on is not None:
+        row.blocked = {**(row.blocked or {}), PROSPEO_FILL_KEY: bool(prospeo_fill_on)}
     if apollo_daily_alert is not None:
         if apollo_daily_alert < 1:
             raise Unprocessable("The Apollo daily alert level needs at least 1 credit.")

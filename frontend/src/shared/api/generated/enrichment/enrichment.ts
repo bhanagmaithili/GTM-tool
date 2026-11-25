@@ -29,6 +29,7 @@ import type {
   EnrichmentSettingsChange,
   GetProviderSpendParams,
   HTTPValidationError,
+  ProspeoBalance,
   ProviderSpend
 } from '.././model';
 
@@ -129,6 +130,107 @@ export function useGetCrustdataBalance<TData = Awaited<ReturnType<typeof getCrus
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetCrustdataBalanceQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The Prospeo credits left, read live with the saved key (free), beside what the CRM logged. Admins only.
+ * @summary Get Prospeo Balance
+ */
+export const getGetProspeoBalanceUrl = () => {
+
+
+  
+
+  return `/api/v2/enrichment/prospeo-balance`
+}
+
+export const getProspeoBalance = async ( options?: RequestInit): Promise<ProspeoBalance> => {
+  
+  return apiFetch<ProspeoBalance>(getGetProspeoBalanceUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspeoBalanceQueryKey = () => {
+    return [
+    `/api/v2/enrichment/prospeo-balance`
+    ] as const;
+    }
+
+    
+export const getGetProspeoBalanceQueryOptions = <TData = Awaited<ReturnType<typeof getProspeoBalance>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspeoBalance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspeoBalanceQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspeoBalance>>> = ({ signal }) => getProspeoBalance({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspeoBalance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspeoBalanceQueryResult = NonNullable<Awaited<ReturnType<typeof getProspeoBalance>>>
+export type GetProspeoBalanceQueryError = unknown
+
+
+export function useGetProspeoBalance<TData = Awaited<ReturnType<typeof getProspeoBalance>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspeoBalance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspeoBalance>>,
+          TError,
+          Awaited<ReturnType<typeof getProspeoBalance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspeoBalance<TData = Awaited<ReturnType<typeof getProspeoBalance>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspeoBalance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspeoBalance>>,
+          TError,
+          Awaited<ReturnType<typeof getProspeoBalance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspeoBalance<TData = Awaited<ReturnType<typeof getProspeoBalance>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspeoBalance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospeo Balance
+ */
+
+export function useGetProspeoBalance<TData = Awaited<ReturnType<typeof getProspeoBalance>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspeoBalance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspeoBalanceQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

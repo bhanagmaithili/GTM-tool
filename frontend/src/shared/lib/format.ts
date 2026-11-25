@@ -16,6 +16,15 @@ export function formatDay(value: string | null | undefined): string {
   return formatDate(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
+/** "12 Nov", or "12 Nov 2025" when it isn't this year: a stored time (the server's UTC, with no offset) or a day, as the reader's own day. */
+export function formatShortDay(value: string | null | undefined): string {
+  if (!value) return EMPTY;
+  const plain = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = plain ? new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10))) : new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`);
+  if (Number.isNaN(date.getTime())) return EMPTY;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }); // day first, as the team writes it
+}
+
 const STORED_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
 /** A date or time as a change log stored it: a day ("2027-02-12") as that day, a time in the reader's zone. The server

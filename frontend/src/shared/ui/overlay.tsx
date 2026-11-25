@@ -30,9 +30,11 @@ interface DialogProps {
   className?: string;
   /** At the top right, beside the close button. On a phone it drops under the title. */
   aside?: ReactNode;
+  /** Cannot be closed: no close button, and neither Escape nor a click outside dismisses it. Whoever opens it closes it. */
+  blocking?: boolean;
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, side = "center", className, aside }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, description, children, footer, side = "center", className, aside, blocking }: DialogProps) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -40,8 +42,9 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         <DialogPrimitive.Content
           // A click in something docked over every page (the Aircall phone, data-over-dialogs) uses it; it doesn't close the dialog.
           onInteractOutside={(event) => {
-            if (event.target instanceof Element && event.target.closest("[data-over-dialogs]")) event.preventDefault();
+            if (blocking || (event.target instanceof Element && event.target.closest("[data-over-dialogs]"))) event.preventDefault();
           }}
+          onEscapeKeyDown={blocking ? (event) => event.preventDefault() : undefined}
           className={cn(
             "fixed z-[301] flex flex-col border-line bg-surface-floating font-ui text-fg shadow-modal focus:outline-none",
             side === "center"
@@ -59,12 +62,14 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
               {aside ? <div className="mt-1.5 sm:hidden">{aside}</div> : null}
             </div>
             {aside ? <div className="max-w-[55%] shrink-0 pt-0.5 max-sm:hidden">{aside}</div> : null}
-            <DialogPrimitive.Close
-              className="-mt-0.5 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-fg-muted motion-press hover:bg-surface-overlay hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label="Close"
-            >
-              <X className="size-4" />
-            </DialogPrimitive.Close>
+            {blocking ? null : (
+              <DialogPrimitive.Close
+                className="-mt-0.5 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-fg-muted motion-press hover:bg-surface-overlay hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                aria-label="Close"
+              >
+                <X className="size-4" />
+              </DialogPrimitive.Close>
+            )}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
           {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{footer}</div> : null}

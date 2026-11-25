@@ -50,6 +50,10 @@ export interface EnrichmentSettings {
   /** studio or admin. */
   phone_tokens_source: EnrichmentSettingsPhoneTokensSource;
   phone_tokens_stale: boolean;
+  /** Prospeo credits used in the last 24 hours, as worked out from what was found (1 an email, 10 a mobile). */
+  prospeo_credits_24h: number;
+  /** Prospeo, the fourth source, asks for a mobile number that MoltSets, Apollo and Crustdata left blank (the email that comes with it is kept when the person has none). Off until an admin turns it on. */
+  prospeo_fill_on: boolean;
   /** Heads-ups before MoltSets or Exa runs out, and when runs keep finding nothing. Off until an admin turns it on; sends only the provider-problem mail, once a day. */
   provider_alerts_on: boolean;
   records_last_hour: number;

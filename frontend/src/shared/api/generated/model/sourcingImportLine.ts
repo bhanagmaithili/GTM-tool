@@ -9,6 +9,8 @@ import type { SourcingImportLineNote } from './sourcingImportLineNote';
 import type { SourcingImportLineOutcome } from './sourcingImportLineOutcome';
 
 export interface SourcingImportLine {
+  /** The AE the row will go to, by name; empty when none was given or the one given could not be used (the note says why). */
+  ae?: string;
   company: string;
   domain: string;
   /** The account or queue row an existing or near-duplicate line matches. */
@@ -16,4 +18,6 @@ export interface SourcingImportLine {
   note?: SourcingImportLineNote;
   outcome: SourcingImportLineOutcome;
   row: number;
+  /** The SDR the row will go to, by name; empty the same way. */
+  sdr?: string;
 }

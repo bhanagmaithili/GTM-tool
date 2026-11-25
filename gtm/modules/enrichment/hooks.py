@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.enrichment import alerts, crustdata_fill, providers, spend
+from gtm.modules.enrichment import alerts, crustdata_fill, prospeo_fill, providers, spend
 from gtm.modules.enrichment.models import ProviderCallRecord
 from gtm.modules.notifications import events as notification_events
 from gtm.modules.notifications.models import NotificationSendRecord
@@ -82,7 +82,7 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
         return
     settings = await providers.load_settings(session)
     clicked = (run.request or {}).get("origin") == "click"
-    if not (settings.apollo_fill_on or settings.crustdata_fill_on) and not clicked:
+    if not (settings.apollo_fill_on or settings.crustdata_fill_on or settings.prospeo_fill_on) and not clicked:
         # An admin has Apollo's and Crustdata's fill off: nothing is noted, so turning it on later doesn't dig up this run. A rep's own Re-enrich click still gets its fill.
         run.counts = {**(run.counts or {}), KEY: {"state": "off", "people": {}, "done": 0, "found": 0, "after_failure": False}}
         await _close_click(session, run)
@@ -93,7 +93,7 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
     for person in await _people_for(session, run):
         if listed and str(person.id) not in listed:
             continue
-        fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title)) or str(person.id) in phone_listed or bool((run.request or {}).get("no_holds"))) if providers.apollo_may_fill(settings.order, field) or settings.crustdata_fill_on}
+        fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title)) or str(person.id) in phone_listed or bool((run.request or {}).get("no_holds"))) if providers.apollo_may_fill(settings.order, field) or settings.crustdata_fill_on or settings.prospeo_fill_on}
         if listed:
             # A run for a list of people names what each needs: Apollo fills only that, for only them.
             fields &= set(listed.get(str(person.id), []))
@@ -118,7 +118,7 @@ async def process_pending(session: AsyncSession, now: datetime) -> int:
     await alerts.check(session, now)
     settings = await providers.load_settings(session)
     waiting = select(StudioRunRecord).where(StudioRunRecord.counts["apollo_fallback"]["state"].astext == "pending").order_by(StudioRunRecord.ended_at).with_for_update(skip_locked=True)
-    active = settings.apollo_fill_on or settings.crustdata_fill_on
+    active = settings.apollo_fill_on or settings.crustdata_fill_on or settings.prospeo_fill_on
     runs = (await session.scalars(waiting.limit(5 if active else 1000))).all()
     looked = 0
     if not active:
@@ -137,10 +137,15 @@ async def process_pending(session: AsyncSession, now: datetime) -> int:
             fields = {field for field in wanted if providers.apollo_may_fill(settings.order, field)} if (settings.apollo_fill_on or click) else set()
             why, forced = "MoltSets left it blank" if not state.get("after_failure") else "MoltSets failed on the run", bool((run.request or {}).get("no_holds"))
             changed = await providers.apollo_fill(session, uuid.UUID(person_id), fields, now, run_id=run.id, reason=why, force=forced) if fields else []
-            if settings.crustdata_fill_on and (left := await crustdata_fill.still_blank(session, uuid.UUID(person_id), wanted)):
+            crustdata_asked = settings.crustdata_fill_on and bool(left := await crustdata_fill.still_blank(session, uuid.UUID(person_id), wanted))
+            if crustdata_asked:
                 # The third step: what MoltSets and Apollo (or an Apollo that is off) left blank.
                 changed = [*changed, *await crustdata_fill.crustdata_fill(session, uuid.UUID(person_id), left, now, run_id=run.id, reason=why, force=forced)]
-            elif not fields:
+            prospeo_asked = settings.prospeo_fill_on and bool(left := await prospeo_fill.still_blank(session, uuid.UUID(person_id), wanted & {"phone"}))  # only a mobile is asked of Prospeo
+            if prospeo_asked:
+                # The fourth step: what MoltSets, Apollo and Crustdata all left blank.
+                changed = [*changed, *await prospeo_fill.prospeo_fill(session, uuid.UUID(person_id), left, now, run_id=run.id, reason=why, force=forced)]
+            if not (fields or crustdata_asked or prospeo_asked):
                 continue
             ref = (run.request or {}).get("enrichment_run")
             held = await providers.pending_reveal(session, uuid.UUID(person_id)) if ref and "phone" in fields else None

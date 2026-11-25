@@ -4,10 +4,20 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { AssignedWithin } from './assignedWithin';
 import type { ListPartnerAccountsSort } from './listPartnerAccountsSort';
+import type { AssignedWithin } from './assignedWithin';
 
 export type ListPartnerAccountsParams = {
+sort?: ListPartnerAccountsSort;
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
 q?: string | null;
 ae?: string[] | null;
 sdr?: string[] | null;
@@ -36,14 +46,4 @@ exact?: boolean;
 assigned_within?: AssignedWithin | null;
 no_campaign?: boolean;
 mine?: boolean;
-sort?: ListPartnerAccountsSort;
-/**
- * @minimum 1
- * @maximum 200
- */
-limit?: number;
-/**
- * @minimum 0
- */
-offset?: number;
 };

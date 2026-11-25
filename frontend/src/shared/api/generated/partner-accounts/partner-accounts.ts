@@ -24,15 +24,19 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BodyImportPartnerAccounts,
   BulkPartnerChange,
   BulkPartnerResult,
+  ExportPartnerAccountsParams,
   HTTPValidationError,
   ListPartnerAccountsParams,
+  NewPartnerAccount,
   PartnerAccountChange,
   PartnerAccountPage,
   PartnerAccountRecord,
   PartnerActivityLine,
   PartnerContact,
+  PartnerImportResult,
   PartnerPerson,
   PartnerSearchTermsParams,
   PartnerTermFound,
@@ -159,6 +163,78 @@ export function useListPartnerAccounts<TData = Awaited<ReturnType<typeof listPar
 
 
 /**
+ * One partner account by hand: the company (an existing one by its domain, else a new one) and its Partnerships row.
+ * @summary Add Partner Account
+ */
+export const getAddPartnerAccountUrl = () => {
+
+
+  
+
+  return `/api/v2/partner-accounts`
+}
+
+export const addPartnerAccount = async (newPartnerAccount: NewPartnerAccount, options?: RequestInit): Promise<PartnerAccountRecord> => {
+  
+  return apiFetch<PartnerAccountRecord>(getAddPartnerAccountUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      newPartnerAccount,)
+  }
+);}
+
+
+
+
+export const getAddPartnerAccountMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPartnerAccount>>, TError,{data: NewPartnerAccount}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addPartnerAccount>>, TError,{data: NewPartnerAccount}, TContext> => {
+
+const mutationKey = ['addPartnerAccount'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addPartnerAccount>>, {data: NewPartnerAccount}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addPartnerAccount(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddPartnerAccountMutationResult = NonNullable<Awaited<ReturnType<typeof addPartnerAccount>>>
+    export type AddPartnerAccountMutationBody = NewPartnerAccount
+    export type AddPartnerAccountMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Partner Account
+ */
+export const useAddPartnerAccount = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPartnerAccount>>, TError,{data: NewPartnerAccount}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addPartnerAccount>>,
+        TError,
+        {data: NewPartnerAccount},
+        TContext
+      > => {
+
+      const mutationOptions = getAddPartnerAccountMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The same change on several partner accounts: an owner and/or a status. One that can't take it is named, the rest go through.
  * @summary Bulk Change Partner Accounts
  */
@@ -227,6 +303,188 @@ export const useBulkChangePartnerAccounts = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getBulkChangePartnerAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The filtered list as CSV, in list order. Needs "Export lists"; logged.
+ * @summary Export Partner Accounts
+ */
+export const getExportPartnerAccountsUrl = (params?: ExportPartnerAccountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/partner-accounts/export?${stringifiedParams}` : `/api/v2/partner-accounts/export`
+}
+
+export const exportPartnerAccounts = async (params?: ExportPartnerAccountsParams, options?: RequestInit): Promise<string> => {
+  
+  return apiFetch<string>(getExportPartnerAccountsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getExportPartnerAccountsQueryKey = (params?: ExportPartnerAccountsParams,) => {
+    return [
+    `/api/v2/partner-accounts/export`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getExportPartnerAccountsQueryOptions = <TData = Awaited<ReturnType<typeof exportPartnerAccounts>>, TError = HTTPValidationError>(params?: ExportPartnerAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPartnerAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportPartnerAccountsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportPartnerAccounts>>> = ({ signal }) => exportPartnerAccounts(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportPartnerAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportPartnerAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof exportPartnerAccounts>>>
+export type ExportPartnerAccountsQueryError = HTTPValidationError
+
+
+export function useExportPartnerAccounts<TData = Awaited<ReturnType<typeof exportPartnerAccounts>>, TError = HTTPValidationError>(
+ params: undefined |  ExportPartnerAccountsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPartnerAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportPartnerAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof exportPartnerAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportPartnerAccounts<TData = Awaited<ReturnType<typeof exportPartnerAccounts>>, TError = HTTPValidationError>(
+ params?: ExportPartnerAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPartnerAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportPartnerAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof exportPartnerAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportPartnerAccounts<TData = Awaited<ReturnType<typeof exportPartnerAccounts>>, TError = HTTPValidationError>(
+ params?: ExportPartnerAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPartnerAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Export Partner Accounts
+ */
+
+export function useExportPartnerAccounts<TData = Awaited<ReturnType<typeof exportPartnerAccounts>>, TError = HTTPValidationError>(
+ params?: ExportPartnerAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPartnerAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportPartnerAccountsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * A CSV or .xlsx of partner accounts (Account, Domain, Partner AE, then optionally Partner SDR, Partner type, Platforms, Tier, Motion, Source). Each row on its own.
+ * @summary Import Partner Accounts
+ */
+export const getImportPartnerAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/partner-accounts/import`
+}
+
+export const importPartnerAccounts = async (bodyImportPartnerAccounts: BodyImportPartnerAccounts, options?: RequestInit): Promise<PartnerImportResult> => {
+    const formData = new FormData();
+formData.append(`file`, bodyImportPartnerAccounts.file)
+
+  return apiFetch<PartnerImportResult>(getImportPartnerAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getImportPartnerAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importPartnerAccounts>>, TError,{data: BodyImportPartnerAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importPartnerAccounts>>, TError,{data: BodyImportPartnerAccounts}, TContext> => {
+
+const mutationKey = ['importPartnerAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importPartnerAccounts>>, {data: BodyImportPartnerAccounts}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importPartnerAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportPartnerAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof importPartnerAccounts>>>
+    export type ImportPartnerAccountsMutationBody = BodyImportPartnerAccounts
+    export type ImportPartnerAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Import Partner Accounts
+ */
+export const useImportPartnerAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importPartnerAccounts>>, TError,{data: BodyImportPartnerAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importPartnerAccounts>>,
+        TError,
+        {data: BodyImportPartnerAccounts},
+        TContext
+      > => {
+
+      const mutationOptions = getImportPartnerAccountsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

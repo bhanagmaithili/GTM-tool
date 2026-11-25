@@ -24,4 +24,18 @@ describe("StepsPreflight", () => {
     const { container } = show();
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("says plainly which agent step would not run by itself, and shows no note when there is none", () => {
+    h.view = {
+      step_preflight: [{ stage: "draft", label: "Draft", agent: "longform", kind: "real" }],
+      step_notes: ["Step 7 (Social Sharing): the agent 'social-drafter' drafts too, but an earlier step drafts first, so this one is not run by itself. Set its Agent action to say what it does."],
+    };
+    const first = show();
+    expect(screen.getByTestId("steps-note")).toHaveTextContent("Step 7 (Social Sharing)");
+    expect(screen.getByTestId("steps-preflight")).toHaveTextContent("Draftlongform");
+    first.unmount();
+    h.view = { step_preflight: [{ stage: "draft", label: "Draft", agent: "longform", kind: "real" }], step_notes: [] };
+    show();
+    expect(screen.queryByTestId("steps-note")).toBeNull();
+  });
 });

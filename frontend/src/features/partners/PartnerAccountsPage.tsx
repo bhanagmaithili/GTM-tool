@@ -1,15 +1,18 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Handshake } from "lucide-react";
+import { Download, Handshake } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-import { useListPartnerAccounts, usePartnerTeam } from "@/shared/api/generated/partner-accounts/partner-accounts";
-import type { ListPartnerAccountsParams, PartnerAccountRow } from "@/shared/api/generated/model";
+import { exportPartnerAccounts, useListPartnerAccounts, usePartnerTeam } from "@/shared/api/generated/partner-accounts/partner-accounts";
+import type { ExportPartnerAccountsParams, ListPartnerAccountsParams, PartnerAccountRow } from "@/shared/api/generated/model";
 import { ASSIGNED_OPTIONS } from "@/features/accounts/assigned";
 import { AssignedCell } from "@/features/accounts/AssignedCell";
+import { datedFilename, downloadBlob } from "@/shared/lib/csv";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
-import { DataTable, EmptyState, IconMark, MultiSelect, Page, PageHeader, Pagination, Segmented, SelectChip, Tag, Toolbar } from "@/shared/ui";
+import { useCan } from "@/shared/session/me";
+import { Button, DataTable, EmptyState, IconMark, MultiSelect, Page, PageHeader, Pagination, Segmented, SelectChip, Tag, Toolbar, toast } from "@/shared/ui";
+import { PartnerAccountsActions } from "./PartnerAccountsActions";
 import { PartnerBulkBar } from "./PartnerBulkBar";
 import { PartnerSearch } from "./PartnerSearch";
 import { PartnerTagBar } from "./PartnerTagBar";
@@ -78,7 +81,10 @@ export function PartnerAccountsPage() {
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const extras = usePartnerExtras(() => setOffset(0));
-  const params: ListPartnerAccountsParams = {
+  const canExport = useCan("export_data");
+  const [exporting, setExporting] = useState(false);
+  // What the list is filtered by: the export asks for the same, whatever page is showing.
+  const filtered: ExportPartnerAccountsParams = {
     q: query.trim() || undefined,
     ...extras.params(query),
     partner_type: some(filters.partner_type),
@@ -93,14 +99,25 @@ export function PartnerAccountsPage() {
     ...(noCampaign ? { no_campaign: true } : {}),
     ...(mine ? { mine: true } : {}),
     sort,
-    limit: LIMIT,
-    offset,
   };
+  const params: ListPartnerAccountsParams = { ...filtered, limit: LIMIT, offset };
   const list = useListPartnerAccounts(params, { query: { placeholderData: keepPreviousData } });
   const people = useMemo(() => (team ?? []).map((person) => ({ value: person.id, label: person.name })), [team]);
   const set = (key: keyof Filters) => (value: string[]) => {
     setFilters((current) => ({ ...current, [key]: value }));
     setOffset(0);
+  };
+
+  const exportAll = async () => {
+    setExporting(true);
+    try {
+      // The server checked "Export lists" and logged the export when it made the file.
+      downloadBlob(datedFilename("partner-accounts"), new Blob([await exportPartnerAccounts(filtered)], { type: "text/csv;charset=utf-8" }));
+    } catch {
+      toast.error("Couldn't export the list. Try again in a moment.");
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -115,6 +132,16 @@ export function PartnerAccountsPage() {
         }
         meta={list.data ? formatNumber(list.data.total) : undefined}
         description="The partners the partnerships team works. A company Sales works too says so on its record."
+        actions={
+          <>
+            {canExport ? (
+              <Button size="sm" variant="secondary" loading={exporting} disabled={!list.data?.total} onClick={() => void exportAll()}>
+                <Download /> Export
+              </Button>
+            ) : null}
+            <PartnerAccountsActions team={team ?? []} />
+          </>
+        }
       />
       {noCampaign ? (
         <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
