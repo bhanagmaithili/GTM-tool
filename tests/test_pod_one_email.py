@@ -7,8 +7,6 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import pytest
-
 from app.services import us_pod_call_report as pod
 
 NOW = datetime(2026, 10, 24, 2, 0, tzinfo=timezone.utc)  # Sat 07:30 IST

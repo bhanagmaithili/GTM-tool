@@ -100,7 +100,7 @@ async def _owners(session: AsyncSession, body: SourcingImportAccountsIn, lines: 
     names: dict[str, list[UserRecord]] = {}
     for user in users:
         names.setdefault(user.name.strip().lower(), []).append(user)
-    partner = body.section == "partner"
+    partner = body.section in ("partner",)
     in_partnerships = {user.id for user in users if workspace.CAPABILITY in await capabilities_for(session, user.role, user.id)} if partner else set()
     team = await workspace.partnerships_team(session) if not partner else set()
 

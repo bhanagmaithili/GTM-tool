@@ -71,7 +71,7 @@ async def add(session: AsyncSession, actor: Actor, new: NewPartnerAccount) -> uu
 
 
 async def _is_partner(session: AsyncSession, company_id: uuid.UUID) -> bool:
-    row = await session.scalar(select(W).where(W.company_id == company_id, W.workspace == workspace.PARTNER))
+    row = await session.scalar(select(W).where(W.company_id == company_id, W.workspace.in_((workspace.PARTNER,))))
     return row is not None and row.status != MOVED_TO_SALES
 
 

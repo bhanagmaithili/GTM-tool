@@ -51,6 +51,10 @@ def _drafters_by_name(steps: list, plain: list[int]) -> dict[int, str] | None:  
     names = {i: (getattr(steps[i], "studio_agent", None) or "").strip().lower() for i in plain}
     if len(plain) < 2 or not all(names.values()) or any(n.startswith("stub") for n in names.values()):
         return None
+    from gtm.modules.marketing_plan import step_binding  # noqa: PLC0415 - lazy: that package imports this one
+
+    if any(step_binding.family(n) for n in names.values()):
+        return None  # a checker or packager with no action is the wrong-kind trap (refused at save by step_binding.wrong_kind), never a second drafter
     drafters = [i for i in plain if not names[i].startswith("research")]
     if len(drafters) < 2:
         return None
