@@ -19,6 +19,7 @@ from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.marketing_plan import target
+from gtm.modules.marketing_plan.access import is_marketing_admin
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.modules.content_sequences.schemas import ContentRunItem, ContentSequenceDetail, ContentSequenceItem, ContentStep as StepOut
 from gtm.modules.tasks.repo import tasks
@@ -133,7 +134,7 @@ def next_due(seq: Sequence | Cadence, today: date) -> date | None:
 
 
 def may_edit(actor: Actor, seq: Sequence) -> bool:
-    return actor.is_admin or actor.user_id in (seq.owner_id, seq.created_by_id)
+    return actor.is_admin or is_marketing_admin(actor) or actor.user_id in (seq.owner_id, seq.created_by_id)
 
 
 def reviews_own(actor: Actor, seq: Sequence) -> bool:

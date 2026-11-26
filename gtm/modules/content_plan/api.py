@@ -142,7 +142,7 @@ async def add_slot(body: SlotAddIn, session: DbSession, actor: access.PlanReader
 @router.post("/slots/{run_id}/research/run", response_model=SlotItem)
 async def run_research_now(run_id: uuid.UUID, session: DbSession, actor: access.PlanReader) -> SlotItem:
     """Run research now: ONE paid Studio run of the Research agent for this slot (the UI asks first). Works whatever 'Research runs by itself' says; every real-call gate still holds (new-flow channel, Live agent mode, the agent switch, a ready slot, the spend cap). Starts no draft."""
-    await step_person.require_plan_run(session, actor, run_id)  # the same gate as every other Plan write: an admin, or the person on the slot's plan step
+    await step_person.require_plan_or_research_run(session, actor, run_id)  # an admin, the person on the slot's plan step, or the one on its research step
     run, _seq = await slots.get(session, run_id)
     await research_agent.start(session, run, utc_now_naive(), person=True)
     await session.commit()

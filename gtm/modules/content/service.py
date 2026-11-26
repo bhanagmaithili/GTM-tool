@@ -11,6 +11,7 @@ from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import CheckIssue, CheckRow, ContentPiece, ContentPieceDetail, ContentPieceEvent, PieceCostLine, PieceFaqItem
 from gtm.modules.content_sequences import piece_cost, piece_next, piece_run_actions
+from gtm.modules.marketing_plan.access import is_marketing_admin
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -37,12 +38,12 @@ async def _people(session: AsyncSession, *ids: uuid.UUID | None) -> dict[uuid.UU
 
 def may_edit(actor: Actor, piece: Piece, step: frozenset[uuid.UUID] = frozenset()) -> bool:
     """The author or an admin: the draft's own people; ``step`` adds the new-flow channel's owner (step_person.piece_people)."""
-    return actor.is_admin or actor.user_id == piece.author_id or actor.user_id in step
+    return actor.is_admin or is_marketing_admin(actor) or actor.user_id == piece.author_id or actor.user_id in step
 
 
 def may_review(actor: Actor, piece: Piece, step: frozenset[uuid.UUID] = frozenset()) -> bool:
     """The approver or an admin; ``step`` adds the persons named on the new-flow channel's approval steps."""
-    return actor.is_admin or actor.user_id == piece.approver_id or actor.user_id in step
+    return actor.is_admin or is_marketing_admin(actor) or actor.user_id == piece.approver_id or actor.user_id in step
 
 
 async def step_people(session: AsyncSession, piece: Piece) -> tuple[frozenset[uuid.UUID], frozenset[uuid.UUID]]:

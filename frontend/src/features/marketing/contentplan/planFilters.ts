@@ -23,3 +23,32 @@ export function matches(item: SlotItem, week: string, owner: string): boolean {
 export function createdLines(result: { created: number; channels: { channel: string; created: number; note?: string | null }[] }): string[] {
   return [`${result.created} ${result.created === 1 ? "slot" : "slots"} made`, ...result.channels.filter((c) => !c.created && c.note).map((c) => ((c.note as string).toLowerCase().startsWith(c.channel.toLowerCase()) ? (c.note as string) : `${c.channel}: ${c.note}`))];
 }
+
+export const RISK_DAYS = 3; // a slot not done is At risk from 3 days before its publish date, Overdue after it
+const DAY_MS = 86_400_000;
+
+/** Whole days from today to a date (YYYY-MM-DD), by the digits of both dates, so no time zone moves it. Negative: the date has passed. */
+export function daysUntil(date: string, today: Date = new Date()): number {
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / DAY_MS);
+}
+
+/** The brief fields a slot still lacks, in the words a person uses (the server's longer sentences boiled down, each once). */
+export function missingNames(missing: string[]): string[] {
+  const names = missing.map((m) => (/topic/i.test(m) ? "topic" : /keyword/i.test(m) ? "keywords" : /reader/i.test(m) ? "reader" : /angle/i.test(m) ? "angle" : m.toLowerCase()));
+  return [...new Set(names)];
+}
+
+export interface Risk {
+  level: "overdue" | "risk";
+  text: string;
+}
+
+/** Overdue (the publish date has passed) or At risk (within RISK_DAYS of it) for a slot that is not done, with the reason in words. Null for a done slot, one with no date, or one with time to spare. */
+export function slotRisk(item: SlotItem, today: Date = new Date()): Risk | null {
+  if (!item.publish_on || item.lane === "done") return null;
+  const left = daysUntil(item.publish_on, today);
+  if (left > RISK_DAYS) return null;
+  const waiting = item.slot_state === "to_plan" ? (item.missing.length ? `still missing ${missingNames(item.missing).join(", ")}` : "its brief is not complete") : item.slot_state === "in_queue" ? "not started yet" : item.lane === "needs_attention" ? "needs attention" : "not finished yet";
+  const when = left < 0 ? `Overdue by ${-left} ${-left === 1 ? "day" : "days"}` : left === 0 ? "Due today" : `Due in ${left} ${left === 1 ? "day" : "days"}`;
+  return { level: left < 0 ? "overdue" : "risk", text: `${when}, ${waiting}` };
+}

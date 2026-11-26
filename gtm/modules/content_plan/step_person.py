@@ -19,6 +19,7 @@ from gtm.modules.marketing_plan.access import is_marketing_admin
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
+from gtm.platform.identity import UserRecord
 
 PLAN_REFUSAL = "Plan is for the marketing admin and the person whose step it is on this channel."
 RESEARCH_REFUSAL = "Research is for the marketing admin and the person on this channel's research step."
@@ -36,6 +37,22 @@ def researcher_of(channel: ChannelRecord | None) -> uuid.UUID | None:
         return uuid.UUID(str(raw)) if raw else None
     except ValueError:
         return None
+
+
+async def _name_of(session: AsyncSession, user_id: uuid.UUID | None) -> str | None:
+    row = await session.get(UserRecord, user_id) if user_id is not None else None
+    return row.name if row is not None and row.name else None
+
+
+async def plan_refusal(session: AsyncSession, channel: ChannelRecord | None, seq: Sequence | None = None) -> str:
+    """The Plan refusal, saying whose step it is on this channel when that is known (the fixed sentence otherwise)."""
+    who = await _name_of(session, planner_of(channel, seq))
+    return f"Plan on {channel.name} is for the marketing admin and {who}, whose step it is on this channel." if channel is not None and who else PLAN_REFUSAL
+
+
+async def research_refusal(session: AsyncSession, channel: ChannelRecord | None) -> str:
+    who = await _name_of(session, researcher_of(channel))
+    return f"Research on {channel.name} is for the marketing admin and {who}, whose step it is on this channel." if channel is not None and who else RESEARCH_REFUSAL
 
 
 async def may_plan(session: AsyncSession, actor: Actor, channel: ChannelRecord | None, seq: Sequence | None = None) -> bool:
@@ -62,12 +79,13 @@ async def require_plan_run(session: AsyncSession, actor: Actor, run_id: uuid.UUI
         raise Forbidden(PLAN_REFUSAL)  # an unknown slot answers 404 only to someone who may plan something: everyone else is refused first (a 404 would tell them whether the run exists)
     channel, seq = await _channel_of_run(session, run_id)
     if not await may_plan(session, actor, channel, seq):
-        raise Forbidden(PLAN_REFUSAL)
+        raise Forbidden(await plan_refusal(session, channel, seq))
 
 
 async def require_plan_channel(session: AsyncSession, actor: Actor, channel_name: str) -> None:
-    if not await may_plan(session, actor, await flag.channel_of(session, channel_name)):
-        raise Forbidden(PLAN_REFUSAL)
+    channel = await flag.channel_of(session, channel_name)
+    if not await may_plan(session, actor, channel):
+        raise Forbidden(await plan_refusal(session, channel))
 
 
 async def _researcher_of_some_channel(session: AsyncSession, actor: Actor) -> bool:
@@ -86,7 +104,22 @@ async def require_research_run(session: AsyncSession, actor: Actor, run_id: uuid
         raise Forbidden(RESEARCH_REFUSAL)
     channel, _seq = await _channel_of_run(session, run_id)
     if not await may_research(session, actor, channel):
-        raise Forbidden(RESEARCH_REFUSAL)
+        raise Forbidden(await research_refusal(session, channel))
+
+
+async def require_plan_or_research_run(session: AsyncSession, actor: Actor, run_id: uuid.UUID) -> None:
+    """Run research now sits in the Plan drawer but is the research step's work: the plan-step person, the research-step person or a marketing admin."""
+    try:
+        await require_plan_run(session, actor, run_id)
+    except Forbidden:
+        run = await session.get(Run, run_id)
+        if run is None or run.slot_state is None:
+            raise  # not a slot: the same answer as every Plan write (it must not say whether the run exists)
+        channel, _seq = await _channel_of_run(session, run_id)
+        if not await may_research(session, actor, channel):
+            planner, researcher = await _name_of(session, planner_of(channel)), await _name_of(session, researcher_of(channel))
+            people = " and ".join(name for name in (planner, researcher) if name)
+            raise Forbidden(f"Run research on {channel.name} is for the marketing admin and {people}." if channel is not None and people else PLAN_REFUSAL) from None
 
 
 async def piece_people(session: AsyncSession, piece) -> tuple[frozenset[uuid.UUID], frozenset[uuid.UUID]]:  # noqa: ANN001

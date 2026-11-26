@@ -2,13 +2,14 @@ import { ArrowLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
-import { useCan, useMe } from "@/shared/session/me";
+import { useCan } from "@/shared/session/me";
 
 import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
-import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useWriteMyself, useSlotOptions, useSlots, useStepDone } from "./planApi";
+import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useWriteMyself, useSlotOptions, useSlots } from "./planApi";
 import { LoadFailed } from "../NoAccess";
-import { AddPieceDialog, SlotActions } from "./PlanParts";
+import { AddPieceDialog, MissingList, ProjectStepButton, RiskTag, SlotActions } from "./PlanParts";
+import { GetIdeasBlock } from "./GetIdeasBlock";
 import { ResearchBlock } from "./ResearchBlock";
 import { CompetitorFields } from "./CompetitorFields";
 import { ProofText } from "./ProofText";
@@ -146,25 +147,6 @@ export function PlanPage() {
 
 const LANE: Record<string, { label: string; color: "blue" | "amber" | "green" | "gray" }> = { running: { label: "Running", color: "blue" }, drafting: { label: "Drafting", color: "blue" }, packaging: { label: "Packaging", color: "blue" }, needs_attention: { label: "Needs attention", color: "amber" }, done: { label: "Done", color: "green" } };
 
-/** A PROJECT slot (people steps, no draft): the button for its CURRENT step, shown to the person it is on or a marketing admin: Mark done, Approve (Approval step) or Launch with a date (Launch step). */
-function ProjectStepButton({ item }: { item: SlotItem }) {
-  const me = useMe();
-  const admin = useCan("marketing_admin");
-  const done = useStepDone();
-  const [date, setDate] = useState("");
-  if (!item.project || item.lane === "done" || !(admin || (me.data?.id && me.data.id === item.step_person_id))) return null;
-  const launch = item.step_kind === "publish";
-  const label = launch ? "Launch" : item.step_kind === "approve" ? "Approve" : "Mark done";
-  return (
-    <span className="mt-2 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
-      {launch ? <Input type="date" aria-label="Launch date" value={date} onChange={(e) => setDate(e.target.value)} className="h-8 w-36" /> : null}
-      <Button variant="primary" size="sm" disabled={done.isPending || (launch && !date)} onClick={() => done.mutate({ runId: item.run_id, launchOn: launch ? date : undefined })}>
-        {label}
-      </Button>
-    </span>
-  );
-}
-
 function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun, onWrite, running }: { title: string; empty: string; items: SlotItem[]; onOpen: (id: string) => void; showMissing?: boolean; showState?: boolean; onRun?: (id: string) => void; onWrite?: (id: string) => void; running?: string | null }) {
   return (
     <section aria-label={title}>
@@ -188,10 +170,10 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
           <tbody>
             {items.map((item) => (
               <tr key={item.run_id} className="cursor-pointer border-t border-line hover:bg-surface-muted" onClick={() => onOpen(item.run_id)}>
-                <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
+                <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}<RiskTag item={item} /></td>
                 <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
-                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.piece_id && item.piece_title ? <Link className="mt-1 block max-w-[14rem] text-xs underline" onClick={(e) => e.stopPropagation()} to={`/marketing/pieces/${item.piece_id}`}>{item.piece_title}{item.piece_status ? ` (${item.piece_status})` : ""}</Link> : null}{item.project && item.step_text ? <span className="mt-1 block max-w-[11rem] break-words text-xs text-fg-muted">{item.step_text}</span> : item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><SlotActions item={item} onRun={onRun} busy={running} /></span> : null}<ProjectStepButton item={item} /></span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
+                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.piece_id && item.piece_title ? <Link className="mt-1 block max-w-[14rem] text-xs underline" onClick={(e) => e.stopPropagation()} to={`/marketing/pieces/${item.piece_id}`}>{item.piece_title}{item.piece_status ? ` (${item.piece_status})` : ""}</Link> : null}{item.project && item.step_text ? <span className="mt-1 block max-w-[11rem] break-words text-xs text-fg-muted">{item.step_text}</span> : item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><SlotActions item={item} onRun={onRun} busy={running} /></span> : null}<ProjectStepButton item={item} /></span> : showMissing ? <MissingList item={item} /> : formatDate(item.starts_on)}</td>
                 {(onRun || onWrite) && !showState ? <td className="py-2 pr-3"><SlotActions item={item} onRun={onRun} onWrite={onWrite} busy={running} /></td> : null}
               </tr>
             ))}
@@ -247,6 +229,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
             {item.planned_on && item.planned_on !== item.publish_on ? ` (planned for ${formatDate(item.planned_on)})` : ""} · starts {formatDate(item.starts_on)}
           </p>
         </div>
+        {item.slot_state === "triggered" ? null : <p className="text-xs text-fg-muted">Fill in the topic, keywords, reader and angle, then save. The slot moves to In queue and its draft starts on the start date. Nothing is advanced by hand.</p>}
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Move the publish date" hint={`By up to ${options.data?.max_move_days ?? 5} working days from the planned date.`}>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -256,6 +239,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
           </Button>
         </div>
         <Field label="Topic"><Input value={brief.topic ?? ""} onChange={(e) => set({ topic: e.target.value })} /></Field>
+        <GetIdeasBlock item={item} onTopic={(topic) => set({ topic })} />
         <ResearchBlock item={item} onTopic={(topic) => set({ topic })} />
         <Field label="Keyword set" hint={approved ? undefined : "Research has not approved a set for this slot yet."}>
           <Select value={brief.keyword_source ?? ""} onChange={(e) => set({ keyword_source: (e.target.value || null) as SlotBrief["keyword_source"] })}>

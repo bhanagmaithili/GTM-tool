@@ -141,3 +141,28 @@ async def test_an_unknown_research_run_is_refused_to_a_user_who_may_research_not
     plan = f"{BASE}/slots/{uuid.uuid4()}/brief"
     assert (await api.put(plan, headers=other[1], json=BRIEF)).status_code == 403  # the same for an unknown slot on a Plan write
     assert (await api.put(plan, headers=harika[1], json=BRIEF)).status_code == 404  # the planner of a channel: the route answers
+
+
+async def test_the_research_person_runs_research_from_the_plan_drawer_and_a_refusal_names_whose_step_it_is(api, db_session):
+    from gtm.platform.identity import UserRecord  # noqa: PLC0415
+
+    raghav, vinay, harika, other, run = await _setup(db_session)
+    url = f"{BASE}/slots/{run.id}/research/run"
+    assert (await api.post(url, headers=other[1])).status_code == 403
+    for who in (vinay, harika, raghav):  # the research step, the plan step, the marketing admin
+        assert (await api.post(url, headers=who[1])).status_code != 403
+    refused = await api.put(f"{BASE}/slots/{run.id}/brief", headers=vinay[1], json=BRIEF)  # Plan writes stay the plan step's: the research person is still refused here
+    assert refused.status_code == 403
+    assert (await db_session.get(UserRecord, harika[0])).name in refused.text  # and it says whose step it is
+    wrong = await api.post(f"{BASE}/research/{run.id}/approve", headers=harika[1])
+    assert wrong.status_code == 403
+    assert (await db_session.get(UserRecord, vinay[0])).name in wrong.text
+
+
+async def test_a_marketing_admin_by_grant_may_edit_and_review_a_piece_that_is_not_theirs(api, db_session):
+    raghav, _ceo, vinay, harika, other = await _team(db_session)
+    approver = await _person(db_session, "marketing")
+    piece, _run = await _piece(api, db_session, raghav, harika, approver, other)
+    url = f"/api/v2/content-pieces/{piece.id}"
+    assert (await api.patch(url, headers=other[1], json={"body": "x"})).status_code == 403
+    assert (await api.patch(url, headers=raghav[1], json={"body": "Raghav's edit."})).status_code == 200  # a marketing_head with the marketing_admin grant, not the admin role

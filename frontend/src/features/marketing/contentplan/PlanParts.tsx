@@ -1,8 +1,10 @@
 import { useState } from "react";
 
 import { ApiError } from "@/shared/api/http";
-import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
-import { type SlotItem, useAddSlot } from "./planApi";
+import { useCan, useMe } from "@/shared/session/me";
+import { Button, Dialog, Field, Input, Select, Tag, toast } from "@/shared/ui";
+import { type SlotItem, useAddSlot, useStepDone } from "./planApi";
+import { missingNames, slotRisk } from "./planFilters";
 
 export function AddPieceDialog({ channels, defaultChannel, onClose }: { channels: string[]; defaultChannel: string; onClose: () => void }) {
   const add = useAddSlot();
@@ -59,6 +61,47 @@ export function SlotActions({ item, onRun, onWrite, busy }: { item: SlotItem; on
     <span className="flex flex-wrap gap-1">
       {onWrite ? <Button variant="secondary" size="sm" disabled={busy === item.run_id} aria-label={`Write it myself: ${name}`} onClick={press(onWrite)}>Write it myself</Button> : null}
       {onRun ? <Button variant="secondary" size="sm" disabled={busy === item.run_id} aria-label={`Run now: ${name}`} onClick={press(onRun)}>Run now</Button> : null}
+    </span>
+  );
+}
+
+/** A PROJECT slot (people steps, no draft): the button for its CURRENT step, shown to the person it is on or a marketing admin: Mark done, Approve (Approval step) or Launch with a date (Launch step). */
+export function ProjectStepButton({ item }: { item: SlotItem }) {
+  const me = useMe();
+  const admin = useCan("marketing_admin");
+  const done = useStepDone();
+  const [date, setDate] = useState("");
+  if (!item.project || item.lane === "done" || !(admin || (me.data?.id && me.data.id === item.step_person_id))) return null;
+  const launch = item.step_kind === "publish";
+  const label = launch ? "Launch" : item.step_kind === "approve" ? "Approve" : "Mark done";
+  return (
+    <span className="mt-2 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
+      {launch ? <Input type="date" aria-label="Launch date" value={date} onChange={(e) => setDate(e.target.value)} className="h-8 w-36" /> : null}
+      <Button variant="primary" size="sm" disabled={done.isPending || (launch && !date)} onClick={() => done.mutate({ runId: item.run_id, launchOn: launch ? date : undefined })}>
+        {label}
+      </Button>
+    </span>
+  );
+}
+
+/** Overdue or At risk on a slot, with the reason; nothing when the slot is on time or done. */
+export function RiskTag({ item }: { item: SlotItem }) {
+  const risk = slotRisk(item);
+  if (!risk) return null;
+  return (
+    <span className="mt-1 flex flex-col items-start gap-0.5">
+      <Tag color={risk.level === "overdue" ? "red" : "amber"}>{risk.level === "overdue" ? "Overdue" : "At risk"}</Tag>
+      <span className="max-w-[14rem] text-xs text-fg-muted">{risk.text}</span>
+    </span>
+  );
+}
+
+/** What a To plan slot still needs: the count, and the fields by name. */
+export function MissingList({ item }: { item: SlotItem }) {
+  return (
+    <span>
+      <Tag color="amber">{item.missing.length} to fill in</Tag>
+      {item.missing.length ? <span className="mt-1 block max-w-[14rem] text-xs text-fg-muted">Missing: {missingNames(item.missing).join(", ")}</span> : null}
     </span>
   );
 }

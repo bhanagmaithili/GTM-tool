@@ -29,6 +29,8 @@ is the original, and tests/gtm/test_gtm_prospects_rules.py keeps the two in step
 from __future__ import annotations
 
 import re
+from functools import lru_cache
+from importlib import resources
 from typing import Any, Optional
 
 import phonenumbers
@@ -141,6 +143,41 @@ def phone_zone(phone: Optional[str]) -> tuple[Optional[str], bool]:
     return None, False
 
 
+@lru_cache(maxsize=1)
+def _zones_by_country() -> dict[str, frozenset[str]]:
+    """Every IANA zone of each country (ISO code), from the tz database's own zone.tab; empty when the file isn't there."""
+    try:
+        text = (resources.files("tzdata.zoneinfo") / "zone.tab").read_text(encoding="utf-8")
+    except (ModuleNotFoundError, FileNotFoundError, OSError):
+        return {}
+    found: dict[str, set[str]] = {}
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and not line.startswith("#"):
+            found.setdefault(parts[0], set()).add(parts[2])
+    return {code: frozenset(zones) for code, zones in found.items()}
+
+
+def _country_zones(region: Optional[str]) -> frozenset[str]:
+    return _zones_by_country().get(region or "", frozenset())
+
+
+def phone_candidate_zones(phone: Optional[str]) -> frozenset[str]:
+    """Every zone the phone's country (or area) can be in, or empty when the number says nothing: what a company's HQ must fall inside to
+    count against a phone that only gave a default (an Australian mobile is not in Boston because its employer is)."""
+    digits = _normalize_phone(phone)
+    if not digits.startswith("+"):
+        return frozenset()
+    try:
+        parsed = phonenumbers.parse(digits, None)
+        if not phonenumbers.is_possible_number(parsed):
+            return frozenset()
+        found = {PREFERRED_IANA_ZONE.get(zone, zone) for zone in phone_timezone.time_zones_for_number(parsed) if zone and zone != "Etc/Unknown"}
+        return frozenset(found | _country_zones(phonenumbers.region_code_for_number(parsed)))  # the library lists canonical zones only (no Melbourne for Australia)
+    except phonenumbers.NumberParseException:
+        return frozenset()
+
+
 def infer_timezone_from_location(location: Optional[str]) -> Optional[str]:
     """Return a zone from an explicit prospect location string."""
     if not location:
@@ -210,10 +247,11 @@ def infer_timezone_with_source(
     zone, default = phone_zone(phone)
     if zone and not default:
         return zone, "inferred"
-    # A phone that only gives a default is the last resort: the company's HQ is real evidence.
+    # A phone that only gives a default is the last resort: the company's HQ is real evidence, but only where the phone's country can be.
+    allowed = phone_candidate_zones(phone) if zone else frozenset()
     for text in (company_hq, company_region, company_name):
         found = _infer_from_region_text(text or "")
-        if found:
+        if found and (not allowed or found in allowed):
             return found, "inferred"
     return (zone, "fallback") if zone else (None, None)
 
