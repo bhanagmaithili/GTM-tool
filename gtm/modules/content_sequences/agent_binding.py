@@ -54,7 +54,7 @@ def _drafters_by_name(steps: list, plain: list[int]) -> dict[int, str] | None:  
     from gtm.modules.marketing_plan import step_binding  # noqa: PLC0415 - lazy: that package imports this one
 
     if any(step_binding.family(n) for n in names.values()):
-        return None  # a checker or packager with no action is the position rule's case (the wrong-kind refusal names it), never two drafters
+        return None  # a checker or packager with no action is the wrong-kind trap (refused at save by step_binding.wrong_kind), never a second drafter
     drafters = [i for i in plain if not names[i].startswith("research")]
     if len(drafters) < 2:
         return None
