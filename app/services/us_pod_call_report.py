@@ -1228,7 +1228,7 @@ def _event_tags_html(events: list[str] | None, is_mql: bool = False) -> str:
     return f'<div style="margin-top:4px;">{"".join(parts)}</div>'
 
 
-def _render_report_text(report: dict[str, Any]) -> str:
+def _render_report_text(report: dict[str, Any], *, with_logic: bool = True) -> str:
     lines = [
         _report_title(report),
         f"Reporting timezone: {report['timezone']}",
@@ -1275,20 +1275,42 @@ def _render_report_text(report: dict[str, Any]) -> str:
             if event_tags:
                 lines.append(f"{'':13}  {event_tags}")
 
-    lines.extend(
-        [
-            "",
-            "Counting logic:",
-            "- Includes activities where type or medium is call.",
-            "- Credits manual CRM calls to the user who logged the activity, matching Sales Analytics.",
-            "- Credits Aircall calls by Aircall user name when available, then deal/contact owner fallback.",
-            "- Mtg booked: calls logged with disposition 'demo scheduled/booked' or 'meeting confirmed'.",
-            "- Rejected: calls that did not connect (carrier/line failure or declined).",
-            "- Flags: per-rep exceptions to act on — '0 calls logged', 'below 50% of working-day average', or 'many calls missing outcome'. Blank (-) means no issues that day.",
-            f"- Uses {report['timezone']} so the report matches the configured US pod business day.",
-        ]
-    )
+    if with_logic:
+        lines.extend(_logic_lines(report))
     return "\n".join(lines)
+
+
+def _logic_lines(report: dict[str, Any]) -> list[str]:
+    """The Counting logic notes of the plain-text email. Printed once, after the last pod, in the one-email report."""
+    return [
+        "",
+        "Counting logic:",
+        "- Includes activities where type or medium is call.",
+        "- Credits manual CRM calls to the user who logged the activity, matching Sales Analytics.",
+        "- Credits Aircall calls by Aircall user name when available, then deal/contact owner fallback.",
+        "- Mtg booked: calls logged with disposition 'demo scheduled/booked' or 'meeting confirmed'.",
+        "- Rejected: calls that did not connect (carrier/line failure or declined).",
+        "- Flags: per-rep exceptions to act on — '0 calls logged', 'below 50% of working-day average', or 'many calls missing outcome'. Blank (-) means no issues that day.",
+        f"- Uses {report['timezone']} so the report matches the configured US pod business day.",
+    ]
+
+
+def _logic_html(report: dict[str, Any]) -> str:
+    """The Counting logic notes of the HTML email. Printed once, after the last pod, in the one-email report."""
+    return (
+        f"""
+    <h3 style="margin:24px 0 6px 0;font-size:13px;color:#475569;text-transform:uppercase;letter-spacing:0.04em;">Counting logic</h3>
+    <ul style="margin:0;padding-left:20px;color:#475569;font-size:13px;line-height:1.6;">
+      <li>Includes activities where type or medium is <code>call</code>.</li>
+      <li>Credits manual CRM calls to the user who logged the activity, matching Sales Analytics.</li>
+      <li>Credits Aircall calls by Aircall user name when available, then deal/contact owner fallback.</li>
+      <li><strong>Mtg booked</strong>: calls logged with disposition &ldquo;demo scheduled/booked&rdquo; or &ldquo;meeting confirmed&rdquo;.</li>
+      <li><strong>Rejected</strong>: calls that did not connect (carrier/line failure or declined).</li>
+      <li><strong>Flags</strong>: per-rep exceptions to act on &mdash; &ldquo;0 calls logged&rdquo;, &ldquo;below 50% of working-day average&rdquo;, or &ldquo;many calls missing outcome&rdquo;. A dash (&mdash;) means no issues that day.</li>
+      <li>Uses {html.escape(report['timezone'])} so the report matches the configured US pod business day.</li>
+    </ul>
+    """
+    )
 
 
 def _render_report_html(report: dict[str, Any], *, with_logic: bool = True) -> str:
@@ -1384,20 +1406,7 @@ def _render_report_html(report: dict[str, Any], *, with_logic: bool = True) -> s
     </div>
     """
 
-    logic_html = (
-        f"""
-    <h3 style="margin:24px 0 6px 0;font-size:13px;color:#475569;text-transform:uppercase;letter-spacing:0.04em;">Counting logic</h3>
-    <ul style="margin:0;padding-left:20px;color:#475569;font-size:13px;line-height:1.6;">
-      <li>Includes activities where type or medium is <code>call</code>.</li>
-      <li>Credits manual CRM calls to the user who logged the activity, matching Sales Analytics.</li>
-      <li>Credits Aircall calls by Aircall user name when available, then deal/contact owner fallback.</li>
-      <li><strong>Mtg booked</strong>: calls logged with disposition &ldquo;demo scheduled/booked&rdquo; or &ldquo;meeting confirmed&rdquo;.</li>
-      <li><strong>Rejected</strong>: calls that did not connect (carrier/line failure or declined).</li>
-      <li><strong>Flags</strong>: per-rep exceptions to act on &mdash; &ldquo;0 calls logged&rdquo;, &ldquo;below 50% of working-day average&rdquo;, or &ldquo;many calls missing outcome&rdquo;. A dash (&mdash;) means no issues that day.</li>
-      <li>Uses {html.escape(report['timezone'])} so the report matches the configured US pod business day.</li>
-    </ul>
-    """
-    ) if with_logic else ""
+    logic_html = _logic_html(report) if with_logic else ""
 
     return f"""
     <h2 style="margin:0 0 6px 0;font-size:17px;font-weight:500;color:#1f2a37;">{html.escape(_report_title(report))}</h2>
@@ -1439,8 +1448,9 @@ async def _add_india_section(
     )  # fmt: skip
     india["pod_label"] = "India Pod"
     report["subject"] = _report_subject({**report, "pod_label": "US & India Pod"})
-    report["body"] = f"{report['body']}\n\n{_render_report_text(india)}"
-    report["html_body"] = f'{report["html_body"]}<hr style="margin:32px 0;border:0;border-top:1px solid #e5e3dc;">{_render_report_html(india, with_logic=False)}'
+    # The Counting logic notes are the same for both pods: they come once, after the India box, not between the two.
+    report["body"] = "\n".join([_render_report_text(report, with_logic=False), "", _render_report_text(india, with_logic=False), *_logic_lines(report)])
+    report["html_body"] = f'{_render_report_html(report, with_logic=False)}<hr style="margin:32px 0;border:0;border-top:1px solid #e5e3dc;">{_render_report_html(india, with_logic=False)}{_logic_html(report)}'
     report["sections"] = ["US Pod", "India Pod"]
     report["india_rows"] = india["rows"]
 

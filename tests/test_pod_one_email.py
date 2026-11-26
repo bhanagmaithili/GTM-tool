@@ -81,6 +81,8 @@ async def test_the_email_has_a_us_section_and_an_india_section_built_on_the_us_s
     html = delivered["html_body"]
     assert "US Pod Daily Call Report" in html and "India Pod Daily Call Report" in html and "Jacob" in html and "Dyuthith" in html
     assert html.index("US Pod Daily Call Report") < html.index("India Pod Daily Call Report") and html.count("Counting logic") == 1
+    assert html.index("India Pod Daily Call Report") < html.index("Counting logic")  # the notes come after both pods, not between them
+    assert delivered["body"].count("Counting logic") == 1 and delivered["body"].index("Dyuthith") < delivered["body"].index("Counting logic")  # the same in the plain-text email
     assert "Jacob" in delivered["body"] and "Dyuthith" in delivered["body"] and result["sections"] == ["US Pod", "India Pod"]
     # the India rows were built with the US pod's settings (its sales day), on the India roster
     assert built == [("daily", None, "Asia/Kolkata", False), ("daily", None, "Asia/Kolkata", True)]
