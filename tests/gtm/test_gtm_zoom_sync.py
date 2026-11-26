@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 import httpx
@@ -115,7 +115,16 @@ async def test_test_connection_says_what_is_wrong_in_plain_words(api, db_session
     assert (await api.post(f"{BASE}/zoom/test", headers=h)).json()["ok"] is False
 
 
+class _PinnedNow(datetime):
+    """The dry run reads datetime.now(UTC) for its 30-day window: pinned to TODAY (noon UTC) so the numbers do not drift with the calendar."""
+
+    @classmethod
+    def now(cls, tz=None):  # noqa: ANN001, ANN206
+        return datetime(TODAY.year, TODAY.month, TODAY.day, 12, tzinfo=tz or UTC)
+
+
 async def test_a_dry_run_shows_the_numbers_and_the_people_and_keeps_nothing(api, db_session, sealed, monkeypatch):
+    monkeypatch.setattr(service, "datetime", _PinnedNow)
     h = await _admin(db_session)
     await _event(db_session)
     await _save(api, h)
