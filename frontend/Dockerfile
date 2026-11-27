@@ -14,6 +14,10 @@ COPY . .
 ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
 
+# The badge scanner page address (frontend/booth-scan). Empty hides the scanner on Booth capture.
+ARG VITE_BOOTH_SCAN_URL=""
+ENV VITE_BOOTH_SCAN_URL=$VITE_BOOTH_SCAN_URL
+
 # The build outgrew Node's default heap (exit 134, "JavaScript heap out of memory").
 ENV NODE_OPTIONS=--max-old-space-size=6144
 

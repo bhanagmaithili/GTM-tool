@@ -7,6 +7,8 @@ import { CaptureForm } from "./CaptureForm";
 import { CsvUpload } from "./CsvUpload";
 import { DebriefPanel } from "./DebriefPanel";
 import { GuestsPanel } from "./GuestsPanel";
+import { ScanSection } from "./ScanSection";
+import { SCAN_APP_URL } from "./scanApp";
 
 type Tab = "capture" | "upload" | "guests" | "debrief";
 
@@ -70,7 +72,7 @@ export default function DuringPage() {
           ]}
         />
         {!eventId || !event ? <p className="text-fg-muted">There are no events yet.</p> : null}
-        {eventId && event && tab === "capture" ? <CaptureForm key={eventId} eventId={eventId} eventName={event.name} /> : null}
+        {eventId && event && tab === "capture" ? SCAN_APP_URL ? <ScanSection key={`scan-${eventId}`} eventId={eventId} eventName={event.name} /> : <CaptureForm key={eventId} eventId={eventId} eventName={event.name} /> : null}
         {eventId && event && tab === "upload" ? <CsvUpload key={eventId} eventId={eventId} eventName={event.name} /> : null}
         {eventId && tab === "guests" ? <GuestsPanel eventId={eventId} /> : null}
         {eventId && tab === "debrief" ? <DebriefPanel eventId={eventId} /> : null}

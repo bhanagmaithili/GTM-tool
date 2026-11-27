@@ -1,0 +1,2483 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#09090b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Zipp Scan">
+    <title>Zippy Scan — Smart Badge & Lead Intelligence</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- jsQR for real-time & image QR decoding -->
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <!-- Font Awesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        zippy: {
+                            400: '#4ade80',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            900: '#052e16'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+        .tab-view {
+            display: none;
+        }
+        .tab-view.active {
+            display: block;
+        }
+        .spinner {
+            border: 3px solid rgba(34, 197, 94, 0.2);
+            border-top-color: #22c55e;
+            border-radius: 50%;
+            width: 34px;
+            height: 34px;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-zinc-200 dark:bg-black text-zinc-900 dark:text-zinc-100 h-screen flex justify-center overflow-hidden transition-colors duration-200">
+
+    <!-- Mobile-First App Shell -->
+    <div class="w-full max-w-md bg-zinc-50 dark:bg-zinc-950 h-full shadow-2xl relative flex flex-col border-x border-zinc-200 dark:border-zinc-800">
+
+        <!-- Zippy Black & Green Header -->
+        <header class="bg-zinc-950 text-white px-5 py-3.5 border-b border-zinc-800 flex items-center justify-between shrink-0 z-20">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-zippy-500 text-zinc-950 flex items-center justify-center font-black shadow-sm shadow-zippy-500/30">
+                    <i class="fas fa-bolt text-sm"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-extrabold tracking-tight leading-none">Zipp Scan</h1>
+                    <p class="text-[10px] text-zinc-400 font-medium mt-0.5">QR + Web Verified Leads</p>
+                </div>
+            </div>
+            <button onclick="toggleTheme()" aria-label="Toggle Theme" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 flex items-center justify-center transition-colors">
+                <i id="header-theme-icon" class="fas fa-moon text-xs text-zippy-400"></i>
+            </button>
+        </header>
+
+        <!-- Main Scrollable Viewport -->
+        <main class="flex-1 overflow-y-auto pb-32 relative">
+
+            <!-- ==================== TAB 1 (LEFT): SAVED LEADS ==================== -->
+            <section id="view-leads" class="tab-view p-4 space-y-4">
+
+                <!-- Auth Notice -->
+                <div id="leads-auth-guard" class="hidden bg-zinc-900 text-white p-5 rounded-2xl text-center border border-zinc-800">
+                    <i class="fas fa-lock text-zippy-500 text-xl mb-2"></i>
+                    <p class="text-sm font-bold">Sign in to view saved leads</p>
+                    <button onclick="switchTab('profile')" class="mt-3 px-4 py-2 bg-zippy-500 text-zinc-950 rounded-xl text-xs font-bold">
+                        Open Profile
+                    </button>
+                </div>
+
+                <div id="leads-content" class="space-y-3.5">
+                    <!-- Top Header & Bulk Actions -->
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-lg font-extrabold tracking-tight">Saved Leads</h2>
+                            <span id="leads-count" class="bg-zippy-500/15 text-zippy-700 dark:text-zippy-400 border border-zippy-500/30 text-xs font-bold px-2.5 py-0.5 rounded-full">0</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="enrichAllLeads()" id="enrich-all-btn" class="px-3 py-1.5 rounded-xl bg-zinc-950 dark:bg-zippy-500 text-zippy-400 dark:text-zinc-950 text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition-opacity shadow-sm">
+                                <i class="fas fa-wand-magic-sparkles"></i>
+                                <span>Enrich All</span>
+                            </button>
+                            <div class="relative">
+                                <button onclick="toggleExportMenu()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-bold flex items-center gap-1.5 hover:border-zippy-500/50 transition-colors">
+                                    <i class="fas fa-download text-zippy-600 dark:text-zippy-400"></i>
+                                    <span>Export</span>
+                                </button>
+                                <div id="export-menu" class="hidden absolute right-0 mt-1.5 w-36 bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-xl py-1 z-30 text-xs font-bold">
+                                    <button onclick="exportLeads('csv')" class="w-full px-3.5 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2">
+                                        <i class="fas fa-file-csv text-zippy-600"></i> Export CSV
+                                    </button>
+                                    <button onclick="exportLeads('json')" class="w-full px-3.5 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2">
+                                        <i class="fas fa-file-code text-amber-500"></i> Export JSON
+                                    </button>
+                                    <button onclick="exportLeads('vcf')" class="w-full px-3.5 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2">
+                                        <i class="fas fa-address-card text-sky-500"></i> Export vCard
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Search & Multi-Filter Controls (User + Event + Priority) -->
+                    <div class="space-y-2">
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-xs"></i>
+                            <input type="text" id="leadSearchInput" oninput="renderLeads()" placeholder="Search name, company, event, user..."
+                                   class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-zippy-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="relative">
+                                <i class="fas fa-user text-zippy-600 dark:text-zippy-400 text-[10px] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <select id="userFilterSelect" onchange="renderLeads()" aria-label="Filter by User"
+                                        class="w-full pl-7 pr-6 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[11px] font-bold focus:outline-none focus:ring-2 focus:ring-zippy-500 truncate">
+                                    <option value="ALL">All Users</option>
+                                </select>
+                            </div>
+                            <div class="relative">
+                                <i class="fas fa-calendar-day text-zippy-600 dark:text-zippy-400 text-[10px] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <select id="eventFilterSelect" onchange="renderLeads()" aria-label="Filter by Event"
+                                        class="w-full pl-7 pr-6 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[11px] font-bold focus:outline-none focus:ring-2 focus:ring-zippy-500 truncate">
+                                    <option value="ALL">All Events</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 text-[11px] font-bold flex-wrap">
+                                <button onclick="togglePriorityFilter('ALL')" data-pfilter="ALL" class="pfilter-btn px-3 py-1 rounded-lg bg-zinc-950 text-white dark:bg-zippy-500 dark:text-zinc-950">All</button>
+                                <button onclick="togglePriorityFilter('P1')" data-pfilter="P1" class="pfilter-btn px-3 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300">P1 Hot</button>
+                                <button onclick="togglePriorityFilter('P2')" data-pfilter="P2" class="pfilter-btn px-3 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300">P2 Warm</button>
+                                <button onclick="togglePriorityFilter('P3')" data-pfilter="P3" class="pfilter-btn px-3 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300">P3 Cool</button>
+                            </div>
+                            <button id="reset-filters-btn" onclick="resetAllLeadFilters()" class="hidden text-[10px] font-extrabold text-rose-500 hover:underline px-1.5 py-1 shrink-0">
+                                Reset
+                            </button>
+                        </div>
+                        <div id="active-filter-summary" class="hidden text-[10px] font-semibold text-zippy-700 dark:text-zippy-400 bg-zippy-500/10 border border-zippy-500/20 px-3 py-1.5 rounded-xl"></div>
+                    </div>
+
+                    <!-- Leads Container -->
+                    <div id="leads-list" class="space-y-3"></div>
+
+                    <!-- Empty State -->
+                    <div id="no-leads-msg" class="hidden text-center py-12 bg-white dark:bg-zinc-900 rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800">
+                        <div class="w-12 h-12 rounded-2xl bg-zippy-500/15 text-zippy-600 dark:text-zippy-400 flex items-center justify-center mx-auto mb-3">
+                            <i class="fas fa-qrcode text-xl"></i>
+                        </div>
+                        <p class="text-sm font-bold">No leads captured yet</p>
+                        <p class="text-xs text-zinc-400 mt-1">Tap the center Scan button to capture a badge.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== TAB 2 (CENTER): SCANNER ==================== -->
+            <section id="view-scan" class="tab-view active p-4 space-y-4">
+
+                <!-- Auth Notice -->
+                <div id="scan-auth-guard" class="hidden bg-zinc-900 text-white p-5 rounded-2xl text-center border border-zinc-800">
+                    <i class="fas fa-lock text-zippy-500 text-xl mb-2"></i>
+                    <p class="text-sm font-bold">Sign in required to scan badges</p>
+                    <button onclick="switchTab('profile')" class="mt-3 px-4 py-2 bg-zippy-500 text-zinc-950 rounded-xl text-xs font-bold">
+                        Go to Profile
+                    </button>
+                </div>
+
+                <div id="scan-content" class="space-y-4">
+                    <!-- Event Tag + Default Priority Strip -->
+                    <div class="bg-white dark:bg-zinc-900 p-3.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3">
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="eventTag" class="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                                    Event Tag (Auto-Marked from Badge / QR)
+                                </label>
+                                <span id="event-auto-badge" class="text-[10px] font-extrabold text-zippy-600 dark:text-zippy-400">
+                                    <i class="fas fa-magic mr-0.5"></i> Auto
+                                </span>
+                            </div>
+                            <div class="relative">
+                                <i class="fas fa-calendar-day absolute left-3.5 top-1/2 -translate-y-1/2 text-zippy-600 dark:text-zippy-400 text-xs"></i>
+                                <input type="text" id="eventTag" oninput="handleManualEventInput()" placeholder="Auto-detects from badge/QR (or type override)"
+                                       class="w-full pl-9 pr-8 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-zippy-500">
+                                <button type="button" id="clear-event-btn" onclick="clearManualEventTag()" title="Reset to Auto-Detect" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 text-xs">
+                                    <i class="fas fa-times-circle"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">Default Lead Priority</span>
+                            <div class="flex gap-1.5" id="default-priority-group">
+                                <button type="button" onclick="setDefaultPriority('P1')" data-defp="P1" class="defp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-zinc-200 dark:border-zinc-700 text-zinc-500">P1</button>
+                                <button type="button" onclick="setDefaultPriority('P2')" data-defp="P2" class="defp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-400">P2</button>
+                                <button type="button" onclick="setDefaultPriority('P3')" data-defp="P3" class="defp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-zinc-200 dark:border-zinc-700 text-zinc-500">P3</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Enhanced Scanner Action Hub -->
+                    <div id="action-buttons" class="bg-zinc-950 text-white rounded-3xl p-5 border border-zinc-800 shadow-xl space-y-5 relative overflow-hidden">
+                        <div class="absolute -top-16 -right-16 w-40 h-40 bg-zippy-500/20 rounded-full blur-2xl pointer-events-none"></div>
+
+                        <!-- Viewfinder Visual Illustration -->
+                        <div class="border border-dashed border-zinc-700 rounded-2xl p-5 flex flex-col items-center text-center bg-zinc-900/70">
+                            <div class="w-14 h-14 rounded-2xl bg-zippy-500/15 border border-zippy-500/30 flex items-center justify-center mb-3 text-zippy-400">
+                                <i class="fas fa-qrcode text-2xl"></i>
+                            </div>
+                            <h2 class="text-base font-extrabold tracking-tight">Smart Badge & QR Scanner</h2>
+                            <p class="text-xs text-zinc-400 mt-1 max-w-[250px] leading-relaxed">
+                                Scans badge QR code & text, then cross-verifies details online automatically.
+                            </p>
+                        </div>
+
+                        <!-- Prominent Primary + Secondary Action Placement -->
+                        <div class="space-y-2.5">
+                            <button onclick="startCamera()" class="w-full py-3.5 px-5 rounded-2xl bg-zippy-500 hover:bg-zippy-400 text-zinc-950 font-extrabold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-zippy-500/25 active:scale-[0.99] transition-all">
+                                <i class="fas fa-camera text-base"></i>
+                                <span>Capture Badge (Live Camera)</span>
+                            </button>
+
+                            <button onclick="document.getElementById('fileUpload').click()" class="w-full py-3 px-5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700/80 font-bold text-xs flex items-center justify-center gap-2 transition-colors">
+                                <i class="fas fa-images text-zippy-400"></i>
+                                <span>Import Badge from Gallery</span>
+                            </button>
+                            <input type="file" id="fileUpload" accept="image/*" class="hidden" onchange="handleFileUpload(event)">
+                        </div>
+                    </div>
+
+                    <!-- Live Camera Container (Controls cleanly separated from Bottom Nav) -->
+                    <div id="camera-container" class="hidden bg-zinc-950 rounded-3xl overflow-hidden shadow-xl border-2 border-zippy-500/60 mb-4">
+                        <div class="relative w-full h-[320px] sm:h-[360px] bg-black overflow-hidden">
+                            <video id="camera-video" class="w-full h-full object-cover" playsinline autoplay muted></video>
+                            <!-- Viewfinder Overlay -->
+                            <div class="absolute inset-0 m-5 border-2 border-zippy-400/75 rounded-2xl pointer-events-none flex flex-col justify-between p-3">
+                                <div class="self-center bg-zinc-950/85 text-zippy-400 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider border border-zippy-500/30">
+                                    Align Badge & QR Code
+                                </div>
+                                <div id="live-qr-indicator" class="hidden self-center bg-zippy-500 text-zinc-950 text-xs font-extrabold px-3.5 py-1 rounded-full shadow-lg">
+                                    <i class="fas fa-check-circle mr-1"></i> QR Locked
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Dedicated Capture Controls Bar -->
+                        <div class="p-3.5 bg-zinc-950 border-t border-zinc-800 flex items-center gap-2.5">
+                            <button onclick="stopCamera()" class="py-3 px-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                                <i class="fas fa-times"></i>
+                                <span>Cancel</span>
+                            </button>
+                            <button onclick="takeSnapshot()" aria-label="Capture Badge Photo" class="flex-1 py-3 px-5 rounded-2xl bg-zippy-500 hover:bg-zippy-400 text-zinc-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-zippy-500/25 active:scale-[0.98] transition-all">
+                                <i class="fas fa-camera text-base"></i>
+                                <span>Capture Badge</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Processing State -->
+                    <div id="loading-state" class="hidden flex-col items-center justify-center py-12 px-4 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 text-center">
+                        <div class="spinner mb-3.5"></div>
+                        <p id="loading-text" class="text-sm font-extrabold">Fast-Reading Badge & QR...</p>
+                        <p class="text-xs text-zinc-400 mt-1">Capturing name, role, company & event tag</p>
+                    </div>
+
+                    <!-- Scanned Lead Preview Card (Fast Capture) -->
+                    <div id="result-card" class="hidden bg-white dark:bg-zinc-900 rounded-2xl shadow-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+                        <div class="bg-zinc-950 p-4 text-white border-b border-zinc-800">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span id="res-event-pill" class="bg-zippy-500/20 text-zippy-400 border border-zippy-500/30 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase">
+                                    Event
+                                </span>
+                                <span id="res-qr-badge" class="hidden bg-zippy-500 text-zinc-950 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
+                                    <i class="fas fa-qrcode mr-1"></i>QR Read
+                                </span>
+                            </div>
+                            <h3 id="res-name" class="text-lg font-extrabold">Attendee Name</h3>
+                            <p id="res-designation" class="text-xs text-zinc-300 font-medium mt-0.5">Designation</p>
+                            <p id="res-company" class="text-xs text-zippy-400 font-bold mt-1.5 flex items-center gap-1.5">
+                                <i class="fas fa-building"></i> <span>Company</span>
+                            </p>
+                        </div>
+
+                        <div class="p-4 space-y-3 text-xs">
+                            <!-- Editable Core Fields -->
+                            <div class="space-y-2">
+                                <div>
+                                    <label class="font-bold text-zinc-500 block mb-1">Full Name</label>
+                                    <input type="text" id="edit-name" oninput="syncPreviewEdits()" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="font-bold text-zinc-500 block mb-1">Designation</label>
+                                        <input type="text" id="edit-designation" oninput="syncPreviewEdits()" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                                    </div>
+                                    <div>
+                                        <label class="font-bold text-zinc-500 block mb-1">Company</label>
+                                        <input type="text" id="edit-company" oninput="syncPreviewEdits()" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="font-bold text-zinc-500 block mb-1">Auto-Detected Event Tag</label>
+                                    <input type="text" id="edit-event" oninput="syncPreviewEdits()" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                                </div>
+                            </div>
+
+                            <!-- Priority Selection -->
+                            <div class="flex items-center justify-between bg-zinc-50 dark:bg-zinc-950 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                                <span class="font-bold text-zinc-500">Lead Priority</span>
+                                <div class="flex gap-1.5">
+                                    <button type="button" onclick="setPreviewPriority('P1')" data-prevp="P1" class="prevp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-zinc-300 dark:border-zinc-700">P1</button>
+                                    <button type="button" onclick="setPreviewPriority('P2')" data-prevp="P2" class="prevp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-zinc-300 dark:border-zinc-700">P2</button>
+                                    <button type="button" onclick="setPreviewPriority('P3')" data-prevp="P3" class="prevp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-zinc-300 dark:border-zinc-700">P3</button>
+                                </div>
+                            </div>
+
+                            <!-- Who Saved This Lead Prompt -->
+                            <div class="bg-zippy-500/10 dark:bg-zippy-500/10 p-3 rounded-xl border border-zippy-500/30 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-extrabold text-zinc-800 dark:text-zinc-100 flex items-center gap-1.5">
+                                        <i class="fas fa-user-check text-zippy-600 dark:text-zippy-400"></i>
+                                        <span>Who is saving this lead?</span>
+                                    </span>
+                                    <span id="preview-selected-user-label" class="text-[10px] font-extrabold text-zippy-700 dark:text-zippy-400 uppercase"></span>
+                                </div>
+                                <div id="preview-user-pills" class="flex flex-wrap gap-1.5"></div>
+                                <div class="flex gap-1.5 pt-0.5">
+                                    <input type="text" id="quick-new-user-input" placeholder="Add another user name..."
+                                           class="flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-[11px] font-medium focus:outline-none focus:ring-1 focus:ring-zippy-500">
+                                    <button type="button" onclick="quickAddScannerUser()" class="px-2.5 py-1.5 rounded-lg bg-zinc-950 dark:bg-zippy-500 text-white dark:text-zinc-950 text-[10px] font-extrabold">
+                                        + Add
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Background Enrichment Notice + Any Direct QR Contact -->
+                            <div class="bg-zinc-50 dark:bg-zinc-950 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2">
+                                <div class="flex items-center gap-2 text-[11px] font-bold text-zippy-700 dark:text-zippy-400">
+                                    <i class="fas fa-wand-magic-sparkles"></i>
+                                    <span>Email & LinkedIn will auto-enrich in background after saving</span>
+                                </div>
+                                <div id="res-instant-qr-contact" class="hidden pt-1.5 border-t border-zinc-200 dark:border-zinc-800 space-y-1 text-[11px] text-zinc-600 dark:text-zinc-300">
+                                    <div id="res-qr-email-row" class="hidden flex items-center gap-2">
+                                        <i class="fas fa-envelope text-zippy-500"></i>
+                                        <span id="res-qr-email" class="font-semibold truncate"></span>
+                                    </div>
+                                    <div id="res-qr-linkedin-row" class="hidden flex items-center gap-2">
+                                        <i class="fab fa-linkedin text-[#0a66c2]"></i>
+                                        <span id="res-qr-linkedin" class="font-semibold truncate"></span>
+                                    </div>
+                                </div>
+                                <div id="res-qr-row" class="hidden pt-1.5 border-t border-zinc-200 dark:border-zinc-800 flex items-start gap-2 text-[11px] text-zinc-400">
+                                    <i class="fas fa-qrcode mt-0.5 shrink-0"></i>
+                                    <span id="res-qr-data" class="break-all"></span>
+                                </div>
+                            </div>
+
+                            <!-- Save & Scan Next / Discard -->
+                            <div class="flex gap-2.5 pt-1">
+                                <button onclick="resetScanner()" class="flex-1 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 font-bold hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                                    Discard
+                                </button>
+                                <button onclick="saveLeadToDB()" class="flex-1 py-2.5 rounded-xl bg-zippy-500 hover:bg-zippy-400 text-zinc-950 font-extrabold shadow-md shadow-zippy-500/20 flex items-center justify-center gap-1.5">
+                                    <i class="fas fa-check"></i> Save & Scan Next
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== TAB 3 (RIGHT): PROFILE ==================== -->
+            <section id="view-profile" class="tab-view p-4 space-y-4">
+                <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 text-center shadow-sm">
+                    <!-- Logged Out -->
+                    <div id="profile-logged-out" class="hidden flex flex-col items-center">
+                        <div class="w-16 h-16 rounded-2xl bg-zinc-950 text-zippy-400 flex items-center justify-center mb-4 border border-zinc-800">
+                            <i class="fas fa-user-shield text-2xl"></i>
+                        </div>
+                        <h2 class="text-lg font-extrabold mb-1">Sign in to Zipp Scan</h2>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-5 leading-relaxed">
+                            Connect your Google account to tag scanned leads and sync across devices.
+                        </p>
+                        <button onclick="signInWithGoogle()" class="w-full py-3 px-4 rounded-xl bg-zinc-950 dark:bg-zippy-500 text-white dark:text-zinc-950 font-bold text-sm flex items-center justify-center gap-2.5 shadow">
+                            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-4 h-4" alt="Google" onerror="this.style.display='none'">
+                            <span>Sign in with Google</span>
+                        </button>
+                    </div>
+
+                    <!-- Logged In -->
+                    <div id="profile-logged-in" class="hidden flex flex-col items-center">
+                        <img id="profile-avatar" src="https://placehold.co/100x100/09090b/22c55e?text=ZP" alt="Profile" class="w-20 h-20 rounded-full border-4 border-zippy-500/30 mb-3 object-cover">
+                        <h2 id="profile-name" class="text-lg font-extrabold">Zippy User</h2>
+                        <p id="profile-email" class="text-xs text-zinc-500 dark:text-zinc-400 font-medium mb-5">user@zippy.app</p>
+
+                        <!-- Quick Stats -->
+                        <div class="grid grid-cols-3 gap-2 w-full mb-5">
+                            <div class="bg-zinc-50 dark:bg-zinc-950 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                                <div id="stat-total" class="text-base font-extrabold text-zippy-600 dark:text-zippy-400">0</div>
+                                <div class="text-[10px] font-bold text-zinc-400 uppercase">Leads</div>
+                            </div>
+                            <div class="bg-zinc-50 dark:bg-zinc-950 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                                <div id="stat-p1" class="text-base font-extrabold text-rose-500">0</div>
+                                <div class="text-[10px] font-bold text-zinc-400 uppercase">P1 Hot</div>
+                            </div>
+                            <div class="bg-zinc-50 dark:bg-zinc-950 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                                <div id="stat-verified" class="text-base font-extrabold text-emerald-500">0</div>
+                                <div class="text-[10px] font-bold text-zinc-400 uppercase">Verified</div>
+                            </div>
+                        </div>
+
+                        <button onclick="signOutUser()" class="w-full py-2.5 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-500/10 transition-colors">
+                            Sign Out
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Team & Scanner Users Management Card -->
+                <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-400">Scanner Team Users</h3>
+                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Tag scanned leads to the team member who captured them.</p>
+                        </div>
+                        <span id="team-users-count" class="bg-zippy-500/15 text-zippy-700 dark:text-zippy-400 text-[10px] font-extrabold px-2 py-0.5 rounded-full">1</span>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input type="text" id="newTeamUserInput" onkeydown="if(event.key==='Enter'){event.preventDefault();addTeamUser();}" placeholder="Enter team member's full name..."
+                               class="flex-1 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-zippy-500">
+                        <button type="button" onclick="addTeamUser()" class="px-3.5 py-2 rounded-xl bg-zippy-500 hover:bg-zippy-400 text-zinc-950 text-xs font-extrabold flex items-center gap-1.5 shrink-0">
+                            <i class="fas fa-user-plus"></i> Add
+                        </button>
+                    </div>
+
+                    <div id="team-users-list" class="space-y-1.5"></div>
+                </div>
+
+                <!-- Theme Preference Card (Light / Dark Mode) -->
+                <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-sm">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-400 mb-3">Appearance</h3>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="setTheme('light')" id="theme-btn-light" class="py-3 px-4 rounded-xl border-2 border-zippy-500 bg-zippy-500/10 font-bold text-xs flex items-center justify-center gap-2">
+                            <i class="fas fa-sun text-amber-500"></i> Light Mode
+                        </button>
+                        <button onclick="setTheme('dark')" id="theme-btn-dark" class="py-3 px-4 rounded-xl border border-zinc-200 dark:border-zinc-800 font-bold text-xs flex items-center justify-center gap-2">
+                            <i class="fas fa-moon text-zippy-400"></i> Dark Mode
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Deployment & AI Configuration Card -->
+                <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-400">AI & Deployment Config</h3>
+                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Optional Gemini API key for standalone web hosting.</p>
+                        </div>
+                        <span id="api-key-status-badge" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
+                            PnC + QR Ready
+                        </span>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="password" id="geminiApiKeyInput" placeholder="Paste Gemini API Key (AIza...)"
+                               class="flex-1 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-zippy-500">
+                        <button type="button" onclick="saveGeminiApiKey()" class="px-3.5 py-2 rounded-xl bg-zinc-950 dark:bg-zippy-500 text-white dark:text-zinc-950 text-xs font-extrabold shrink-0">
+                            Save
+                        </button>
+                        <button type="button" id="clear-apikey-btn" onclick="clearGeminiApiKey()" title="Clear Saved Key" class="hidden px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-rose-500 text-xs">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <canvas id="canvas" class="hidden"></canvas>
+        </main>
+
+        <!-- Bottom Navigation: Left = Leads | Center = Scan | Right = Profile -->
+        <nav class="absolute bottom-0 inset-x-0 bg-zinc-950 text-zinc-400 border-t border-zinc-800 h-16 px-4 flex items-center justify-around z-40">
+            <!-- Left: Leads -->
+            <button onclick="switchTab('leads')" id="nav-leads" class="flex flex-col items-center justify-center w-20 h-full hover:text-white transition-colors relative">
+                <i class="fas fa-address-book text-lg mb-0.5"></i>
+                <span class="text-[10px] font-bold">Leads</span>
+                <span id="nav-badge" class="hidden absolute top-2.5 right-5 w-2 h-2 rounded-full bg-zippy-500"></span>
+            </button>
+
+            <!-- Center: Prominent Scan Button -->
+            <button onclick="switchTab('scan')" id="nav-scan" class="flex flex-col items-center justify-center -mt-6 group">
+                <div id="nav-scan-circle" class="w-14 h-14 rounded-2xl bg-zippy-500 text-zinc-950 flex items-center justify-center shadow-lg shadow-zippy-500/30 border-4 border-zinc-950 group-active:scale-95 transition-transform">
+                    <i class="fas fa-qrcode text-xl"></i>
+                </div>
+                <span id="nav-scan-label" class="text-[10px] font-extrabold text-zippy-400 mt-1">Scan</span>
+            </button>
+
+            <!-- Right: Profile -->
+            <button onclick="switchTab('profile')" id="nav-profile" class="flex flex-col items-center justify-center w-20 h-full hover:text-white transition-colors">
+                <i class="fas fa-user-circle text-lg mb-0.5"></i>
+                <span class="text-[10px] font-bold">Profile</span>
+            </button>
+        </nav>
+
+        <!-- Edit Saved Lead Modal -->
+        <div id="edit-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-zinc-900 w-full max-w-sm rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-2xl space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-extrabold">Edit Lead Details</h3>
+                    <button onclick="closeEditModal()" class="text-zinc-400 hover:text-zinc-600"><i class="fas fa-times"></i></button>
+                </div>
+                <input type="hidden" id="modal-lead-id">
+                <div class="space-y-2.5 text-xs">
+                    <div>
+                        <label class="font-bold text-zinc-500 block mb-1">Full Name</label>
+                        <input type="text" id="modal-name" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="font-bold text-zinc-500 block mb-1">Designation</label>
+                            <input type="text" id="modal-designation" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                        </div>
+                        <div>
+                            <label class="font-bold text-zinc-500 block mb-1">Company</label>
+                            <input type="text" id="modal-company" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="font-bold text-zinc-500 block mb-1">Email Address</label>
+                        <input type="email" id="modal-email" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                    </div>
+                    <div>
+                        <label class="font-bold text-zinc-500 block mb-1">LinkedIn URL</label>
+                        <input type="url" id="modal-linkedin" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="font-bold text-zinc-500 block mb-1">Event Tag</label>
+                            <input type="text" id="modal-event" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold">
+                        </div>
+                        <div>
+                            <label class="font-bold text-zinc-500 block mb-1">Priority</label>
+                            <select id="modal-priority" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-bold">
+                                <option value="P1">P1 (Hot)</option>
+                                <option value="P2">P2 (Warm)</option>
+                                <option value="P3">P3 (Cool)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="font-bold text-zinc-500 block mb-1">Captured By (User)</label>
+                        <select id="modal-scanned-by" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-semibold"></select>
+                    </div>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button onclick="closeEditModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-bold">Cancel</button>
+                    <button onclick="saveEditedLead()" class="flex-1 py-2.5 rounded-xl bg-zippy-500 text-zinc-950 text-xs font-extrabold">Save Changes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+
+    <!-- Application Script -->
+    <script>
+        // Environment & State
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'zipp-scan-default';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const apiKey = "";
+        const LOCAL_STORAGE_KEY = `zipp_scan_leads_${appId}`;
+        const LOCAL_USERS_KEY = `zipp_scan_users_${appId}`;
+        const LOCAL_API_KEY = `zipp_scan_gemini_key_${appId}`;
+
+        let db = null;
+        let auth = null;
+        let fbAuthFns = null;
+        let fbStoreFns = null;
+        let currentUser = null;
+        let unsubscribeLeads = null;
+        let savedLeadsCache = [];
+        let teamUsers = [];
+        let activeScannerUser = "";
+        let stream = null;
+        let qrScanInterval = null;
+        let detectedLiveQr = "";
+        let pendingLeadData = null;
+        let defaultPriority = "P2";
+        let activePriorityFilters = [];
+        let isEventTagManual = false;
+
+        // --- Beacon CRM bridge ---------------------------------------------------------------------------------------------
+        // This page runs inside the CRM's Booth capture page. After a lead is saved here it is also handed to the CRM (which saves it
+        // as an event lead), and the CRM tells this page the event's name. Only the CRM addresses below are ever talked to.
+        const CRM_ORIGINS = ["https://gtm.beacon.li", "https://gtm.staging2.beacon.li", "http://localhost:8080", "http://localhost:5173", "http://127.0.0.1:5173"];
+        const crmOrigin = (() => {
+            try {
+                const asked = (location.ancestorOrigins && location.ancestorOrigins[0]) || (document.referrer ? new URL(document.referrer).origin : "");
+                return CRM_ORIGINS.includes(asked) ? asked : "";
+            } catch { return ""; }
+        })();
+        const inCrm = () => Boolean(crmOrigin) && window.parent !== window;
+
+        function sendToCrm(lead) {
+            if (!inCrm()) return;
+            const clean = (v, placeholder) => { const s = String(v || "").trim(); return s && s !== placeholder ? s : ""; };
+            const note = ["Scanned badge", lead.scannedBy ? `by ${lead.scannedBy}` : "", lead.linkedin ? `LinkedIn: ${lead.linkedin}` : ""].filter(Boolean).join(". ");
+            window.parent.postMessage({
+                source: "zippy-scan",
+                type: "lead-saved",
+                lead: {
+                    name: clean(lead.name, "Badge Attendee"),
+                    title: clean(lead.designation, "Delegate"),
+                    company: clean(lead.company, "Organization"),
+                    email: String(lead.email || "").trim(),
+                    priority: lead.priority || "P2",
+                    note
+                }
+            }, crmOrigin);
+        }
+
+        window.addEventListener("message", (event) => {
+            if (!inCrm() || event.origin !== crmOrigin || event.source !== window.parent || !event.data) return;
+            if (event.data.type === "set-event" && typeof event.data.name === "string" && event.data.name.trim()) {
+                const input = document.getElementById("eventTag");
+                if (input) { input.value = event.data.name.trim().slice(0, 200); isEventTagManual = true; }
+            } else if (event.data.type === "crm-result" && typeof event.data.message === "string") {
+                showToast(event.data.message.slice(0, 200), event.data.ok ? "success" : "error");
+            }
+        });
+
+        // --- Initialization ---
+        async function init() {
+            setTheme('light');
+            loadTeamUsers();
+            updateApiKeyStatusUI();
+            try {
+                if (firebaseConfig && Object.keys(firebaseConfig).length > 0) {
+                    const [appMod, authMod, storeMod] = await Promise.all([
+                        import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+                        import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+                        import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+                    ]);
+
+                    fbAuthFns = authMod;
+                    fbStoreFns = storeMod;
+
+                    const app = appMod.initializeApp(firebaseConfig);
+                    db = storeMod.getFirestore(app);
+                    auth = authMod.getAuth(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await authMod.signInWithCustomToken(auth, __initial_auth_token);
+                    } else if (!auth.currentUser) {
+                        await authMod.signInAnonymously(auth);
+                    }
+
+                    authMod.onAuthStateChanged(auth, (user) => {
+                        currentUser = user;
+                        syncSignedInUserToTeam();
+                        updateAuthUI();
+                        if (user) {
+                            listenToLeads();
+                        } else {
+                            if (unsubscribeLeads) unsubscribeLeads();
+                            savedLeadsCache = [];
+                            renderLeads();
+                        }
+                    });
+                    return;
+                }
+            } catch (err) {
+                console.warn("Firebase unavailable, using local workspace storage:", err);
+            }
+
+            // Fallback local workspace session for standalone static deployment
+            currentUser = {
+                uid: 'local-zippy-user',
+                displayName: 'Zippy Team',
+                email: 'team@zippy.app',
+                photoURL: 'https://placehold.co/100x100/09090b/22c55e?text=ZP'
+            };
+            syncSignedInUserToTeam();
+            loadLocalLeads();
+            updateAuthUI();
+            renderLeads();
+        }
+
+        // --- Deployment API Key Management ---
+        function getGeminiApiKey() {
+            if (typeof apiKey === 'string' && apiKey.trim()) return apiKey.trim();
+            try {
+                return (localStorage.getItem(LOCAL_API_KEY) || '').trim();
+            } catch {
+                return '';
+            }
+        }
+
+        function updateApiKeyStatusUI() {
+            const badge = document.getElementById('api-key-status-badge');
+            const input = document.getElementById('geminiApiKeyInput');
+            const clearBtn = document.getElementById('clear-apikey-btn');
+            const savedCustom = (() => {
+                try { return (localStorage.getItem(LOCAL_API_KEY) || '').trim(); } catch { return ''; }
+            })();
+            const hasActiveKey = Boolean(getGeminiApiKey());
+
+            if (input && savedCustom) input.value = savedCustom;
+            if (clearBtn) clearBtn.classList.toggle('hidden', !savedCustom);
+            if (badge) {
+                if (hasActiveKey) {
+                    badge.className = 'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-zippy-500/15 text-zippy-700 dark:text-zippy-400';
+                    badge.innerText = 'AI + Web Active';
+                } else {
+                    badge.className = 'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500';
+                    badge.innerText = 'QR + PnC Mode';
+                }
+            }
+        }
+
+        window.saveGeminiApiKey = function() {
+            const input = document.getElementById('geminiApiKeyInput');
+            const val = (input && input.value || '').trim();
+            if (!val) {
+                showToast("Paste a valid Gemini API key first.", "info");
+                return;
+            }
+            try {
+                localStorage.setItem(LOCAL_API_KEY, val);
+                updateApiKeyStatusUI();
+                showToast("Gemini API key saved for AI OCR & Web Search!", "success");
+            } catch {
+                showToast("Unable to save key in browser storage.", "error");
+            }
+        };
+
+        window.clearGeminiApiKey = function() {
+            try {
+                localStorage.removeItem(LOCAL_API_KEY);
+                const input = document.getElementById('geminiApiKeyInput');
+                if (input) input.value = '';
+                updateApiKeyStatusUI();
+                showToast("Custom API key removed.", "info");
+            } catch {
+                // Ignore storage errors
+            }
+        };
+
+        // --- Team / Scanner Users Management ---
+        function loadTeamUsers() {
+            try {
+                const raw = localStorage.getItem(LOCAL_USERS_KEY);
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && Array.isArray(parsed.users) && parsed.users.length > 0) {
+                    teamUsers = parsed.users;
+                    activeScannerUser = parsed.activeUser && teamUsers.includes(parsed.activeUser)
+                        ? parsed.activeUser
+                        : teamUsers[0];
+                    return;
+                }
+            } catch {
+                // Ignore storage parse errors
+            }
+            teamUsers = ["Zippy Team"];
+            activeScannerUser = "Zippy Team";
+        }
+
+        function persistTeamUsers() {
+            try {
+                localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify({
+                    users: teamUsers,
+                    activeUser: activeScannerUser
+                }));
+            } catch {
+                // Ignore storage quota errors
+            }
+        }
+
+        function syncSignedInUserToTeam() {
+            if (!currentUser) return;
+            const profileName = (currentUser.displayName || (currentUser.email ? currentUser.email.split("@")[0] : "") || "").trim();
+            if (!profileName) return;
+
+            if (teamUsers.length === 1 && teamUsers[0] === "Zippy Team" && profileName !== "Zippy Team") {
+                teamUsers = [profileName];
+                activeScannerUser = profileName;
+                persistTeamUsers();
+            } else if (!teamUsers.some(u => u.toLowerCase() === profileName.toLowerCase())) {
+                teamUsers.unshift(profileName);
+                activeScannerUser = profileName;
+                persistTeamUsers();
+            }
+            renderTeamUsersUI();
+        }
+
+        window.addTeamUser = function() {
+            const input = document.getElementById('newTeamUserInput');
+            const name = (input && input.value || "").trim();
+            if (!name) {
+                showToast("Enter a user name first.", "info");
+                return;
+            }
+            const existing = teamUsers.find(u => u.toLowerCase() === name.toLowerCase());
+            if (existing) {
+                activeScannerUser = existing;
+                persistTeamUsers();
+                renderTeamUsersUI();
+                input.value = "";
+                showToast(`${existing} set as active user.`, "info");
+                return;
+            }
+            teamUsers.push(name);
+            activeScannerUser = name;
+            persistTeamUsers();
+            input.value = "";
+            renderTeamUsersUI();
+            renderLeads();
+            showToast(`Added user: ${name}`, "success");
+        };
+
+        window.quickAddScannerUser = function() {
+            const input = document.getElementById('quick-new-user-input');
+            const name = (input && input.value || "").trim();
+            if (!name) return;
+            const existing = teamUsers.find(u => u.toLowerCase() === name.toLowerCase());
+            const chosen = existing || name;
+            if (!existing) {
+                teamUsers.push(chosen);
+            }
+            activeScannerUser = chosen;
+            persistTeamUsers();
+            input.value = "";
+            if (pendingLeadData) {
+                pendingLeadData.scannedBy = chosen;
+                renderScannerUserSelector();
+            }
+            renderTeamUsersUI();
+            renderLeads();
+            showToast(`Tagging lead to ${chosen}`, "success");
+        };
+
+        window.setActiveTeamUser = function(name) {
+            if (!teamUsers.includes(name)) return;
+            activeScannerUser = name;
+            persistTeamUsers();
+            renderTeamUsersUI();
+            if (pendingLeadData) {
+                pendingLeadData.scannedBy = name;
+                renderScannerUserSelector();
+            }
+            showToast(`Active scanner user: ${name}`, "success");
+        };
+
+        window.removeTeamUser = function(name) {
+            if (teamUsers.length <= 1) {
+                showToast("At least one scanner user is required.", "info");
+                return;
+            }
+            teamUsers = teamUsers.filter(u => u !== name);
+            if (activeScannerUser === name) {
+                activeScannerUser = teamUsers[0];
+            }
+            persistTeamUsers();
+            renderTeamUsersUI();
+            renderLeads();
+            showToast(`Removed ${name}`, "info");
+        };
+
+        function renderTeamUsersUI() {
+            const listEl = document.getElementById('team-users-list');
+            const countEl = document.getElementById('team-users-count');
+            const profileNameEl = document.getElementById('profile-name');
+            if (countEl) countEl.innerText = teamUsers.length;
+            if (profileNameEl && activeScannerUser) {
+                profileNameEl.innerText = activeScannerUser;
+            }
+            if (!listEl) return;
+
+            listEl.innerHTML = teamUsers.map(user => {
+                const isActive = user === activeScannerUser;
+                return `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${isActive ? 'bg-zippy-500/10 border-zippy-500/40' : 'bg-zinc-50 dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800'}">
+                    <button type="button" onclick="setActiveTeamUser('${escapeJsStr(user)}')" class="flex items-center gap-2 text-left flex-1 min-w-0">
+                        <span class="w-6 h-6 rounded-full ${isActive ? 'bg-zippy-500 text-zinc-950' : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'} text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                            ${escapeHtml(user.charAt(0).toUpperCase())}
+                        </span>
+                        <span class="text-xs font-bold truncate">${escapeHtml(user)}</span>
+                        ${isActive ? '<span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-zippy-500 text-zinc-950 shrink-0">Active</span>' : ''}
+                    </button>
+                    ${teamUsers.length > 1 ? `
+                        <button type="button" onclick="removeTeamUser('${escapeJsStr(user)}')" aria-label="Remove user" class="ml-2 text-zinc-400 hover:text-rose-500 text-xs px-1.5">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    ` : ''}
+                </div>`;
+            }).join('');
+        }
+
+        function renderScannerUserSelector() {
+            const container = document.getElementById('preview-user-pills');
+            const labelEl = document.getElementById('preview-selected-user-label');
+            if (!container || !pendingLeadData) return;
+
+            const selected = pendingLeadData.scannedBy || activeScannerUser || teamUsers[0] || "Zippy Team";
+            pendingLeadData.scannedBy = selected;
+            if (labelEl) labelEl.innerText = selected;
+
+            container.innerHTML = teamUsers.map(user => {
+                const isSelected = user === selected;
+                return `
+                <button type="button" onclick="selectPreviewScannerUser('${escapeJsStr(user)}')"
+                    class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all flex items-center gap-1.5 ${isSelected ? 'bg-zippy-500 border-zippy-500 text-zinc-950 shadow-sm' : 'bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zippy-500/50'}">
+                    <i class="fas ${isSelected ? 'fa-check-circle' : 'fa-user'} text-[10px]"></i>
+                    <span>${escapeHtml(user)}</span>
+                </button>`;
+            }).join('');
+        }
+
+        window.selectPreviewScannerUser = function(user) {
+            if (!pendingLeadData) return;
+            pendingLeadData.scannedBy = user;
+            activeScannerUser = user;
+            persistTeamUsers();
+            renderScannerUserSelector();
+            renderTeamUsersUI();
+        };
+
+        function loadLocalLeads() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                savedLeadsCache = raw ? JSON.parse(raw) : [];
+            } catch {
+                savedLeadsCache = [];
+            }
+        }
+
+        function persistLocalLeads() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(savedLeadsCache));
+            } catch {
+                // Ignore storage quota errors
+            }
+        }
+
+        // --- Theme Management ---
+        window.setTheme = function(mode) {
+            const html = document.documentElement;
+            const isDark = mode === 'dark';
+            html.classList.toggle('dark', isDark);
+            html.classList.toggle('light', !isDark);
+
+            const headerIcon = document.getElementById('header-theme-icon');
+            if (headerIcon) {
+                headerIcon.className = isDark ? 'fas fa-sun text-xs text-zippy-400' : 'fas fa-moon text-xs text-zippy-400';
+            }
+
+            const lightBtn = document.getElementById('theme-btn-light');
+            const darkBtn = document.getElementById('theme-btn-dark');
+            if (lightBtn && darkBtn) {
+                lightBtn.className = !isDark
+                    ? 'py-3 px-4 rounded-xl border-2 border-zippy-500 bg-zippy-500/10 font-bold text-xs flex items-center justify-center gap-2'
+                    : 'py-3 px-4 rounded-xl border border-zinc-800 font-bold text-xs flex items-center justify-center gap-2 text-zinc-400';
+                darkBtn.className = isDark
+                    ? 'py-3 px-4 rounded-xl border-2 border-zippy-500 bg-zippy-500/10 font-bold text-xs flex items-center justify-center gap-2 text-white'
+                    : 'py-3 px-4 rounded-xl border border-zinc-200 font-bold text-xs flex items-center justify-center gap-2 text-zinc-600';
+            }
+        };
+
+        window.toggleTheme = function() {
+            const isDark = document.documentElement.classList.contains('dark');
+            setTheme(isDark ? 'light' : 'dark');
+        };
+
+        // --- Navigation ---
+        window.switchTab = function(tabName) {
+            if (tabName !== 'scan') stopCamera();
+
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(`view-${tabName}`);
+            if (target) target.classList.add('active');
+
+            const leadsNav = document.getElementById('nav-leads');
+            const profileNav = document.getElementById('nav-profile');
+            const scanLabel = document.getElementById('nav-scan-label');
+
+            leadsNav.className = tabName === 'leads'
+                ? 'flex flex-col items-center justify-center w-20 h-full text-zippy-400 transition-colors relative'
+                : 'flex flex-col items-center justify-center w-20 h-full text-zinc-400 hover:text-white transition-colors relative';
+
+            profileNav.className = tabName === 'profile'
+                ? 'flex flex-col items-center justify-center w-20 h-full text-zippy-400 transition-colors'
+                : 'flex flex-col items-center justify-center w-20 h-full text-zinc-400 hover:text-white transition-colors';
+
+            scanLabel.className = tabName === 'scan'
+                ? 'text-[10px] font-extrabold text-zippy-400 mt-1'
+                : 'text-[10px] font-bold text-zinc-400 mt-1';
+
+            if (tabName === 'leads') {
+                document.getElementById('nav-badge').classList.add('hidden');
+            }
+        };
+
+        // --- Auth UI & Actions ---
+        function updateAuthUI() {
+            const loggedIn = Boolean(currentUser);
+            document.getElementById('profile-logged-out').classList.toggle('hidden', loggedIn);
+            document.getElementById('profile-logged-in').classList.toggle('hidden', !loggedIn);
+            document.getElementById('scan-auth-guard').classList.toggle('hidden', loggedIn);
+            document.getElementById('scan-content').classList.toggle('hidden', !loggedIn);
+            document.getElementById('leads-auth-guard').classList.toggle('hidden', loggedIn);
+            document.getElementById('leads-content').classList.toggle('hidden', !loggedIn);
+
+            if (loggedIn) {
+                document.getElementById('profile-name').innerText = activeScannerUser || currentUser.displayName || 'Zippy Scanner User';
+                document.getElementById('profile-email').innerText = currentUser.email || 'Workspace Session';
+                document.getElementById('profile-avatar').src = currentUser.photoURL || 'https://placehold.co/100x100/09090b/22c55e?text=ZP';
+                renderTeamUsersUI();
+            }
+        }
+
+        window.signInWithGoogle = async function() {
+            if (auth && fbAuthFns) {
+                try {
+                    await fbAuthFns.signInWithPopup(auth, new fbAuthFns.GoogleAuthProvider());
+                    showToast("Signed in with Google!", "success");
+                    return;
+                } catch (err) {
+                    if (err && err.code === 'auth/popup-closed-by-user') return;
+                    await fbAuthFns.signInAnonymously(auth);
+                    showToast("Signed in to Workspace Session.", "info");
+                    return;
+                }
+            }
+            currentUser = {
+                uid: 'local-zippy-user',
+                displayName: 'Zippy Team',
+                email: 'team@zippy.app',
+                photoURL: 'https://placehold.co/100x100/09090b/22c55e?text=ZP'
+            };
+            loadLocalLeads();
+            updateAuthUI();
+            renderLeads();
+            showToast("Signed in to Workspace Session.", "success");
+        };
+
+        window.signOutUser = async function() {
+            if (auth && fbAuthFns) {
+                await fbAuthFns.signOut(auth);
+            } else {
+                currentUser = null;
+                savedLeadsCache = [];
+                updateAuthUI();
+                renderLeads();
+            }
+            showToast("Signed out.", "info");
+        };
+
+        // --- Firestore / Local Lead Persistence Helpers ---
+        function listenToLeads() {
+            if (!db || !fbStoreFns || !currentUser) return;
+            if (unsubscribeLeads) unsubscribeLeads();
+
+            const leadsCol = fbStoreFns.collection(db, 'artifacts', appId, 'users', currentUser.uid, 'leads');
+            unsubscribeLeads = fbStoreFns.onSnapshot(leadsCol, (snapshot) => {
+                savedLeadsCache = snapshot.docs
+                    .map(docSnap => ({ id: docSnap.id, ...docSnap.data() }))
+                    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                renderLeads();
+            }, (err) => {
+                console.warn("Firestore listener error, falling back to local cache:", err);
+                loadLocalLeads();
+                renderLeads();
+            });
+        }
+
+        async function patchLead(leadId, updates) {
+            const idx = savedLeadsCache.findIndex(l => l.id === leadId);
+            if (idx !== -1) {
+                savedLeadsCache[idx] = { ...savedLeadsCache[idx], ...updates };
+                persistLocalLeads();
+                renderLeads();
+            }
+
+            if (db && fbStoreFns && currentUser) {
+                try {
+                    const ref = fbStoreFns.doc(db, 'artifacts', appId, 'users', currentUser.uid, 'leads', leadId);
+                    await fbStoreFns.updateDoc(ref, updates);
+                } catch (err) {
+                    console.warn("Firestore update skipped:", err);
+                }
+            }
+        }
+
+        // --- Priority Selection Helpers ---
+        window.setDefaultPriority = function(priority) {
+            defaultPriority = priority;
+            document.querySelectorAll('.defp-btn').forEach(btn => {
+                const isSelected = btn.dataset.defp === priority;
+                btn.className = isSelected
+                    ? `defp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${getPriorityBadgeStyle(priority)}`
+                    : 'defp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-zinc-200 dark:border-zinc-700 text-zinc-500';
+            });
+        };
+
+        window.setPreviewPriority = function(priority) {
+            if (!pendingLeadData) return;
+            pendingLeadData.priority = priority;
+            updatePreviewPriorityUI(priority);
+        };
+
+        function updatePreviewPriorityUI(priority) {
+            document.querySelectorAll('.prevp-btn').forEach(btn => {
+                const isSelected = btn.dataset.prevp === priority;
+                btn.className = isSelected
+                    ? `prevp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${getPriorityBadgeStyle(priority)}`
+                    : 'prevp-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-zinc-300 dark:border-zinc-700 text-zinc-500';
+            });
+        }
+
+        function getPriorityBadgeStyle(priority) {
+            if (priority === 'P1') return 'bg-rose-500/15 border border-rose-500/40 text-rose-600 dark:text-rose-400';
+            if (priority === 'P3') return 'bg-sky-500/15 border border-sky-500/40 text-sky-600 dark:text-sky-400';
+            return 'bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-400';
+        }
+
+        // --- Live Camera & Gallery Capture ---
+        window.startCamera = async function() {
+            const video = document.getElementById('camera-video');
+            const canvas = document.getElementById('canvas');
+            const qrIndicator = document.getElementById('live-qr-indicator');
+
+            detectedLiveQr = "";
+            qrIndicator.classList.add('hidden');
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+                    audio: false
+                });
+                video.srcObject = stream;
+                await video.play();
+
+                document.getElementById('action-buttons').classList.add('hidden');
+                document.getElementById('result-card').classList.add('hidden');
+                document.getElementById('camera-container').classList.remove('hidden');
+
+                if (qrScanInterval) clearInterval(qrScanInterval);
+                qrScanInterval = setInterval(() => {
+                    if (!video.videoWidth || !video.videoHeight || typeof jsQR !== 'function') return;
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const code = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
+                    if (code && code.data) {
+                        detectedLiveQr = code.data.trim();
+                        qrIndicator.classList.remove('hidden');
+                    }
+                }, 280);
+            } catch (err) {
+                console.warn("Camera access error:", err);
+                showToast("Camera unavailable. Try importing from gallery.", "error");
+                stopCamera();
+            }
+        };
+
+        window.stopCamera = function() {
+            if (qrScanInterval) {
+                clearInterval(qrScanInterval);
+                qrScanInterval = null;
+            }
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            const video = document.getElementById('camera-video');
+            if (video) video.srcObject = null;
+            document.getElementById('camera-container').classList.add('hidden');
+            if (document.getElementById('result-card').classList.contains('hidden')) {
+                document.getElementById('action-buttons').classList.remove('hidden');
+            }
+        };
+
+        window.takeSnapshot = function() {
+            const video = document.getElementById('camera-video');
+            const canvas = document.getElementById('canvas');
+            if (!video || !video.videoWidth) {
+                showToast("Camera frame not ready yet.", "info");
+                return;
+            }
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            let qrPayload = detectedLiveQr;
+            if (!qrPayload && typeof jsQR === 'function') {
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imgData.data, imgData.width, imgData.height);
+                if (code && code.data) qrPayload = code.data.trim();
+            }
+
+            const base64Image = canvas.toDataURL('image/jpeg', 0.9);
+            stopCamera();
+            processBadgeImage(base64Image, qrPayload);
+        };
+
+        window.handleFileUpload = function(event) {
+            const file = event.target && event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(loadEvent) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.getElementById('canvas');
+                    const maxDim = 1400;
+                    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    let qrPayload = "";
+                    if (typeof jsQR === 'function') {
+                        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const code = jsQR(imgData.data, imgData.width, imgData.height);
+                        if (code && code.data) qrPayload = code.data.trim();
+                    }
+
+                    const base64Image = canvas.toDataURL('image/jpeg', 0.9);
+                    event.target.value = "";
+                    processBadgeImage(base64Image, qrPayload);
+                };
+                img.src = loadEvent.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        // --- Event Tag Input Helpers ---
+        window.handleManualEventInput = function() {
+            const val = document.getElementById('eventTag').value.trim();
+            isEventTagManual = val.length > 0;
+            const badge = document.getElementById('event-auto-badge');
+            const clearBtn = document.getElementById('clear-event-btn');
+            if (badge) {
+                badge.innerHTML = isEventTagManual
+                    ? `<i class="fas fa-lock mr-0.5"></i> Manual`
+                    : `<i class="fas fa-magic mr-0.5"></i> Auto`;
+            }
+            if (clearBtn) clearBtn.classList.toggle('hidden', !isEventTagManual);
+        };
+
+        window.clearManualEventTag = function() {
+            const input = document.getElementById('eventTag');
+            input.value = "";
+            isEventTagManual = false;
+            handleManualEventInput();
+        };
+
+        // --- Fast QR & Badge Reader (Name, Designation, Company, Auto Event Tag) ---
+        function parseQrInstant(qrData) {
+            if (!qrData) return {};
+            const raw = String(qrData).trim();
+            const parsed = {
+                name: "",
+                designation: "",
+                company: "",
+                email: "",
+                linkedin: extractLinkedInFromText(raw),
+                event: ""
+            };
+
+            // 1. JSON payload
+            if (raw.startsWith("{") && raw.endsWith("}")) {
+                try {
+                    const obj = JSON.parse(raw);
+                    parsed.name = obj.name || obj.fullName || [obj.firstName, obj.lastName].filter(Boolean).join(" ") || "";
+                    parsed.designation = obj.title || obj.designation || obj.role || obj.jobTitle || "";
+                    parsed.company = obj.company || obj.organization || obj.org || "";
+                    parsed.email = obj.email || obj.mail || "";
+                    parsed.linkedin = extractLinkedInFromText(obj.linkedin || obj.linkedinUrl || raw);
+                    parsed.event = obj.event || obj.eventName || obj.conference || "";
+                    return parsed;
+                } catch {
+                    // Fall through to vCard/text parsing
+                }
+            }
+
+            // 2. vCard payload
+            if (/BEGIN:VCARD/i.test(raw)) {
+                const fnMatch = raw.match(/^FN(?:;[^:]*)?:(.+)$/im);
+                const nMatch = raw.match(/^N(?:;[^:]*)?:([^;\r\n]*);([^;\r\n]*)/im);
+                const titleMatch = raw.match(/^TITLE(?:;[^:]*)?:(.+)$/im);
+                const orgMatch = raw.match(/^ORG(?:;[^:]*)?:([^;\r\n]+)/im);
+                const emailMatch = raw.match(/^EMAIL(?:;[^:]*)?:(.+)$/im);
+                if (fnMatch) parsed.name = fnMatch[1].trim();
+                else if (nMatch) parsed.name = `${nMatch[2].trim()} ${nMatch[1].trim()}`.trim();
+                if (titleMatch) parsed.designation = titleMatch[1].trim();
+                if (orgMatch) parsed.company = orgMatch[1].trim();
+                if (emailMatch) parsed.email = emailMatch[1].trim();
+                return parsed;
+            }
+
+            // 3. MECARD payload
+            if (/^MECARD:/i.test(raw)) {
+                const n = raw.match(/N:([^;]+)/i);
+                const org = raw.match(/ORG:([^;]+)/i);
+                const email = raw.match(/EMAIL:([^;]+)/i);
+                const title = raw.match(/TITLE:([^;]+)/i);
+                if (n) parsed.name = n[1].split(",").reverse().join(" ").trim();
+                if (org) parsed.company = org[1].trim();
+                if (email) parsed.email = email[1].trim();
+                if (title) parsed.designation = title[1].trim();
+                return parsed;
+            }
+
+            // 4. Generic email extraction
+            const mailMatch = raw.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+            if (mailMatch) parsed.email = mailMatch[0].toLowerCase();
+
+            return parsed;
+        }
+
+        async function fastExtractBadgeInfo(base64Image, qrData) {
+            const qrFallback = parseQrInstant(qrData);
+            const activeKey = getGeminiApiKey();
+            const cleanBase64 = String(base64Image || "").split(",")[1] || "";
+
+            if (!activeKey && !cleanBase64) return qrFallback;
+
+            const prompt = `Extract the exact attendee and conference/event details visible on this conference badge image${qrData ? ` and QR payload ("${qrData}")` : ""}.
+Rules:
+1. Keep the attendee's exact name spelling as printed on the badge or QR payload.
+2. Extract their exact designation/role, company/organization name, and the conference/event title printed on the badge header/lanyard/footer.
+3. If an email or LinkedIn URL is explicitly visible on the badge or QR payload, include it; otherwise leave empty string.
+
+Respond ONLY with valid JSON:
+{
+  "name": "",
+  "designation": "",
+  "company": "",
+  "event": "",
+  "email": "",
+  "linkedin": ""
+}`;
+
+            try {
+                const parts = [{ text: prompt }];
+                if (cleanBase64) {
+                    parts.push({ inlineData: { mimeType: "image/jpeg", data: cleanBase64 } });
+                }
+
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${activeKey}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ contents: [{ role: "user", parts }] })
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    const rawText = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || "";
+                    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+                    if (jsonMatch) {
+                        const parsed = JSON.parse(jsonMatch[0]);
+                        return {
+                            name: (parsed.name || qrFallback.name || "").trim(),
+                            designation: (parsed.designation || qrFallback.designation || "").trim(),
+                            company: (parsed.company || qrFallback.company || "").trim(),
+                            event: (parsed.event || qrFallback.event || "").trim(),
+                            email: (parsed.email || qrFallback.email || "").trim(),
+                            linkedin: (parsed.linkedin || qrFallback.linkedin || "").trim()
+                        };
+                    }
+                }
+            } catch (err) {
+                console.warn("Fast badge extraction fallback:", err);
+            }
+
+            return qrFallback;
+        }
+
+        // --- QR + Online Cross-Verification & Enrichment (Multi-Method: Web + PnC + DNS MX) ---
+        function extractLinkedInFromText(text) {
+            if (!text) return "";
+            const match = String(text).match(/(?:https?:\/\/)?(?:[a-z]{2,3}\.)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9\-_%]+/i);
+            if (!match) return "";
+            const cleaned = match[0].replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+            return `https://${cleaned.startsWith("www.") ? cleaned : "www." + cleaned}`;
+        }
+
+        function parseNameParts(fullName) {
+            const cleaned = String(fullName || "")
+                .replace(/\b(dr|mr|mrs|ms|prof|sir|eng|ca|cpa|phd|md)\.?\b/gi, "")
+                .replace(/[^a-zA-Z\s'-]/g, " ")
+                .trim();
+            const tokens = cleaned.toLowerCase().split(/\s+/).filter(Boolean);
+            const first = (tokens[0] || "").replace(/[^a-z]/g, "");
+            const last = tokens.length > 1 ? (tokens[tokens.length - 1] || "").replace(/[^a-z]/g, "") : "";
+            const middle = tokens.length > 2 ? tokens.slice(1, -1).join("").replace(/[^a-z]/g, "") : "";
+            return {
+                first,
+                middle,
+                last,
+                f: first ? first[0] : "",
+                m: middle ? middle[0] : "",
+                l: last ? last[0] : ""
+            };
+        }
+
+        function guessFallbackDomain(company) {
+            if (!company) return "";
+            const clean = String(company).toLowerCase().trim();
+            // Preserve explicit domain-style company names like beacon.li or zoho.in
+            const explicitDomain = clean.match(/\b([a-z0-9-]+\.(?:com|io|ai|li|co|in|org|net|tech|app|dev|us|uk|ca|de|sg))\b/);
+            if (explicitDomain) return explicitDomain[1];
+
+            const base = clean
+                .replace(/\b(inc|incorporated|llc|ltd|limited|pvt|private|corp|corporation|co|company|technologies|technology|tech|solutions|systems|services|group|labs|global|india)\b/g, "")
+                .replace(/[^a-z0-9]/g, "");
+            return base.length >= 2 ? `${base}.com` : "";
+        }
+
+        // Method 1: Manual Permutations & Combinations (PnC) Generator for Corporate Emails
+        function generateEmailPnC(fullName, domain) {
+            const cleanDomain = String(domain || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").split("/")[0].trim();
+            const { first, middle, last, f, m, l } = parseNameParts(fullName);
+            if (!first || !cleanDomain || !cleanDomain.includes(".")) return [];
+
+            const rawPatterns = [];
+            if (first && last) {
+                rawPatterns.push({ email: `${first}.${last}@${cleanDomain}`, pattern: "first.last" });
+                rawPatterns.push({ email: `${first}@${cleanDomain}`, pattern: "first" });
+                rawPatterns.push({ email: `${f}${last}@${cleanDomain}`, pattern: "flast" });
+                rawPatterns.push({ email: `${first}${l}@${cleanDomain}`, pattern: "firstl" });
+                rawPatterns.push({ email: `${first}_${last}@${cleanDomain}`, pattern: "first_last" });
+                rawPatterns.push({ email: `${first}-${last}@${cleanDomain}`, pattern: "first-last" });
+                rawPatterns.push({ email: `${f}.${last}@${cleanDomain}`, pattern: "f.last" });
+                rawPatterns.push({ email: `${last}.${first}@${cleanDomain}`, pattern: "last.first" });
+                rawPatterns.push({ email: `${last}${f}@${cleanDomain}`, pattern: "lastf" });
+                rawPatterns.push({ email: `${last}@${cleanDomain}`, pattern: "last" });
+                if (middle) {
+                    rawPatterns.push({ email: `${first}.${m}.${last}@${cleanDomain}`, pattern: "first.m.last" });
+                    rawPatterns.push({ email: `${f}${m}${last}@${cleanDomain}`, pattern: "fmlast" });
+                }
+            } else {
+                rawPatterns.push({ email: `${first}@${cleanDomain}`, pattern: "first" });
+            }
+
+            const seen = new Set();
+            return rawPatterns.filter(item => {
+                if (seen.has(item.email)) return false;
+                seen.add(item.email);
+                return true;
+            });
+        }
+
+        // Method 2: Manual Permutations & Combinations (PnC) Generator for LinkedIn Profile URLs
+        function generateLinkedInPnC(fullName, company) {
+            const { first, middle, last, f, m, l } = parseNameParts(fullName);
+            const companySlug = String(company || "")
+                .toLowerCase()
+                .replace(/\b(inc|llc|ltd|pvt|corp|co|technologies|tech|solutions|group|labs|ai)\b/g, "")
+                .replace(/[^a-z0-9]/g, "");
+
+            if (!first) return [];
+
+            const slugs = [];
+            if (first && last) {
+                slugs.push({ url: `https://www.linkedin.com/in/${first}-${last}`, pattern: "first-last" });
+                slugs.push({ url: `https://www.linkedin.com/in/${first}${last}`, pattern: "firstlast" });
+                if (middle) {
+                    slugs.push({ url: `https://www.linkedin.com/in/${first}-${middle}-${last}`, pattern: "first-middle-last" });
+                    slugs.push({ url: `https://www.linkedin.com/in/${first}-${m}-${last}`, pattern: "first-m-last" });
+                }
+                slugs.push({ url: `https://www.linkedin.com/in/${f}${last}`, pattern: "flast" });
+                slugs.push({ url: `https://www.linkedin.com/in/${first}${l}`, pattern: "firstl" });
+                slugs.push({ url: `https://www.linkedin.com/in/${last}-${first}`, pattern: "last-first" });
+                if (companySlug && companySlug.length >= 2) {
+                    slugs.push({ url: `https://www.linkedin.com/in/${first}-${last}-${companySlug}`, pattern: "first-last-company" });
+                }
+            } else {
+                slugs.push({ url: `https://www.linkedin.com/in/${first}`, pattern: "first" });
+            }
+
+            const seen = new Set();
+            return slugs.filter(item => {
+                if (seen.has(item.url)) return false;
+                seen.add(item.url);
+                return true;
+            });
+        }
+
+        // Method 3: Live DNS MX Record Verification via Public DNS-over-HTTPS
+        async function verifyDomainMx(domain) {
+            if (!domain || !domain.includes(".")) return { hasMx: false, provider: "" };
+            try {
+                const res = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=MX`);
+                if (!res.ok) return { hasMx: false, provider: "" };
+                const data = await res.json();
+                const answers = Array.isArray(data.Answer) ? data.Answer : [];
+                if (answers.length === 0) return { hasMx: false, provider: "" };
+
+                const mxRecords = answers.map(a => String(a.data || "").toLowerCase()).join(" ");
+                let provider = "Active Mail Server";
+                if (mxRecords.includes("google") || mxRecords.includes("gmail")) provider = "Google Workspace";
+                else if (mxRecords.includes("outlook") || mxRecords.includes("protection.outlook")) provider = "Microsoft 365";
+                else if (mxRecords.includes("zoho")) provider = "Zoho Mail";
+                else if (mxRecords.includes("protonmail")) provider = "Proton Mail";
+
+                return { hasMx: true, provider };
+            } catch {
+                return { hasMx: false, provider: "" };
+            }
+        }
+
+        // Helper: Run Google-Search Grounded Gemini Query with Retries
+        async function runGroundedGeminiSearch(promptText) {
+            const activeKey = getGeminiApiKey();
+            const payload = {
+                contents: [{ role: "user", parts: [{ text: promptText }] }],
+                tools: [{ google_search: {} }]
+            };
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${activeKey}`;
+
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    const res = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                    if (res.ok) {
+                        const json = await res.json();
+                        const candidate = json && json.candidates && json.candidates[0];
+                        const rawText = (candidate && candidate.content && candidate.content.parts && candidate.content.parts[0] && candidate.content.parts[0].text) || "";
+                        const chunks = (candidate && candidate.groundingMetadata && candidate.groundingMetadata.groundingChunks) || [];
+                        const attribs = (candidate && candidate.groundingMetadata && candidate.groundingMetadata.groundingAttributions) || [];
+                        const groundedUrls = [
+                            ...chunks.map(c => (c && c.web && c.web.uri) || ""),
+                            ...attribs.map(a => (a && a.web && a.web.uri) || "")
+                        ].filter(Boolean);
+
+                        const match = rawText.match(/\{[\s\S]*\}/);
+                        return {
+                            parsed: match ? JSON.parse(match[0]) : null,
+                            groundedUrls
+                        };
+                    }
+                    if (res.status === 400 || res.status === 403) break;
+                } catch {
+                    // Retry with exponential backoff
+                }
+                await new Promise(r => setTimeout(r, 1200 * Math.pow(2, attempt)));
+            }
+            return { parsed: null, groundedUrls: [] };
+        }
+
+        // Method 4A: Deep Web Research for Official Domain, Corporate Email Pattern & Public Email
+        async function webResearchCompanyAndEmail({ qrData, name, designation, company }) {
+            const prompt = `Take your time and thoroughly search Google for the person and their organization to determine their official email details:
+- Person Name: "${name}"
+- Designation: "${designation}"
+- Company Name: "${company}"
+${qrData ? `- Badge QR Payload: "${qrData}"` : ""}
+
+Tasks:
+1. Search Google for "${company}" official website to find their exact primary corporate domain (for example: beacon.li, stripe.com, zoho.com — do NOT guess .com if the real company uses .li, .ai, .io, .co, .in, etc.).
+2. Search Google for "${company}" email format or "@<domain>" to identify the company's standard email pattern (such as "first.last", "first", "flast", "firstl", "first_last").
+3. Search Google for "${name}" "${company}" email to see if their exact public work email appears on a speaker bio, press release, GitHub, or company page.
+
+Respond ONLY with valid JSON:
+{
+  "companyDomain": "exact domain without https:// or www.",
+  "detectedPattern": "first.last or first or flast or firstl or unknown",
+  "publicEmail": "exact email found on the web or empty string",
+  "publicEmailVerified": true or false,
+  "verifiedDesignation": "updated designation if found or empty string",
+  "verifiedCompany": "official company name if found or empty string"
+}`;
+
+            return await runGroundedGeminiSearch(prompt);
+        }
+
+        // Method 4B: Deep Web Research + PnC Slug Cross-Check for LinkedIn Profile URL
+        async function webResearchLinkedIn({ qrData, name, designation, company, linkedinCandidates }) {
+            const candidateList = linkedinCandidates.slice(0, 6).map(c => c.url).join("\n- ");
+            const prompt = `Take your time and search Google thoroughly to locate the exact LinkedIn profile URL for this individual:
+- Full Name: "${name}"
+- Designation: "${designation}"
+- Company: "${company}"
+${qrData ? `- Badge QR Payload: "${qrData}"` : ""}
+
+Candidate LinkedIn PnC URLs generated from their name:
+- ${candidateList}
+
+Tasks:
+1. Search Google using queries like: site:linkedin.com/in "${name}" "${company}" and "${name}" "${designation}" "${company}" linkedin.
+2. Check if any of the candidate PnC LinkedIn URLs above or another exact https://www.linkedin.com/in/<slug> URL belongs to this person at "${company}".
+3. Return the exact canonical https://www.linkedin.com/in/<slug> URL if found on the web.
+
+Respond ONLY with valid JSON:
+{
+  "linkedinUrl": "exact https://www.linkedin.com/in/... URL if found on web, or empty string",
+  "confidence": "High or Medium or Low"
+}`;
+
+            return await runGroundedGeminiSearch(prompt);
+        }
+
+        // Master Deep Enrichment Pipeline (Combines QR + Web Search + PnC + DNS MX)
+        async function deepEnrichLead(leadData, onProgress = null) {
+            const report = async (stepText) => {
+                if (typeof onProgress === "function") await onProgress(stepText);
+            };
+
+            // Step 1: Discover Official Domain & Public Email via Web Search
+            await report("Step 1/4: Searching web for company domain & email pattern...");
+            const webEmailRes = await webResearchCompanyAndEmail({
+                qrData: leadData.qrData || "",
+                name: leadData.name,
+                designation: leadData.designation,
+                company: leadData.company
+            });
+            const emailInfo = webEmailRes.parsed || {};
+
+            const finalCompany = (emailInfo.verifiedCompany || leadData.company || "Organization").trim();
+            const finalDesignation = (emailInfo.verifiedDesignation || leadData.designation || "Delegate").trim();
+            const discoveredDomain = (emailInfo.companyDomain || "")
+                .toLowerCase()
+                .replace(/^https?:\/\/(www\.)?/, "")
+                .split("/")[0]
+                .trim() || guessFallbackDomain(finalCompany);
+
+            // Step 2: Generate Full Email PnC & Verify Domain MX Records
+            await report("Step 2/4: Generating email PnC & verifying domain MX...");
+            const emailCandidates = generateEmailPnC(leadData.name, discoveredDomain);
+            const mxInfo = await verifyDomainMx(discoveredDomain);
+
+            // Prioritize: 1) QR Direct Email -> 2) Web Public Email -> 3) Pattern-Matched PnC Email -> 4) Top PnC Email
+            const qrParsed = parseQrInstant(leadData.qrData || "") || {};
+            const qrEmail = (qrParsed.email || (leadData.emailStatus === "Verified" ? leadData.email : "") || "").trim().toLowerCase();
+            const webPublicEmail = (emailInfo.publicEmail || "").trim().toLowerCase();
+            const detectedPattern = (emailInfo.detectedPattern || "").toLowerCase().trim();
+
+            let bestEmail = "";
+            let emailStatus = "Unverified";
+            let emailMethod = "PnC Permutation";
+
+            if (qrEmail && qrEmail.includes("@")) {
+                bestEmail = qrEmail;
+                emailStatus = "Verified";
+                emailMethod = "QR Badge Match";
+            } else if (webPublicEmail && webPublicEmail.includes("@")) {
+                bestEmail = webPublicEmail;
+                emailStatus = emailInfo.publicEmailVerified ? "Verified" : "Unverified";
+                emailMethod = "Web Search Match";
+            } else if (emailCandidates.length > 0) {
+                const patternMatch = emailCandidates.find(c => c.pattern === detectedPattern);
+                const chosen = patternMatch || emailCandidates[0];
+                bestEmail = chosen.email;
+                if (patternMatch && mxInfo.hasMx) {
+                    emailStatus = "Verified";
+                    emailMethod = `Pattern (${chosen.pattern}) + MX`;
+                } else if (mxInfo.hasMx) {
+                    emailStatus = "Unverified";
+                    emailMethod = `PnC (${chosen.pattern}) • MX Active`;
+                } else {
+                    emailStatus = "Unverified";
+                    emailMethod = `PnC (${chosen.pattern})`;
+                }
+            }
+
+            // Ensure primary email is at the top of emailCandidates
+            const allEmailCandidates = bestEmail
+                ? [{ email: bestEmail, pattern: emailMethod }, ...emailCandidates.filter(c => c.email !== bestEmail)]
+                : emailCandidates;
+
+            // Step 3: Generate LinkedIn PnC Slugs & Search Web for Exact Profile
+            await report("Step 3/4: Searching web & PnC slugs for LinkedIn profile...");
+            const linkedinCandidates = generateLinkedInPnC(leadData.name, finalCompany);
+            const qrLinkedIn = extractLinkedInFromText(leadData.qrData || "") || extractLinkedInFromText(leadData.linkedin);
+
+            const webLiRes = await webResearchLinkedIn({
+                qrData: leadData.qrData || "",
+                name: leadData.name,
+                designation: finalDesignation,
+                company: finalCompany,
+                linkedinCandidates
+            });
+
+            const groundedLinkedIn = (webLiRes.groundedUrls || []).map(extractLinkedInFromText).find(Boolean) || "";
+            const llmLinkedIn = extractLinkedInFromText(webLiRes.parsed && webLiRes.parsed.linkedinUrl);
+
+            // Step 4: Cross-Verify & Score Final LinkedIn Profile URL
+            await report("Step 4/4: Cross-verifying & finalizing contact intelligence...");
+            let bestLinkedIn = "";
+            let linkedinStatus = "PnC Slug";
+            let linkedinMethod = "PnC Permutation";
+
+            if (qrLinkedIn) {
+                bestLinkedIn = qrLinkedIn;
+                linkedinStatus = "Verified";
+                linkedinMethod = "QR Badge Match";
+            } else if (groundedLinkedIn) {
+                bestLinkedIn = groundedLinkedIn;
+                linkedinStatus = "Verified";
+                linkedinMethod = "Google Search Grounded";
+            } else if (llmLinkedIn) {
+                bestLinkedIn = llmLinkedIn;
+                linkedinStatus = "Verified";
+                linkedinMethod = "Web Profile Match";
+            } else if (linkedinCandidates.length > 0) {
+                bestLinkedIn = linkedinCandidates[0].url;
+                linkedinStatus = "PnC Slug";
+                linkedinMethod = `PnC (${linkedinCandidates[0].pattern})`;
+            }
+
+            const allLinkedInCandidates = bestLinkedIn
+                ? [{ url: bestLinkedIn, pattern: linkedinMethod }, ...linkedinCandidates.filter(c => c.url !== bestLinkedIn)]
+                : linkedinCandidates;
+
+            const linkedinSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/in "${leadData.name}" "${finalCompany}"`)}`;
+
+            return {
+                designation: finalDesignation,
+                company: finalCompany,
+                companyDomain: discoveredDomain,
+                mxVerified: mxInfo.hasMx,
+                mxProvider: mxInfo.provider,
+                email: bestEmail,
+                emailStatus,
+                emailMethod,
+                emailCandidates: allEmailCandidates,
+                linkedin: bestLinkedIn,
+                linkedinVerified: linkedinStatus === "Verified",
+                linkedinStatus,
+                linkedinMethod,
+                linkedinCandidates: allLinkedInCandidates,
+                linkedinSearchUrl
+            };
+        }
+
+        async function processBadgeImage(base64Image, qrData) {
+            document.getElementById('action-buttons').classList.add('hidden');
+            document.getElementById('result-card').classList.add('hidden');
+            const loading = document.getElementById('loading-state');
+            loading.classList.remove('hidden');
+            loading.classList.add('flex');
+
+            // Fast extraction: Name, Designation, Company & Auto-Detected Event Tag
+            const extracted = await fastExtractBadgeInfo(base64Image, qrData);
+
+            const name = (extracted.name || "Badge Attendee").trim();
+            const designation = (extracted.designation || "Delegate").trim();
+            const company = (extracted.company || "Organization").trim();
+            const detectedEvent = (extracted.event || "").trim();
+
+            const manualEventVal = (document.getElementById('eventTag').value || "").trim();
+            const finalEventTag = isEventTagManual && manualEventVal
+                ? manualEventVal
+                : (detectedEvent || manualEventVal || "Unknown Event");
+
+            // Reflect auto-detected event tag in top input bar if user hasn't locked a manual tag
+            if (!isEventTagManual && detectedEvent) {
+                document.getElementById('eventTag').value = detectedEvent;
+            }
+
+            const directQrLinkedIn = extractLinkedInFromText(qrData) || extractLinkedInFromText(extracted.linkedin);
+
+            pendingLeadData = {
+                name,
+                designation,
+                company,
+                email: (extracted.email || "").trim().toLowerCase(),
+                emailStatus: extracted.email ? "Verified" : "Pending",
+                linkedin: directQrLinkedIn || "",
+                linkedinVerified: Boolean(directQrLinkedIn),
+                qrData: qrData || "",
+                eventTag: finalEventTag,
+                priority: defaultPriority,
+                scannedBy: activeScannerUser || teamUsers[0] || "Zippy Team"
+            };
+
+            renderPreviewCard(pendingLeadData);
+            loading.classList.add('hidden');
+            loading.classList.remove('flex');
+            document.getElementById('result-card').classList.remove('hidden');
+        }
+
+        function renderPreviewCard(data) {
+            document.getElementById('res-event-pill').innerText = data.eventTag;
+            document.getElementById('res-name').innerText = data.name;
+            document.getElementById('res-designation').innerText = data.designation;
+            document.getElementById('res-company').querySelector('span').innerText = data.company;
+
+            document.getElementById('edit-name').value = data.name;
+            document.getElementById('edit-designation').value = data.designation;
+            document.getElementById('edit-company').value = data.company;
+            document.getElementById('edit-event').value = data.eventTag;
+            updatePreviewPriorityUI(data.priority || 'P2');
+            renderScannerUserSelector();
+
+            // Show any instant QR email/LinkedIn if embedded directly in QR
+            const instantBox = document.getElementById('res-instant-qr-contact');
+            const qrEmailRow = document.getElementById('res-qr-email-row');
+            const qrLiRow = document.getElementById('res-qr-linkedin-row');
+            const hasInstantEmail = Boolean(data.email);
+            const hasInstantLi = Boolean(data.linkedin);
+
+            instantBox.classList.toggle('hidden', !hasInstantEmail && !hasInstantLi);
+            qrEmailRow.classList.toggle('hidden', !hasInstantEmail);
+            if (hasInstantEmail) document.getElementById('res-qr-email').innerText = data.email;
+            qrLiRow.classList.toggle('hidden', !hasInstantLi);
+            if (hasInstantLi) document.getElementById('res-qr-linkedin').innerText = data.linkedin.replace(/^https?:\/\/(www\.)?/i, '');
+
+            const hasQr = Boolean(data.qrData);
+            document.getElementById('res-qr-badge').classList.toggle('hidden', !hasQr);
+            document.getElementById('res-qr-row').classList.toggle('hidden', !hasQr);
+            if (hasQr) document.getElementById('res-qr-data').innerText = data.qrData;
+        }
+
+        window.syncPreviewEdits = function() {
+            if (!pendingLeadData) return;
+            const name = document.getElementById('edit-name').value.trim() || "Badge Attendee";
+            const designation = document.getElementById('edit-designation').value.trim() || "Delegate";
+            const company = document.getElementById('edit-company').value.trim() || "Organization";
+            const eventTag = document.getElementById('edit-event').value.trim() || "Unknown Event";
+
+            Object.assign(pendingLeadData, { name, designation, company, eventTag });
+            document.getElementById('res-name').innerText = name;
+            document.getElementById('res-designation').innerText = designation;
+            document.getElementById('res-company').querySelector('span').innerText = company;
+            document.getElementById('res-event-pill').innerText = eventTag;
+        };
+
+        window.resetScanner = function() {
+            pendingLeadData = null;
+            document.getElementById('result-card').classList.add('hidden');
+            document.getElementById('action-buttons').classList.remove('hidden');
+        };
+
+        // --- Save & Trigger Non-Blocking Background Enrichment ---
+        window.saveLeadToDB = async function() {
+            if (!pendingLeadData || !currentUser) return;
+
+            const leadSnapshot = {
+                ...pendingLeadData,
+                eventTag: (pendingLeadData.eventTag || "").trim() || "Unknown Event",
+                scannedBy: pendingLeadData.scannedBy || activeScannerUser || teamUsers[0] || "Zippy Team",
+                enrichmentStatus: "enriching",
+                enrichmentStep: "Queued for deep Web + PnC enrichment...",
+                ownerUid: currentUser.uid,
+                ownerEmail: currentUser.email || '',
+                timestamp: Date.now()
+            };
+
+            try {
+                let savedId = null;
+                if (db && fbStoreFns) {
+                    const leadsCol = fbStoreFns.collection(db, 'artifacts', appId, 'users', currentUser.uid, 'leads');
+                    const docRef = await fbStoreFns.addDoc(leadsCol, leadSnapshot);
+                    savedId = docRef.id;
+                } else {
+                    savedId = `lead_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                    savedLeadsCache.unshift({ id: savedId, ...leadSnapshot });
+                    persistLocalLeads();
+                    renderLeads();
+                }
+
+                document.getElementById('nav-badge').classList.remove('hidden');
+                showToast(`Saved ${leadSnapshot.name} (by ${leadSnapshot.scannedBy}) • Enriching...`, "success");
+                sendToCrm(leadSnapshot);
+
+                // Immediately reset scanner so user can scan/capture the next badge right away
+                resetScanner();
+
+                // Run deep Web + PnC + MX enrichment asynchronously in the background
+                enrichLeadInBackground(savedId, leadSnapshot);
+            } catch (err) {
+                console.error("Save error:", err);
+                showToast("Could not save lead. Please try again.", "error");
+            }
+        };
+
+        async function enrichLeadInBackground(leadId, leadData) {
+            try {
+                const enriched = await deepEnrichLead(leadData, async (stepText) => {
+                    await patchLead(leadId, {
+                        enrichmentStatus: "enriching",
+                        enrichmentStep: stepText
+                    });
+                });
+
+                await patchLead(leadId, {
+                    ...enriched,
+                    enrichmentStatus: "done",
+                    enrichmentStep: ""
+                });
+
+                showToast(`Deep enrichment complete: ${leadData.name}`, "success");
+            } catch (err) {
+                console.warn("Background enrichment fallback:", err);
+                const domain = guessFallbackDomain(leadData.company);
+                const emailCandidates = generateEmailPnC(leadData.name, domain);
+                const linkedinCandidates = generateLinkedInPnC(leadData.name, leadData.company);
+                await patchLead(leadId, {
+                    companyDomain: domain,
+                    email: leadData.email || (emailCandidates[0] ? emailCandidates[0].email : ""),
+                    emailStatus: leadData.email ? "Verified" : "Unverified",
+                    emailMethod: leadData.email ? "QR Badge Match" : "PnC Fallback",
+                    emailCandidates,
+                    linkedin: leadData.linkedin || (linkedinCandidates[0] ? linkedinCandidates[0].url : ""),
+                    linkedinVerified: Boolean(leadData.linkedin),
+                    linkedinStatus: leadData.linkedin ? "Verified" : "PnC Slug",
+                    linkedinMethod: leadData.linkedin ? "QR Badge Match" : "PnC Fallback",
+                    linkedinCandidates,
+                    enrichmentStatus: "done",
+                    enrichmentStep: ""
+                });
+            }
+        }
+
+        window.deleteLead = async function(leadId) {
+            try {
+                if (db && fbStoreFns && currentUser) {
+                    const ref = fbStoreFns.doc(db, 'artifacts', appId, 'users', currentUser.uid, 'leads', leadId);
+                    await fbStoreFns.deleteDoc(ref);
+                } else {
+                    savedLeadsCache = savedLeadsCache.filter(l => l.id !== leadId);
+                    persistLocalLeads();
+                    renderLeads();
+                }
+                showToast("Lead removed.", "info");
+            } catch {
+                showToast("Failed to delete lead.", "error");
+            }
+        };
+
+        // --- Edit Modal ---
+        window.openEditModal = function(leadId) {
+            const lead = savedLeadsCache.find(l => l.id === leadId);
+            if (!lead) return;
+
+            document.getElementById('modal-lead-id').value = lead.id;
+            document.getElementById('modal-name').value = lead.name || '';
+            document.getElementById('modal-designation').value = lead.designation || '';
+            document.getElementById('modal-company').value = lead.company || '';
+            document.getElementById('modal-email').value = lead.email || '';
+            document.getElementById('modal-linkedin').value = lead.linkedin || '';
+            document.getElementById('modal-event').value = lead.eventTag || 'Unknown Event';
+            document.getElementById('modal-priority').value = lead.priority || 'P2';
+
+            const modalUserSel = document.getElementById('modal-scanned-by');
+            if (modalUserSel) {
+                const currentLeadUser = lead.scannedBy || activeScannerUser || teamUsers[0] || 'Zippy Team';
+                const allModalUsers = Array.from(new Set([...teamUsers, currentLeadUser]));
+                modalUserSel.innerHTML = allModalUsers
+                    .map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`)
+                    .join('');
+                modalUserSel.value = currentLeadUser;
+            }
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+        };
+
+        window.closeEditModal = function() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        };
+
+        window.saveEditedLead = async function() {
+            const leadId = document.getElementById('modal-lead-id').value;
+            if (!leadId) return;
+
+            const name = document.getElementById('modal-name').value.trim() || 'Unknown Name';
+            const designation = document.getElementById('modal-designation').value.trim() || 'Attendee';
+            const company = document.getElementById('modal-company').value.trim() || 'Unknown Company';
+            const email = document.getElementById('modal-email').value.trim();
+            const linkedinInput = document.getElementById('modal-linkedin').value.trim();
+            const eventTag = document.getElementById('modal-event').value.trim() || 'Unknown Event';
+            const priority = document.getElementById('modal-priority').value || 'P2';
+            const scannedBy = (document.getElementById('modal-scanned-by').value || '').trim() || activeScannerUser || 'Zippy Team';
+
+            const directLi = extractLinkedInFromText(linkedinInput);
+            const fallbackLi = `https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/in "${name}" "${company}"`)}`;
+
+            await patchLead(leadId, {
+                name,
+                designation,
+                company,
+                email,
+                linkedin: directLi || linkedinInput || fallbackLi,
+                linkedinVerified: Boolean(directLi),
+                eventTag,
+                priority,
+                scannedBy
+            });
+
+            closeEditModal();
+            showToast("Lead updated!", "success");
+        };
+
+        // --- Saved Leads Rendering & Multi-Filtering (User + Event + Priority) ---
+        window.togglePriorityFilter = function(priority) {
+            if (priority === 'ALL') {
+                activePriorityFilters = [];
+            } else {
+                const exists = activePriorityFilters.includes(priority);
+                activePriorityFilters = exists
+                    ? activePriorityFilters.filter(p => p !== priority)
+                    : [...activePriorityFilters, priority];
+                if (activePriorityFilters.length === 3) {
+                    activePriorityFilters = [];
+                }
+            }
+            updatePriorityFilterButtons();
+            renderLeads();
+        };
+
+        function updatePriorityFilterButtons() {
+            const isAll = activePriorityFilters.length === 0;
+            document.querySelectorAll('.pfilter-btn').forEach(btn => {
+                const key = btn.dataset.pfilter;
+                const isSelected = key === 'ALL' ? isAll : activePriorityFilters.includes(key);
+                btn.className = isSelected
+                    ? 'pfilter-btn px-3 py-1 rounded-lg bg-zinc-950 text-white dark:bg-zippy-500 dark:text-zinc-950'
+                    : 'pfilter-btn px-3 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300';
+            });
+        }
+
+        window.resetAllLeadFilters = function() {
+            document.getElementById('leadSearchInput').value = '';
+            document.getElementById('userFilterSelect').value = 'ALL';
+            document.getElementById('eventFilterSelect').value = 'ALL';
+            activePriorityFilters = [];
+            updatePriorityFilterButtons();
+            renderLeads();
+        };
+
+        function syncFilterDropdowns() {
+            const userSelect = document.getElementById('userFilterSelect');
+            const eventSelect = document.getElementById('eventFilterSelect');
+            if (!userSelect || !eventSelect) return;
+
+            const prevUser = userSelect.value || 'ALL';
+            const prevEvent = eventSelect.value || 'ALL';
+
+            const leadUsers = savedLeadsCache.map(l => (l.scannedBy || '').trim()).filter(Boolean);
+            const allUsers = Array.from(new Set([...teamUsers, ...leadUsers])).sort((a, b) => a.localeCompare(b));
+            userSelect.innerHTML = `<option value="ALL">All Users (${allUsers.length})</option>` +
+                allUsers.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+            userSelect.value = allUsers.includes(prevUser) ? prevUser : 'ALL';
+
+            const allEvents = Array.from(new Set(
+                savedLeadsCache.map(l => (l.eventTag || 'Unknown Event').trim() || 'Unknown Event')
+            )).sort((a, b) => a.localeCompare(b));
+            eventSelect.innerHTML = `<option value="ALL">All Events (${allEvents.length})</option>` +
+                allEvents.map(ev => `<option value="${escapeHtml(ev)}">${escapeHtml(ev)}</option>`).join('');
+            eventSelect.value = allEvents.includes(prevEvent) ? prevEvent : 'ALL';
+        }
+
+        window.renderLeads = function() {
+            const listEl = document.getElementById('leads-list');
+            const emptyEl = document.getElementById('no-leads-msg');
+            const countEl = document.getElementById('leads-count');
+            const search = (document.getElementById('leadSearchInput').value || '').toLowerCase().trim();
+
+            syncFilterDropdowns();
+
+            const selectedUser = document.getElementById('userFilterSelect').value || 'ALL';
+            const selectedEvent = document.getElementById('eventFilterSelect').value || 'ALL';
+
+            countEl.innerText = savedLeadsCache.length;
+
+            // Update Profile Quick Stats
+            const statTotal = document.getElementById('stat-total');
+            const statP1 = document.getElementById('stat-p1');
+            const statVerified = document.getElementById('stat-verified');
+            if (statTotal) statTotal.innerText = savedLeadsCache.length;
+            if (statP1) statP1.innerText = savedLeadsCache.filter(l => l.priority === 'P1').length;
+            if (statVerified) statVerified.innerText = savedLeadsCache.filter(l => l.emailStatus === 'Verified').length;
+
+            const filtered = savedLeadsCache.filter(lead => {
+                const leadPriority = lead.priority || 'P2';
+                const leadUser = (lead.scannedBy || 'Zippy Team').trim();
+                const leadEvent = (lead.eventTag || 'Unknown Event').trim() || 'Unknown Event';
+
+                if (activePriorityFilters.length > 0 && !activePriorityFilters.includes(leadPriority)) return false;
+                if (selectedUser !== 'ALL' && leadUser !== selectedUser) return false;
+                if (selectedEvent !== 'ALL' && leadEvent !== selectedEvent) return false;
+                if (!search) return true;
+
+                const haystack = `${lead.name || ''} ${lead.company || ''} ${lead.designation || ''} ${leadEvent} ${leadUser} ${lead.email || ''}`.toLowerCase();
+                return haystack.includes(search);
+            });
+
+            // Active Filter Combination Summary Bar
+            const activeChips = [];
+            if (selectedUser !== 'ALL') activeChips.push(`User: ${selectedUser}`);
+            if (selectedEvent !== 'ALL') activeChips.push(`Event: ${selectedEvent}`);
+            if (activePriorityFilters.length > 0) activeChips.push(`Priority: ${activePriorityFilters.join(' + ')}`);
+            if (search) activeChips.push(`Search: "${search}"`);
+
+            const hasActiveFilters = activeChips.length > 0;
+            const summaryEl = document.getElementById('active-filter-summary');
+            const resetBtn = document.getElementById('reset-filters-btn');
+            if (resetBtn) resetBtn.classList.toggle('hidden', !hasActiveFilters);
+            if (summaryEl) {
+                summaryEl.classList.toggle('hidden', !hasActiveFilters);
+                if (hasActiveFilters) {
+                    summaryEl.innerText = `Showing ${filtered.length} of ${savedLeadsCache.length} leads • ${activeChips.join('  |  ')}`;
+                }
+            }
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            listEl.innerHTML = filtered.map(lead => {
+                const priority = lead.priority || 'P2';
+                const leadEvent = (lead.eventTag || 'Unknown Event').trim() || 'Unknown Event';
+                const leadUser = (lead.scannedBy || 'Zippy Team').trim();
+                const isVerified = lead.emailStatus === 'Verified';
+                const isLiVerified = Boolean(lead.linkedinVerified || lead.linkedinStatus === 'Verified');
+                const emailCandidates = Array.isArray(lead.emailCandidates) ? lead.emailCandidates : [];
+                const linkedinCandidates = Array.isArray(lead.linkedinCandidates) ? lead.linkedinCandidates : [];
+                const hasPncOptions = emailCandidates.length > 1 || linkedinCandidates.length > 1;
+                const webFallbackSearch = lead.linkedinSearchUrl || `https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/in "${lead.name || ''}" "${lead.company || ''}"`)}`;
+
+                return `
+                <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-sm space-y-2.5">
+                    <!-- Top Row: Event Tag + Captured By + Priority Selector + Edit/Delete -->
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                            <span class="bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full truncate max-w-[130px]">
+                                ${escapeHtml(leadEvent)}
+                            </span>
+                            <span class="bg-zippy-500/15 text-zippy-700 dark:text-zippy-400 text-[10px] font-extrabold px-2 py-0.5 rounded-full truncate max-w-[100px] flex items-center gap-1">
+                                <i class="fas fa-user text-[8px]"></i> ${escapeHtml(leadUser)}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${['P1', 'P2', 'P3'].map(p => `
+                                <button onclick="updateLeadPriority('${lead.id}', '${p}')"
+                                    class="px-2 py-0.5 rounded-md text-[10px] font-extrabold transition-colors ${priority === p ? getPriorityBadgeStyle(p) : 'text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">
+                                    ${p}
+                                </button>
+                            `).join('')}
+                            <button onclick="openEditModal('${lead.id}')" aria-label="Edit Lead" class="ml-1 w-6 h-6 rounded-lg text-zinc-400 hover:text-zippy-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center">
+                                <i class="fas fa-pen text-[10px]"></i>
+                            </button>
+                            <button onclick="deleteLead('${lead.id}')" aria-label="Delete Lead" class="w-6 h-6 rounded-lg text-zinc-400 hover:text-rose-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center">
+                                <i class="fas fa-trash text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Identity -->
+                    <div>
+                        <h3 class="text-sm font-extrabold leading-snug">${escapeHtml(lead.name || 'Unknown Name')}</h3>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 font-medium">${escapeHtml(lead.designation || 'Attendee')}</p>
+                        <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                            <p class="text-xs text-zippy-600 dark:text-zippy-400 font-bold flex items-center gap-1.5">
+                                <i class="fas fa-building text-[10px]"></i>
+                                <span>${escapeHtml(lead.company || 'Unknown Company')}</span>
+                            </p>
+                            ${lead.companyDomain ? `<span class="text-[10px] text-zinc-400 font-medium">(${escapeHtml(lead.companyDomain)}${lead.mxVerified ? ' • MX ✓' : ''})</span>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Contact Box -->
+                    <div class="bg-zinc-50 dark:bg-zinc-950 rounded-xl p-2.5 border border-zinc-200 dark:border-zinc-800 space-y-2 text-xs">
+                        ${lead.enrichmentStatus === 'enriching'
+                            ? `<div class="flex items-center gap-2 text-[11px] font-bold text-zippy-600 dark:text-zippy-400 py-1">
+                                   <i class="fas fa-circle-notch fa-spin shrink-0"></i>
+                                   <span>${escapeHtml(lead.enrichmentStep || 'Deep-enriching email & LinkedIn (Web + PnC)...')}</span>
+                               </div>`
+                            : `<div class="space-y-1">
+                                   <div class="flex items-center justify-between gap-2 min-w-0">
+                                       <div class="flex items-center gap-2 min-w-0">
+                                           <i class="fas fa-envelope text-zippy-600 dark:text-zippy-400 shrink-0"></i>
+                                           <span class="font-semibold truncate">${escapeHtml(lead.email || 'No email')}</span>
+                                       </div>
+                                       ${lead.email
+                                           ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${isVerified ? 'bg-zippy-500/15 text-zippy-700 dark:text-zippy-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}">${isVerified ? 'Verified' : 'PnC Guess'}</span>`
+                                           : ''
+                                       }
+                                   </div>
+                                   ${lead.emailMethod ? `<div class="pl-5 text-[10px] text-zinc-400">Source: ${escapeHtml(lead.emailMethod)}</div>` : ''}
+                               </div>
+
+                               <div class="space-y-1 pt-1 border-t border-zinc-200/70 dark:border-zinc-800/70">
+                                   <div class="flex items-center justify-between gap-2 min-w-0">
+                                       <div class="flex items-center gap-2 min-w-0">
+                                           <i class="fab fa-linkedin text-[#0a66c2] text-sm shrink-0"></i>
+                                           ${lead.linkedin
+                                               ? `<a href="${escapeHtml(lead.linkedin)}" target="_blank" rel="noopener noreferrer" class="font-bold text-zippy-600 dark:text-zippy-400 hover:underline truncate">${escapeHtml(lead.linkedin.replace(/^https?:\/\/(www\.)?/i, ''))}</a>`
+                                               : `<span class="text-zinc-400 italic">No LinkedIn</span>`
+                                           }
+                                       </div>
+                                       <div class="flex items-center gap-1 shrink-0">
+                                           <a href="${escapeHtml(webFallbackSearch)}" target="_blank" rel="noopener noreferrer" title="Cross-verify on Google Search" class="w-5 h-5 rounded-md bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center hover:text-zippy-500">
+                                               <i class="fas fa-search text-[9px]"></i>
+                                           </a>
+                                           ${lead.linkedin
+                                               ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isLiVerified ? 'bg-zippy-500/15 text-zippy-700 dark:text-zippy-400' : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'}">${isLiVerified ? 'Web Verified' : 'PnC Slug'}</span>`
+                                               : ''
+                                           }
+                                       </div>
+                                   </div>
+                                   ${lead.linkedinMethod ? `<div class="pl-5 text-[10px] text-zinc-400">Source: ${escapeHtml(lead.linkedinMethod)}</div>` : ''}
+                               </div>`
+                        }
+                    </div>
+
+                    <!-- Collapsible PnC Permutations & Combinations Drawer -->
+                    ${hasPncOptions && lead.enrichmentStatus !== 'enriching' ? `
+                        <details class="bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-[11px]">
+                            <summary class="cursor-pointer font-bold text-zinc-600 dark:text-zinc-300 select-none flex items-center justify-between">
+                                <span><i class="fas fa-layer-group text-zippy-500 mr-1.5"></i>View All Email & LinkedIn PnC (${emailCandidates.length + linkedinCandidates.length})</span>
+                                <i class="fas fa-chevron-down text-[9px] text-zinc-400"></i>
+                            </summary>
+                            <div class="mt-2.5 pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-2.5">
+                                ${emailCandidates.length > 0 ? `
+                                    <div>
+                                        <div class="text-[10px] font-extrabold uppercase text-zinc-400 mb-1">Email Permutations (Tap to Select)</div>
+                                        <div class="flex flex-wrap gap-1">
+                                            ${emailCandidates.map(c => `
+                                                <button type="button" onclick="selectPnCEmail('${escapeJsStr(lead.id)}', '${escapeJsStr(c.email)}', '${escapeJsStr(c.pattern)}')"
+                                                    class="px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${lead.email === c.email ? 'bg-zippy-500/20 border-zippy-500 text-zippy-700 dark:text-zippy-400 font-bold' : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-zippy-500/50'}">
+                                                    ${escapeHtml(c.email)}
+                                                </button>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+                                ${linkedinCandidates.length > 0 ? `
+                                    <div>
+                                        <div class="text-[10px] font-extrabold uppercase text-zinc-400 mb-1">LinkedIn Slug Permutations (Tap to Select)</div>
+                                        <div class="flex flex-wrap gap-1">
+                                            ${linkedinCandidates.map(c => `
+                                                <button type="button" onclick="selectPnCLinkedIn('${escapeJsStr(lead.id)}', '${escapeJsStr(c.url)}', '${escapeJsStr(c.pattern)}')"
+                                                    class="px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${lead.linkedin === c.url ? 'bg-zippy-500/20 border-zippy-500 text-zippy-700 dark:text-zippy-400 font-bold' : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-zippy-500/50'}">
+                                                    ${escapeHtml(c.url.replace(/^https?:\/\/(www\.)?linkedin\.com/i, ''))}
+                                                </button>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </details>
+                    ` : ''}
+
+                    <!-- Footer Actions -->
+                    <div class="flex items-center justify-between pt-0.5">
+                        <span class="text-[10px] text-zinc-400">${lead.timestamp ? new Date(lead.timestamp).toLocaleDateString() : 'Today'} • Saved by ${escapeHtml(leadUser)}</span>
+                        <button onclick="enrichSingleLead('${lead.id}')" class="px-3 py-1 rounded-lg bg-zippy-500/15 hover:bg-zippy-500/25 text-zippy-700 dark:text-zippy-400 border border-zippy-500/30 text-[11px] font-extrabold flex items-center gap-1.5">
+                            <i class="fas fa-wand-magic-sparkles"></i> Deep Enrich
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        };
+
+        window.selectPnCEmail = async function(leadId, email, pattern) {
+            await patchLead(leadId, {
+                email,
+                emailMethod: `Selected PnC (${pattern})`
+            });
+            showToast(`Updated email to ${email}`, "success");
+        };
+
+        window.selectPnCLinkedIn = async function(leadId, url, pattern) {
+            await patchLead(leadId, {
+                linkedin: url,
+                linkedinMethod: `Selected PnC (${pattern})`
+            });
+            showToast("Updated LinkedIn profile URL", "success");
+        };
+
+        window.updateLeadPriority = async function(leadId, priority) {
+            await patchLead(leadId, { priority });
+            showToast(`Marked as ${priority}`, "success");
+        };
+
+        // --- Single & Bulk Deep Auto Enrichment ---
+        window.enrichSingleLead = async function(leadId, silent = false) {
+            const lead = savedLeadsCache.find(l => l.id === leadId);
+            if (!lead) return false;
+
+            if (!silent) showToast(`Running deep Web + PnC enrichment for ${lead.name}...`, "info");
+
+            await patchLead(leadId, {
+                enrichmentStatus: "enriching",
+                enrichmentStep: "Starting deep Web + PnC enrichment..."
+            });
+
+            const enriched = await deepEnrichLead(lead, async (stepText) => {
+                await patchLead(leadId, {
+                    enrichmentStatus: "enriching",
+                    enrichmentStep: stepText
+                });
+            });
+
+            await patchLead(leadId, {
+                ...enriched,
+                enrichmentStatus: "done",
+                enrichmentStep: ""
+            });
+
+            if (!silent) showToast(`${lead.name} deeply enriched!`, "success");
+            return true;
+        };
+
+        window.enrichAllLeads = async function() {
+            if (savedLeadsCache.length === 0) {
+                showToast("No saved leads to enrich.", "info");
+                return;
+            }
+            const btn = document.getElementById('enrich-all-btn');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Deep Enriching...`;
+
+            let count = 0;
+            for (const lead of savedLeadsCache) {
+                const ok = await enrichSingleLead(lead.id, true);
+                if (ok) count++;
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            showToast(`Deep-enriched ${count} saved lead${count === 1 ? '' : 's'}!`, "success");
+        };
+
+        // --- Multi-Format Export ---
+        window.toggleExportMenu = function() {
+            document.getElementById('export-menu').classList.toggle('hidden');
+        };
+
+        window.exportLeads = function(format) {
+            document.getElementById('export-menu').classList.add('hidden');
+            if (savedLeadsCache.length === 0) {
+                showToast("No leads to export.", "info");
+                return;
+            }
+
+            let content = '';
+            let mime = 'text/plain;charset=utf-8';
+            let filename = `zipp-leads-${new Date().toISOString().slice(0, 10)}.${format}`;
+
+            if (format === 'json') {
+                content = JSON.stringify(savedLeadsCache, null, 2);
+                mime = 'application/json;charset=utf-8';
+            } else if (format === 'vcf') {
+                content = savedLeadsCache.map(l => [
+                    'BEGIN:VCARD',
+                    'VERSION:3.0',
+                    `FN:${l.name || ''}`,
+                    `ORG:${l.company || ''}`,
+                    `TITLE:${l.designation || ''}`,
+                    l.email ? `EMAIL;TYPE=WORK:${l.email}` : '',
+                    l.linkedin ? `URL:${l.linkedin}` : '',
+                    `NOTE:Event=${l.eventTag || 'Unknown Event'} | Priority=${l.priority || 'P2'} | CapturedBy=${l.scannedBy || 'Zippy Team'}`,
+                    'END:VCARD'
+                ].filter(Boolean).join('\r\n')).join('\r\n');
+                mime = 'text/vcard;charset=utf-8';
+            } else {
+                const headers = ['Name', 'Designation', 'Company', 'Email', 'Email Status', 'LinkedIn', 'Event Tag', 'Priority', 'Captured By'];
+                const rows = savedLeadsCache.map(l => [
+                    l.name, l.designation, l.company, l.email, l.emailStatus, l.linkedin, l.eventTag || 'Unknown Event', l.priority || 'P2', l.scannedBy || 'Zippy Team'
+                ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+                content = [headers.join(','), ...rows].join('\r\n');
+                mime = 'text/csv;charset=utf-8';
+            }
+
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast(`Exported ${savedLeadsCache.length} leads as ${format.toUpperCase()}`, "success");
+        };
+
+        // --- Utilities ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const styles = {
+                success: {
+                    bg: 'bg-zinc-950 text-white border-zippy-500/60',
+                    icon: 'fa-check-circle text-zippy-400'
+                },
+                error: {
+                    bg: 'bg-zinc-950 text-white border-rose-500/60',
+                    icon: 'fa-exclamation-circle text-rose-400'
+                },
+                info: {
+                    bg: 'bg-zinc-950 text-white border-zinc-700',
+                    icon: 'fa-info-circle text-zippy-400'
+                }
+            };
+            const theme = styles[type] || styles.info;
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-xs font-bold transition-all duration-300 opacity-0 translate-y-2 ${theme.bg}`;
+            toast.innerHTML = `<i class="fas ${theme.icon} text-sm shrink-0"></i><span class="leading-snug">${escapeHtml(message)}</span>`;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+        window.showToast = showToast;
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeJsStr(str) {
+            return escapeHtml(String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+        }
+
+        window.addEventListener('click', (e) => {
+            const menu = document.getElementById('export-menu');
+            if (menu && !menu.classList.contains('hidden') && !e.target.closest('#export-menu') && !e.target.closest('button[onclick="toggleExportMenu()"]')) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

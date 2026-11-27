@@ -21,6 +21,7 @@ export interface CaptureBody {
   phone?: string | null;
   rating: Rating;
   note?: string | null;
+  source?: "phone" | "scan" | "csv";
 }
 export interface CaptureResult {
   lead_id: string;
