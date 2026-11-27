@@ -1,13 +1,14 @@
 """The Studio v2 Research workflow (Mkt v2 Research, slot marketing.agent.research): its input from what the CRM knows and its answer read for the Plan.
 
 IN  (contract, MKT-V2-INPUT-CONTRACT-22NOV): format research, channel, channel_type, step, brief{topic, reader}, source_library[{title, url, summary}], seed_urls[] (up to 3 are fetched), limits{max_keywords 20, max_sources 8}. The topic is the slot's own, else the
-channel's "What it is for"; the reader is the slot's, else the channel's persona; the source library is the sources the CRM already holds for the run (only those with an address). Under its 60 000-character limit.
+channel's "What it is for", else the channel's name; the reader is the slot's, else the channel's persona; the source library is the sources the CRM already holds for the run (only those with an address). Under its 60 000-character limit.
 OUT (result): keywords[{keyword, intent, priority, why}], questions[], sources[{title, url, why, in_input}], gaps[], open_questions[]. ``read`` puts it on the answer as ``research`` for content_plan.research_agent (the keyword set, up to 5 suggested themes, the sources).
 Nothing here calls Studio, sends or spends."""
 from __future__ import annotations
 
 from typing import Any
 
+from gtm.modules.content_plan import topic_sources
 from gtm.modules.content_sequences import v2_registry
 from gtm.modules.content_sequences.v2_common import LIMITS, Refused, Source, _brief, _head, _text
 from gtm.modules.content_sequences.v2_specs import SPECS
@@ -19,11 +20,16 @@ NO_TOPIC = "Not sent to Studio: the research needs a topic: type one on the slot
 
 def build(src: Source, room: int) -> dict[str, Any]:
     brief = _brief(src)
-    topic = brief.get("topic") or _text(src.settings.get("what_for"))
+    topic = brief.get("topic") or _text(src.settings.get("what_for")) or _text(src.channel)  # research is how a topic is found, so a slot with none yet asks about the channel itself
     reader = brief.get("reader") or _text(src.old.get("persona"))
     if not topic:
         raise Refused(NO_TOPIC)
     lib = [{"title": _text(s.get("title")) or s["url"], "url": s["url"], "summary": _text(s.get("summary")) or ""} for s in src.old.get("source_library") or [] if isinstance(s, dict) and _text(s.get("url"))]
+    rival = _text(src.brief.get("competitor"))
+    theirs = [{"title": f"{rival} (competitor)" if rival else "Competitor", "url": u, "summary": ""} for u in src.brief.get("competitor_urls") or [] if isinstance(u, str) and u.strip().startswith(("http://", "https://"))]  # a comparison page's rival: their own pages first, so the agent fetches them
+    found = [w for w in topic_sources.kept_sources(src.brief) if w["url"] not in {t["url"] for t in theirs}]  # Suggest new topics: the Google results and competitor pages the author kept, fetched ahead of the rest
+    first = [*theirs, *found]
+    lib = [*first, *[s for s in lib if s["url"] not in {t["url"] for t in first}]]
     out = {**_head(SPECS[NAME], src), "brief": {k: v for k, v in {"topic": topic, "reader": reader}.items() if v}, "source_library": lib[:20], "seed_urls": [s["url"] for s in lib[:3]], "limits": dict(LIMITS["research"])}
     return out
 

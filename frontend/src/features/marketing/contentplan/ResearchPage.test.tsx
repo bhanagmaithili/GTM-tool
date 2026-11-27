@@ -54,7 +54,7 @@ describe("ResearchPage", () => {
   it("asks for suggestions with the chosen options from the drawer", async () => {
     show();
     await userEvent.click(screen.getByText("PSA billing"));
-    await userEvent.click(screen.getByRole("button", { name: /suggest keywords/i }));
+    await userEvent.click(screen.getByRole("button", { name: /keywords for existing pages/i }));
     expect(api.suggest).toHaveBeenCalledWith({ runId: "r1", body: { min_impressions: 100, suggestions: 5 } });
   });
 
@@ -71,7 +71,7 @@ describe("ResearchPage", () => {
     show();
     await userEvent.click(screen.getByText("PSA billing"));
     expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: /suggest keywords/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /keywords for existing pages/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("opens the slot's own drawer when the address names it with ?slot=", () => {

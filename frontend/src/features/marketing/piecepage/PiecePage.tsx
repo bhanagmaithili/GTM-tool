@@ -22,6 +22,7 @@ import { DraftTabs } from "../review/draft/DraftTabs";
 import { parseDraft } from "../review/draft/parseDraft";
 import { parseDoc } from "../review/draft/structured";
 import { PieceFields } from "../pieces/PieceFields";
+import { BriefCheckPanel } from "../review/BriefCheckPanel";
 import { CheckerPanel } from "../review/CheckerPanel";
 import { PieceHistory } from "../review/PieceHistory";
 import { kindLabel, STATUS } from "../review/pieces";
@@ -161,6 +162,7 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
           </div>
           <PieceFields piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
           <CheckerPanel piece={piece} />
+          <BriefCheckPanel piece={piece} />
           {piece.can_review ? (
             <Field label="Your note (needed to send it back; sent with your approval if you write one)">
               <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />

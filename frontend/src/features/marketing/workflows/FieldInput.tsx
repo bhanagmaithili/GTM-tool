@@ -1,6 +1,7 @@
 import type { PersonRef, WorkflowField } from "@/shared/api/generated/model";
 import { Input, Select, Switch } from "@/shared/ui";
 import { PeopleMultiSelect } from "./detail/PeopleMultiSelect";
+import { SOURCE_HELP } from "./sourceHelp";
 import { allowedOptions } from "./visibility";
 
 export type Values = Record<string, unknown>;
@@ -34,13 +35,17 @@ export function FieldInput({ field, value, onChange, people, readOnly, siblings 
   if (field.kind === "multi") {
     const options = (field.options ?? []).map((o) => ({ value: o.value, label: o.label }));
     const chosen = Array.isArray(value) ? (value as string[]) : [];
+    const help = field.key === "sources" ? SOURCE_HELP : {};
     return (
-      <span role="group" aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1">
+      <span role="group" aria-label={label} className={Object.keys(help).length ? "flex flex-col gap-2" : "flex flex-wrap gap-x-4 gap-y-1"}>
         {options.map((o) => (
-          <label key={o.value} className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" disabled={readOnly} checked={chosen.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...chosen, o.value] : chosen.filter((v) => v !== o.value))} />
-            {o.label}
-          </label>
+          <span key={o.value} className="flex flex-col">
+            <label className="flex items-center gap-1.5 text-sm">
+              <input type="checkbox" disabled={readOnly} checked={chosen.includes(o.value)} aria-describedby={help[o.value] ? `help-${field.key}-${o.value}` : undefined} onChange={(e) => onChange(e.target.checked ? [...chosen, o.value] : chosen.filter((v) => v !== o.value))} />
+              {o.label}
+            </label>
+            {help[o.value] ? <span id={`help-${field.key}-${o.value}`} className="ml-6 text-xs text-fg-muted">{help[o.value]}</span> : null}
+          </span>
         ))}
       </span>
     );

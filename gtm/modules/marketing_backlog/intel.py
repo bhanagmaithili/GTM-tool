@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.client_facts.models import ClientFactRecord as Fact
 from gtm.modules.content_sequences import internal_links
-from gtm.modules.marketing_backlog import guidelines, inputs, service
+from gtm.modules.marketing_backlog import guidelines, inputs, published, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -194,6 +194,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         run.counts = {**(run.counts or {}), "created": 0, "note": "This answer was already taken in."}
         return
     created, skipped, dropped = 0, [], 0
+    live_titles = await inputs.published_titles(session)  # everything already live: an idea that repeats one is left out
     for raw in answer["suggestions"][:PER_CALLBACK]:
         suggestion = raw if isinstance(raw, dict) else {}
         title = _text(suggestion.get("title"), 300)
@@ -203,6 +204,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         finger, dedupe = _text(suggestion.get("fingerprint"), 120) or fingerprint_of(title), service.normalise(title)
         if (why := await service.duplicate_reason(session, channel, key=dedupe, fingerprint=finger)) is not None:
             skipped.append({"title": title, "reason": why})
+            continue
+        if (live := published.overlaps(title, live_titles)) is not None:
+            skipped.append({"title": title, "reason": f"already published: {live}"})  # only non-overlapping topics
             continue
         if not any(_link(e) for e in suggestion.get("evidence") or [] if isinstance(e, dict)):
             skipped.append({"title": title, "reason": "no evidence link"})  # Studio drops these too; a suggestion nobody can check is not worth a person's time

@@ -16,6 +16,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_plan import flag, research
+from gtm.modules.marketing_backlog.inputs import published_titles
+from gtm.modules.marketing_backlog.published import overlaps
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_sequences import agent_binding, pipeline
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
@@ -39,8 +41,17 @@ async def set_auto(session: AsyncSession, on: bool) -> bool:
     return on
 
 
+MAX_TRIES = 3  # the daily catch-up starts a slot's research at most this many times
+
+
+def _tries(run: Run) -> int:
+    found = (run.brief or {}).get("research") if isinstance(run.brief, dict) else None
+    return int((found or {}).get("tries") or 0) if isinstance(found, dict) else 0
+
+
 def _note(run: Run, **research_state: Any) -> None:
     brief = run.brief if isinstance(run.brief, dict) else {}
+    research_state.setdefault("tries", _tries(run))  # how many times it was started, kept across every state
     run.brief = {**brief, "research": research_state}
 
 
@@ -83,13 +94,49 @@ async def start(session: AsyncSession, run: Run, now: datetime, *, person: bool)
         if person:
             raise (Conflict if "already running" in why else Unprocessable)(why)
         return why
+    from gtm.modules.content_sequences import agent_spend  # noqa: PLC0415
+
+    if await agent_spend.blocker_for(session, run) is not None:  # one real run per channel: a second would be refused at the tick, so it waits (the catch-up starts it later)
+        busy = f"{agent_spend.BUSY}. Try again in a few minutes."
+        if person:
+            raise Conflict(busy)
+        return busy
     seq = await seq_of(session, run)
     bound = await agent_binding.for_stage(session, seq, run, "research")
     slot = await agent_binding.slot_of(session, bound, "")
     studio = agent._queue(session, run, agent="pipeline", stage="research", now=now, extra=bound.extra, slot=slot)  # type: ignore[arg-type]
-    _note(run, state="running", started_at=now.isoformat(timespec="seconds"), by="a person" if person else "the sweep")
+    _note(run, state="running", started_at=now.isoformat(timespec="seconds"), by="a person" if person else "the sweep", tries=_tries(run) + 1)
     await session.flush()
     return None if studio is not None else "Research could not be queued."
+
+
+async def catch_up(session: AsyncSession, now: datetime) -> int:
+    """For the daily sweep, while the setting is ON and a real agent call is allowed (the daily cap is above 0): start the research of slots that never had it, or whose last try failed (up to MAX_TRIES tries), soonest publish date first, at most
+    one per channel (a channel runs one real agent at a time). Every gate of a person's press still applies; a slot that cannot start just stays as it is. Returns how many were queued."""
+    from gtm.modules.content_sequences import agent_spend  # noqa: PLC0415
+
+    try:
+        if not await auto_on(session) or (await agent_spend.read(session))[0] <= 0:
+            return 0
+        on = await flag.channels_on(session)
+        runs = (await session.scalars(select(Run).where(Run.sequence_id.is_(None), Run.slot_state.in_(("to_plan", "in_queue")), Run.piece_id.is_(None)).order_by(Run.publish_on.asc().nulls_last()))).all()
+    except Exception:  # noqa: BLE001 - the daily sweep never stops for this
+        return 0
+    queued, used = 0, set()
+    for run in runs:
+        found = (run.brief or {}).get("research") if isinstance(run.brief, dict) else None
+        state = found.get("state") if isinstance(found, dict) else None
+        key = flag.norm(run.channel_key)
+        if state not in (None, "failed") or _tries(run) >= MAX_TRIES or key not in on or key in used:
+            continue
+        try:
+            async with session.begin_nested():
+                if await start(session, run, now, person=False) is None:
+                    used.add(key)
+                    queued += 1
+        except Exception:  # noqa: BLE001 - one slot is never lost to another's problem
+            continue
+    return queued
 
 
 async def maybe_auto(session: AsyncSession, run: Run, now: datetime) -> None:
@@ -102,11 +149,12 @@ async def maybe_auto(session: AsyncSession, run: Run, now: datetime) -> None:
         return
 
 
-def _themes(found: dict[str, Any]) -> list[str]:
+def _themes(found: dict[str, Any], published: list[str] | None = None) -> list[str]:
+    """Up to 5 themes from the questions and gaps, leaving out any that repeats a title already live (the Research agent's contract has no field to send those titles to it, so they are checked here)."""
     out: list[str] = []
     for text in [*found.get("questions", []), *found.get("gaps", [])]:
         text = " ".join(str(text).split())[:200]
-        if text and text.lower() not in {t.lower() for t in out}:
+        if text and text.lower() not in {t.lower() for t in out} and not (published and overlaps(text, published)):
             out.append(text)
     return out[:MAX_THEMES]
 
@@ -130,7 +178,7 @@ async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str,
             row = ResearchSet(id=uuid.uuid4(), run_id=run.id)
             session.add(row)
         row.keywords, row.state, row.min_impressions, row.suggested_at, row.suggested_by_id, row.approved_by_id, row.approved_at, row.updated_at = keywords, "suggested", None, now, None, None, None, now
-    _note(run, state="done", at=now.isoformat(timespec="seconds"), themes=_themes(found), sources=found.get("sources", [])[:8], gaps=found.get("gaps", [])[:8], open_questions=found.get("open_questions", [])[:5],
+    _note(run, state="done", at=now.isoformat(timespec="seconds"), themes=_themes(found, await published_titles(session)), sources=found.get("sources", [])[:8], gaps=found.get("gaps", [])[:8], open_questions=found.get("open_questions", [])[:5],
           kept_approved_set=bool(row is not None and row.state == "approved" and keywords))
     await session.flush()
 

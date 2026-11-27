@@ -6,7 +6,13 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.content_plan import access, project, research, research_agent, slot_run_now, slots, step_person, write_myself
+from pydantic import BaseModel, Field
+
+from gtm.modules.content_plan import access, project, research, research_agent, slot_run_now, slots, questions, step_person, topic_sources, trending, write_myself
+from gtm.modules.content_plan.questions import Questions
+from gtm.modules.content_plan.schemas import WebSource
+from gtm.modules.content_plan.topic_sources import WebSourcesFound
+from gtm.modules.content_plan.trending import Trending
 from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchAuto, ResearchItem, ResearchKeywordsIn, ResearchList, SlotStepDone, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -125,8 +131,8 @@ async def slot_options(_: access.PlanReader) -> SlotOptions:
 
 
 @router.get("/slots", response_model=SlotList)
-async def list_slots(session: DbSession, _: access.PlanReader, channel: str | None = Query(None, max_length=120)) -> SlotList:
-    return await slots.listing(session, channel=channel)
+async def list_slots(session: DbSession, actor: access.PlanReader, channel: str | None = Query(None, max_length=120)) -> SlotList:
+    return await slots.listing(session, channel=channel, viewer_id=actor.user_id)
 
 
 @router.post("/slots", response_model=SlotItem)
@@ -147,6 +153,50 @@ async def run_research_now(run_id: uuid.UUID, session: DbSession, actor: access.
     await research_agent.start(session, run, utc_now_naive(), person=True)
     await session.commit()
     return await slots.one(session, run_id)
+
+
+class TrendingIn(BaseModel):
+    topic: str | None = Field(None, max_length=200, description="A topic the author typed: search news about it. Empty: the default themes.")
+
+
+@router.post("/trending", response_model=Trending)
+async def find_trending(body: TrendingIn, session: DbSession, _: access.Planner) -> Trending:
+    """Find trending topics now (a click, never automatic): a few web searches through Exa, within a daily cap of 50 for the team. Lists what was found; writes no topic and sends nothing."""
+    found = await trending.find(session, body.topic, utc_now_naive())
+    await session.commit()
+    return found
+
+
+class WebSourcesKeepIn(BaseModel):
+    kept: list[str] = Field(default_factory=list, max_length=20, description="The addresses of the saved sources to keep; every other saved source is left out.")
+
+
+@router.post("/slots/{run_id}/web-sources", response_model=WebSourcesFound)
+async def find_web_sources(run_id: uuid.UUID, body: TrendingIn, session: DbSession, actor: access.PlanReader) -> WebSourcesFound:
+    """Suggest new topics, step one (a click, never automatic): the top Google results for the slot's topic and a page from each of up to two competitors, kept on the slot for the Research agent. Shared daily cap; nothing is drafted or sent."""
+    await step_person.require_plan_or_research_run(session, actor, run_id)  # an admin, the person on the slot's plan step, or the one on its research step
+    run, _seq = await slots.get(session, run_id)
+    found = await topic_sources.find(session, run, body.topic, utc_now_naive())
+    await session.commit()
+    return found
+
+
+@router.put("/slots/{run_id}/web-sources", response_model=list[WebSource])
+async def keep_web_sources(run_id: uuid.UUID, body: WebSourcesKeepIn, session: DbSession, actor: access.PlanReader) -> list[WebSource]:
+    """Tick or untick the saved sources (manual filtering): the Research agent only gets the kept ones. Never adds a page."""
+    await step_person.require_plan_or_research_run(session, actor, run_id)
+    run, _seq = await slots.get(session, run_id)
+    items = await topic_sources.keep(session, run, body.kept)
+    await session.commit()
+    return items
+
+
+@router.post("/questions", response_model=Questions)
+async def find_questions(body: TrendingIn, session: DbSession, _: access.Planner) -> Questions:
+    """Find the long-tail questions people ask about a topic now (a click, never automatic): a few web searches through Exa on the same daily cap as Trending topics. Lists what was found; writes nothing."""
+    found = await questions.find(session, body.topic, utc_now_naive())
+    await session.commit()
+    return found
 
 
 @router.get("/research-auto", response_model=ResearchAuto)

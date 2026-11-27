@@ -54,12 +54,22 @@ export function AddPieceDialog({ channels, defaultChannel, onClose }: { channels
 
 /** One slot's buttons: Run now (admin, starts the agent) and Write it myself (a planner writes the piece by hand: no drafter, nothing paid). Neither shows for a slot that already has its piece, is Done or is a project. */
 export function SlotActions({ item, onRun, onWrite, busy }: { item: SlotItem; onRun?: (id: string) => void; onWrite?: (id: string) => void; busy?: string | null }) {
+  const [sure, setSure] = useState(false);
   if (item.piece_id || item.lane === "done" || item.project) return null;
   const name = `${item.channel ?? item.sequence_name}, ${item.publish_on ?? "no date"}`;
   const press = (act: (id: string) => void) => (e: React.MouseEvent) => { e.stopPropagation(); act(item.run_id); };
+  if (sure && onWrite) {
+    return (
+      <span className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <span className="text-xs text-fg-muted">You write it. No agent draft, no checker run.</span>
+        <Button variant="primary" size="sm" disabled={busy === item.run_id} aria-label={`Confirm write it myself: ${name}`} onClick={(e) => { setSure(false); press(onWrite)(e); }}>Yes, I'll write it</Button>
+        <Button variant="secondary" size="sm" onClick={() => setSure(false)}>Cancel</Button>
+      </span>
+    );
+  }
   return (
     <span className="flex flex-wrap gap-1">
-      {onWrite ? <Button variant="secondary" size="sm" disabled={busy === item.run_id} aria-label={`Write it myself: ${name}`} onClick={press(onWrite)}>Write it myself</Button> : null}
+      {onWrite ? <Button variant="secondary" size="sm" disabled={busy === item.run_id} aria-label={`Write it myself: ${name}`} onClick={(e) => { e.stopPropagation(); setSure(true); }}>Write it myself</Button> : null}
       {onRun ? <Button variant="secondary" size="sm" disabled={busy === item.run_id} aria-label={`Run now: ${name}`} onClick={press(onRun)}>Run now</Button> : null}
     </span>
   );

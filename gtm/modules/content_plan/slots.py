@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content_plan.slot_repair import WAITING_NOTE, attention as _attention, begin_draft as _begin_draft, fill_default_cta, repair_steps, restart_stuck, retime  # noqa: F401 (re-exported: callers use slots.retime etc.)
 from gtm.modules.content_plan.lane import of as lane_of, settle as lane_settle
 from gtm.modules.content_plan import competitor_field
-from gtm.modules.content_plan import addable, channel_flow, flag, output_goal, project, research, research_agent, schedule
+from gtm.modules.content_plan import addable, channel_flow, flag, output_goal, progress, project, research, research_agent, schedule, topic_sources
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions, SlotOwner
 from gtm.modules.content_sequences import agent, run_steps, run_template
@@ -186,8 +186,8 @@ async def add_one(session: AsyncSession, channel: str, publish_on: date, today: 
 
 def brief_of(run: Run) -> SlotBrief:
     raw = run.brief if isinstance(run.brief, dict) else {}
-    keep = {k: raw.get(k) for k in ("topic", "keyword_source", "hand_keywords", "reader", "angle", "cta", "competitor", "competitor_notes", "proof_points", "proof_text", "notes") if k in raw}
-    return SlotBrief(**{**{"hand_keywords": [], "proof_points": [], "proof_text": []}, **{k: v for k, v in keep.items() if v is not None}}) if keep else SlotBrief()
+    keep = {k: raw.get(k) for k in ("topic", "keyword_source", "hand_keywords", "reader", "angle", "cta", "competitor", "competitor_notes", "competitor_urls", "proof_points", "proof_text", "notes", "case_study", "questions") if k in raw}
+    return SlotBrief(**{**{"hand_keywords": [], "proof_points": [], "proof_text": [], "competitor_urls": [], "questions": []}, **{k: v for k, v in keep.items() if v is not None}}) if keep else SlotBrief()
 
 
 def missing_of(brief: SlotBrief, research_state: str) -> list[str]:
@@ -239,14 +239,15 @@ def _item(run: Run, seq: Sequence | None, rset: ResearchSet | None, shown: dict[
     state = rset.state if rset is not None else "none"
     lane, note = lane_of(run)
     return SlotItem(project=project.is_project(run), lane=lane, note=note, piece_id=run.piece_id, run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else (shown or {}).get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state=run.slot_state,  # type: ignore[arg-type]
-                    brief=brief, missing=missing_of(brief, state), research_state=state, research_keywords=[ResearchKeyword(**k) for k in (rset.keywords if rset is not None else [])], **research_agent.slot_view(run))  # fmt: skip
+                    brief=brief, missing=missing_of(brief, state), research_state=state, research_keywords=[ResearchKeyword(**k) for k in (rset.keywords if rset is not None else [])], web_sources=topic_sources.of(run), **research_agent.slot_view(run))  # fmt: skip
 
 
-async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotList:
+async def listing(session: AsyncSession, *, channel: str | None = None, viewer_id: uuid.UUID | None = None) -> SlotList:
     """Slots of new-flow channels in a NAMED state, none ever missing: To plan (brief not complete), In queue (brief complete, not yet started) and Started (Running, Needs attention with its reason, or Done)."""
     on = await flag.channels_on(session)
+    elsewhere = await progress.elsewhere(session, viewer_id) if viewer_id else []  # open pieces no slot made: Plan shows everything in progress
     if not on:
-        return SlotList(to_plan=[], in_queue=[], channels=[], addable=[], notes=[])
+        return SlotList(to_plan=[], in_queue=[], elsewhere=elsewhere, channels=[], addable=[], notes=[])
     shown = await flag.shown_names(session)
     notes = [NO_TEMPLATE.format(channel=n) for n in sorted({n for k, n in shown.items() if k in on}) if await channel_flow.template_steps(session, n) is None]  # said on the Plan page: set the channel up first
     rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue", "triggered"))).order_by(Run.publish_on, Run.period_start))).all()
@@ -254,8 +255,10 @@ async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotL
     channels = sorted({(flag.display(s.channel) if s is not None else shown.get(r.channel_key or "", r.channel_key)) for r, s in rows if run_template.channel_name(r, s)}, key=flag.norm)
     sets = {r.run_id: r for r in (await session.scalars(select(ResearchSet).where(ResearchSet.run_id.in_([r.id for r, _ in rows])))).all()} if rows else {}
     items = await _owned(session, [_item(r, s, sets.get(r.id), shown) for r, s in rows if not channel or flag.norm(flag.display(run_template.channel_name(r, s))) == flag.norm(flag.display(channel))])
+    if viewer_id:
+        await progress.annotate(session, items, viewer_id)
     return SlotList(to_plan=[i for i in items if i.slot_state == "to_plan"], in_queue=[i for i in items if i.slot_state == "in_queue"], started=sorted((i for i in items if i.slot_state == "triggered"), key=lambda i: i.publish_on or date.max, reverse=True)[:100],
-                    channels=channels, addable=await addable.addable(session), notes=notes)
+                    elsewhere=elsewhere, channels=channels, addable=await addable.addable(session), notes=notes)
 
 
 async def one(session: AsyncSession, run_id: uuid.UUID) -> SlotItem:
@@ -384,4 +387,6 @@ async def sweep(session: AsyncSession, today: date, now: datetime) -> int:
     if not await flag.channels_on(session):
         return 0
     await create_ahead(session, today, now)
-    return await trigger_due(session, today, now)
+    started = await trigger_due(session, today, now)
+    await research_agent.catch_up(session, now)  # research that never ran, or failed, is tried again (one per channel, a few times at most)
+    return started

@@ -21,7 +21,7 @@ export function ResearchBlock({ item, onTopic }: { item: SlotItem; onTopic: (top
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">Research</h3>
         {status === "running" ? <Tag color="amber">Running</Tag> : status === "done" ? <Tag color="green">Done</Tag> : status === "failed" ? <Tag color="red">Did not finish</Tag> : <Tag color="gray">Not run</Tag>}
-        <Button size="sm" variant="secondary" className="ml-auto" disabled={run.isPending || status === "running"} onClick={() => { setError(null); setAsking(true); }}>Run research now</Button>
+        <Button size="sm" variant="secondary" className="ml-auto" disabled={run.isPending || status === "running"} title="Asks the Research agent for a keyword set and up to 5 suggested themes for this slot. Paid: it asks first." onClick={() => { setError(null); setAsking(true); }}>Run research now</Button>
       </div>
       {themes.length ? (
         <div className="flex flex-col gap-1" aria-label="Suggested themes">
@@ -40,7 +40,7 @@ export function ResearchBlock({ item, onTopic }: { item: SlotItem; onTopic: (top
       {error ? <p role="alert" className="text-xs text-danger">{error}</p> : null}
       <Dialog open={asking} onOpenChange={setAsking} title="Run research now?" description="This starts one paid Studio run of the Research agent for this slot. Nothing is drafted or sent."
         footer={<><Button variant="secondary" size="sm" onClick={() => setAsking(false)}>Cancel</Button><Button variant="primary" size="sm" loading={run.isPending} onClick={go}>Run research</Button></>}>
-        <p className="text-sm text-fg-muted">It uses the daily agent budget. The keyword set comes back for the researcher to approve; the themes appear here.</p>
+        <p className="text-sm text-fg-muted">It uses the daily agent budget. You get a keyword set (impressions and clicks only) for the researcher to approve on Content &gt; Research, and up to 5 suggested themes here to use as the topic. Nothing is drafted, sent or posted.</p>
       </Dialog>
     </section>
   );

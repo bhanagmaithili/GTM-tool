@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, EmptyState, Field, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
+import { NewTopicsBlock } from "./NewTopicsBlock";
 import { MIN_IMPRESSIONS, SUGGESTIONS, type ResearchItem, useApprove, useReject, useResearchList, useSaveKeywords, useSuggest } from "./researchApi";
 import { LoadFailed } from "../NoAccess";
 
@@ -26,7 +27,7 @@ export function ResearchPage() {
     <Page>
       <PageHeader
         title="Research"
-        description="Pick the keywords each planned slot should be written around. Suggestions come from the Search Console queries already stored: impressions and clicks only. There is no search volume, difficulty or intent, because no tool for them is licensed."
+        description="Two ways to research a slot. For new topics, search the web: the top Google results and competitor pages go to the Research agent, which suggests topics. For pages Beacon already has, pick keywords from the Search Console queries already stored (impressions and clicks only: no search volume, difficulty or intent, because no tool for them is licensed)."
         eyebrow={
           <Button variant="ghost" size="sm" onClick={() => navigate("/marketing")} aria-label="Back">
             <ArrowLeft className="size-4" /> Back
@@ -118,6 +119,7 @@ function SetDrawer({ item, onClose }: { item: ResearchItem; onClose: () => void 
         <p className="text-sm text-fg-muted">
           {item.topic ?? "No topic yet"} {item.publish_on ? `· publishes ${formatDate(item.publish_on)}` : ""}
         </p>
+        <NewTopicsBlock runId={item.run_id} topic={item.topic} sources={item.web_sources ?? []} themes={item.research_themes} showRun locked={item.slot_state === "triggered"} />
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Minimum impressions for a query">
             <Select value={min} onChange={(e) => setMin(Number(e.target.value))}>
@@ -138,7 +140,7 @@ function SetDrawer({ item, onClose }: { item: ResearchItem; onClose: () => void 
             </Select>
           </Field>
           <Button disabled={busy || set?.state === "approved"} onClick={() => run(() => suggest.mutateAsync({ runId: item.run_id, body: { min_impressions: min, suggestions: count } }), "Suggestions made from the stored queries.")}>
-            Suggest keywords
+            Keywords for existing pages (Search Console)
           </Button>
         </div>
         {set ? (

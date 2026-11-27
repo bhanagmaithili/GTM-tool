@@ -68,11 +68,34 @@ def rival_blocks(src: Source) -> list[str]:
     return out
 
 
+TEAM_NOTE = "Provided by the team that ran the implementation (PCS), not approved client facts: use it for context and structure, and take every number from the approved facts."
+
+
+def _questions_note(src: Source) -> str:
+    """The questions the author picked on the slot, for the writer's brief notes; empty when none."""
+    asked = [" ".join(q.split()) for q in src.brief.get("questions") or [] if isinstance(q, str) and q.strip()]
+    return "Questions readers ask that this piece should answer: " + " | ".join(asked[:20]) if asked else ""
+
+
+def _case_study_notes(src: Source) -> str:
+    """The case study inputs the PCS team typed on the slot (customer context, implementation notes, the metrics they checked), in one string for the brief's notes; empty for any other slot or when nothing was typed."""
+    case = src.brief.get("case_study")
+    if not isinstance(case, dict):
+        return ""
+    parts = [f"{label}: {text(case.get(key))}" for label, key in (("Customer context", "customer_context"), ("Implementation notes", "implementation_notes")) if text(case.get(key))]
+    metrics = [m.strip() for m in case.get("verified_metrics") or [] if text(m)]
+    if metrics:
+        parts.append("Results the team checked: " + "; ".join(metrics))
+    return f"{TEAM_NOTE} " + " ".join(parts) if parts else ""
+
+
 def brief_of(src: Source) -> dict[str, Any]:
     raw = src.brief
     out: dict[str, Any] = {"topic": text(raw.get("topic")) or text(src.theme), "reader": text(raw.get("reader")), "angle": text(raw.get("angle")), "call_to_action": text(raw.get("call_to_action") or raw.get("cta")),
                            "proof_points": [p.strip() for p in raw.get("proof_text") or raw.get("proof_points") or [] if text(p)]}  # the claim text the owner typed wins over the ticked labels (H6)
     notes = [COMPARISON_RULE if is_comparison(src) else "", PILLAR_NOTE if "pillar" in f"{src.channel} {src.channel_type}".lower() else ""]
+    notes.append(_questions_note(src))  # the long-tail questions the author picked for this piece
+    notes.append(_case_study_notes(src))  # a case study slot: what the PCS team typed, as the team's own words
     out["notes"] = " ".join(n for n in notes if n)  # the CRM's own slot notes never go
     return {k: v for k, v in out.items() if v}
 

@@ -19,3 +19,17 @@ describe("FieldInput dropdown", () => {
     expect(screen.getByRole("option", { name: "Post automatically (not available yet)" })).toBeDisabled();
   });
 });
+
+describe("FieldInput research sources", () => {
+  const sources = { key: "sources", label: "Sources", kind: "multi", options: [{ value: "Search Console queries", label: "Search Console queries" }, { value: "Approved facts", label: "Approved facts" }], required: false, inactive: false } as unknown as WorkflowField;
+  it("says under each source what the data is and where it comes from, tied to its tick box", () => {
+    render(<FieldInput field={sources} value={["Approved facts"]} onChange={() => {}} people={[]} />);
+    expect(screen.getByText(/typed into Google before reaching beacon.li/)).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Search Console queries" }).getAttribute("aria-describedby")).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: "Approved facts" }) as HTMLInputElement).checked).toBe(true);
+  });
+  it("adds no help lines to another multi field", () => {
+    render(<FieldInput field={{ ...sources, key: "send_by" } as unknown as WorkflowField} value={[]} onChange={() => {}} people={[]} />);
+    expect(screen.queryByText(/typed into Google/)).toBeNull();
+  });
+});

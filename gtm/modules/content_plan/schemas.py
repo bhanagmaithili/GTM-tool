@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import ipaddress
 import uuid
 from datetime import date, datetime
-from typing import Literal
+from urllib.parse import urlsplit
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -43,6 +45,14 @@ class ResearchSetView(BaseModel):
     approved_at: datetime | None = None
 
 
+class WebSource(BaseModel):
+    title: str = Field(max_length=200)
+    url: str
+    summary: str = Field("", max_length=400)
+    kind: Literal["google", "competitor"]
+    kept: bool = True
+
+
 class ResearchItem(BaseModel):
     run_id: uuid.UUID
     channel: str | None
@@ -51,6 +61,9 @@ class ResearchItem(BaseModel):
     slot_state: str | None
     topic: str | None
     research: ResearchSetView | None = None
+    web_sources: list[WebSource] = Field(default_factory=list, description="Pages found for Suggest new topics, each with its kept flag.")
+    research_status: str = "none"
+    research_themes: list[str] = Field(default_factory=list)
 
 
 class ResearchList(BaseModel):
@@ -101,6 +114,48 @@ MAX_MOVE_DAYS = 5
 SlotState = Literal["to_plan", "in_queue", "triggered"]
 
 
+MAX_COMPETITOR_URLS = 5
+LOCAL_HOST_ENDINGS = (".local", ".internal", ".localhost", ".lan")
+
+
+def clean_urls(values: list[str]) -> list[str]:
+    """Web addresses a person typed, one each: blanks and repeats dropped, only http(s) addresses with a public host (never localhost, a private or link-local IP, or an internal name: Studio fetches them), each at most 500 characters."""
+    out: list[str] = []
+    for raw in values:
+        url = (raw or "").strip()
+        if not url:
+            continue
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+        bad = parts.scheme not in ("http", "https") or not host or len(url) > 500 or host == "localhost" or host.endswith(LOCAL_HOST_ENDINGS) or "." not in host
+        if not bad:
+            try:
+                ip = ipaddress.ip_address(host)
+                bad = ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+            except ValueError:
+                pass
+        if bad:
+            raise ValueError(f"'{url[:60]}' is not a public web address (start with https://).")
+        if url not in out:
+            out.append(url)
+    return out
+
+
+class CaseStudyInputs(BaseModel):
+    """What the team that ran the implementation (PCS) knows, for a case study slot: the writer reads it with the brief."""
+    customer_context: str | None = Field(None, max_length=2000, description="Who the customer is and what they needed.")
+    implementation_notes: str | None = Field(None, max_length=4000, description="What was implemented, how, and what happened on the way.")
+    verified_metrics: list[str] = Field(default_factory=list, max_length=10, description="Results the team has checked, one per line (300 characters each). Sent as the team's own numbers, not as approved facts.")
+
+    @field_validator("verified_metrics")
+    @classmethod
+    def _lines(cls, lines: list[str]) -> list[str]:
+        kept = [" ".join(line.split()) for line in lines if line and line.strip()]
+        if any(len(line) > 300 for line in kept):
+            raise ValueError("Each metric is at most 300 characters.")
+        return kept
+
+
 class SlotBrief(BaseModel):
     topic: str | None = Field(None, max_length=300)
     keyword_source: Literal["approved_set", "hand"] | None = Field(None, description="The approved set for this slot (from Research), or keywords typed by hand.")
@@ -110,9 +165,28 @@ class SlotBrief(BaseModel):
     cta: str | None = "Book a demo"
     competitor: str | None = Field(None, max_length=200, description="Comparison pages only: the rival the page is about. Read by the draft gate and the payload when the piece names none.")
     competitor_notes: str | None = Field(None, max_length=20000, description="Comparison pages only: public facts about the rival, one block per source (blank line between). Read as the research about them.")
+    competitor_urls: list[str] = Field(default_factory=list, max_length=10, description="Comparison pages only: the rival's public web addresses (website, product pages, documentation, announcements), at most 5. The Research agent fetches the first 3.")
     proof_points: list[str] = Field(default_factory=list)
     proof_text: list[str] = Field(default_factory=list, max_length=10, description="Proof points as claim text, in the person's own words (one claim per line, 300 characters each): what a v2 drafter reads as brief.proof_points. The labels above stay for the older drafter.")
     notes: str | None = Field(None, max_length=4000)
+    case_study: CaseStudyInputs | None = Field(None, description="Case study slots only: the PCS team's inputs.")
+    questions: list[str] = Field(default_factory=list, max_length=20, description="Long-tail questions the piece should answer, picked by the author (found on Research with Find questions). The writer gets them with the brief.")
+
+    @field_validator("questions")
+    @classmethod
+    def _questions(cls, lines: list[str]) -> list[str]:
+        kept = list(dict.fromkeys(" ".join(line.split()) for line in lines if line and line.strip()))
+        if any(len(line) > 300 for line in kept):
+            raise ValueError("Each question is at most 300 characters.")
+        return kept
+
+    @field_validator("competitor_urls")
+    @classmethod
+    def _urls(cls, values: list[str]) -> list[str]:
+        kept = clean_urls(values)
+        if len(kept) > MAX_COMPETITOR_URLS:
+            raise ValueError(f"At most {MAX_COMPETITOR_URLS} web addresses.")
+        return kept
 
     @field_validator("proof_text")
     @classmethod
@@ -155,12 +229,30 @@ class SlotItem(BaseModel):
     piece_title: str | None = Field(None, description="Its title, read from the piece itself: a Done slot always shows the piece it claims.")
     piece_status: str | None = None
     owner: SlotOwner | None = Field(None, description="Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named.")
+    started_by: str | None = Field(None, description="Who made the slot's piece (a person, or 'the sequence <name>'); null until the piece exists.")
+    piece_owner: str | None = Field(None, description="Who the piece is with now.")
+    next_action: str | None = Field(None, description="The piece's next step in words.")
+    web_sources: list[WebSource] = Field(default_factory=list, description="Pages found for Suggest new topics (top Google results and competitors), each with its kept flag; the Research agent gets the kept ones.")
+
+
+class ProgressItem(BaseModel):
+    piece_id: uuid.UUID
+    title: str
+    channel: str | None
+    kind: str
+    status: str
+    stage: str = Field(description="Draft, Sent back, In review or Approved.")
+    started_by: str | None = None
+    owner: str | None = Field(None, description="Who the piece is with now.")
+    next_action: str | None = None
+    updated_at: datetime
 
 
 class SlotList(BaseModel):
     to_plan: list[SlotItem]
     in_queue: list[SlotItem]
     started: list[SlotItem] = Field(default_factory=list, description="Slots that have started (Running, Needs attention, Done), newest first: a started slot never leaves Plan.")
+    elsewhere: list[ProgressItem] = Field(default_factory=list, description="Open pieces no Plan slot made (made in Pieces, Studio or a channel's own page), so Plan shows everything in progress.")
     channels: list[str]
     addable: list[str] = Field(default_factory=list, description="The channels 'Add an unplanned piece' offers: on the new flow, set up and approved, Active, and not a Project. Does not depend on a slot existing.")
     notes: list[str] = Field(default_factory=list, description="Channels on the new flow that make no slots, and why (for example the channel is not set up and approved yet).")

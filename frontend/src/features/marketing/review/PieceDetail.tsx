@@ -28,6 +28,7 @@ import { ResearchNotes } from "./ResearchNotes";
 import { SearchEvidence } from "./SearchEvidence";
 import { PieceLinks } from "./PieceLinks";
 import { MeasureCard } from "./MeasureCard";
+import { BriefCheckPanel } from "./BriefCheckPanel";
 import { CheckerPanel } from "./CheckerPanel";
 import { FindingPanel } from "./FindingPanel";
 import { FaqPanel } from "./FaqPanel";
@@ -171,6 +172,7 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       </div>
       <FindingPanel piece={piece} />
       <CheckerPanel piece={piece} />
+      <BriefCheckPanel piece={piece} />
       {piece.can_review || piece.status === "in_review" || piece.status === "sent_back" || piece.status === "approved" ? (
         <Field label={piece.can_review ? "Your note (needed to send it back)" : "Add a comment"}>
           <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />

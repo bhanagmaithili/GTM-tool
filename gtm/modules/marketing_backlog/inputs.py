@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.client_facts import anonymise
@@ -133,10 +133,12 @@ GAP_MIN_IMPRESSIONS, GAP_MIN_POSITION = 50, 5.0  # a page people see but that si
 
 
 async def published_titles(session: AsyncSession, rows: list[dict[str, Any]] | None = None) -> list[str]:
-    """The titles already live, as plain strings so the agent does not repeat them: posted pieces plus the titles of pages that have search data. Newest first, at most 120."""
+    """The titles already live, as plain strings so the agent does not repeat them: posted pieces, the site's articles and pages the CRM knows by address (the whole blog, not only the few it links to), and the titles of pages that have search data. Newest first, at most 120."""
     from gtm.modules.content.models import ContentPieceRecord as Piece
+    from gtm.modules.marketing_assets.models import AssetRecord
 
     titles = list((await session.scalars(select(Piece.title).where(Piece.status == "posted").order_by(Piece.updated_at.desc()).limit(MAX_TITLES))).all())
+    titles += list((await session.scalars(select(AssetRecord.title).where(AssetRecord.kind.in_(("article", "page")), AssetRecord.url.is_not(None), AssetRecord.title.is_not(None)).order_by(func.coalesce(AssetRecord.posted_at, AssetRecord.created_at).desc()).limit(MAX_TITLES))).all())
     titles += [str(r["title"]) for r in rows or [] if r.get("title")]
     return list(dict.fromkeys(t.strip() for t in titles if t and t.strip()))[:MAX_TITLES]
 

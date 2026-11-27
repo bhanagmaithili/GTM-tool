@@ -109,7 +109,7 @@ async def test_a_found_thread_becomes_one_card_for_the_suggested_answerer_even_w
     named, _ = await _person(db_session, "marketing")
     _, head_h = await _person(db_session, "marketing_head")
     await api.post(URL, headers=head_h, json={**ENTRY, "answerer_user_id": str(watch_answerer)})
-    thread = {"title": "How do you cut implementation time?", "thread_url": "https://reddit.com/r/ERP/comments/abc", "community": "r/erp", "question": "How do you cut implementation time?"}
+    thread = {"title": "How do you cut implementation timelines?", "thread_url": "https://reddit.com/r/ERP/comments/abc", "community": "r/erp", "question": "How do you cut implementation timelines?"}  # about the community's topic "implementation timelines": an unrelated thread makes no card
     other = {"title": "CPQ for a small team?", "thread_url": "https://reddit.com/r/ERP/comments/xyz", "community": "r/ERP", "suggested_answerer": str(named)}
     await _scout(api, db_session, ceo, [thread, other])
     again = {**thread, "thread_url": "HTTPS://Reddit.com/r/ERP/comments/abc/#top"}  # same thread, other casing, a trailing slash and a fragment

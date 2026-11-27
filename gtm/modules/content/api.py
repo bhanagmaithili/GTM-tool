@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import account_pages, bell, chains, comments, competitor, links, piece_extras, piece_fields, piece_files_api, pieces_view, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
+from gtm.modules.content import account_pages, bell, brief_check, chains, comments, competitor, links, piece_extras, piece_fields, piece_files_api, pieces_view, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
@@ -16,6 +16,8 @@ from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Conflict, Unprocessable
 from gtm.platform.types import utc_now_naive
+
+from gtm.modules.content.brief_check import BriefCheck  # noqa: E402
 
 router = APIRouter(prefix="/content-pieces", tags=["content"])
 router.include_router(account_pages.router)  # lane 2 row 28: /account-pages, before /{piece_id}
@@ -71,6 +73,13 @@ async def create_content_piece(body: ContentPieceCreate, session: DbSession, act
 async def get_content_piece(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
     service.require_marketing(actor)
     return await service.detail(session, actor, await service.get(session, piece_id))
+
+
+@router.get("/{piece_id}/brief-check", response_model=BriefCheck)
+async def brief_check_of_piece(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BriefCheck:
+    """Did the draft meet its slot's brief (length, keywords by the Keyword Inclusion Guide, call to action)? Warn only; reads the piece, writes nothing."""
+    service.require_marketing(actor)
+    return await brief_check.check(session, await service.get(session, piece_id))
 
 
 @router.patch("/{piece_id}", response_model=ContentPieceDetail)

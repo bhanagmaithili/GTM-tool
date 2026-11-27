@@ -13,6 +13,14 @@ export interface ResearchKeyword {
   priority?: string | null;
   why?: string | null;
 }
+/** A page found for Suggest new topics: a top Google result or a competitor's page. The Research agent gets the kept ones. */
+export interface WebSource {
+  title: string;
+  url: string;
+  summary: string;
+  kind: "google" | "competitor";
+  kept: boolean;
+}
 export interface ResearchSet {
   id: string;
   state: "suggested" | "approved" | "rejected";
@@ -30,6 +38,9 @@ export interface ResearchItem {
   slot_state: string | null;
   topic: string | null;
   research: ResearchSet | null;
+  web_sources?: WebSource[]; // pages found for Suggest new topics, each with its kept flag
+  research_status?: "none" | "running" | "done" | "failed";
+  research_themes?: string[]; // the topics the Research agent suggested
 }
 export interface ResearchList {
   items: ResearchItem[];

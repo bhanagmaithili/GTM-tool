@@ -52,3 +52,12 @@ export function slotRisk(item: SlotItem, today: Date = new Date()): Risk | null 
   const when = left < 0 ? `Overdue by ${-left} ${-left === 1 ? "day" : "days"}` : left === 0 ? "Due today" : `Due in ${left} ${left === 1 ? "day" : "days"}`;
   return { level: left < 0 ? "overdue" : "risk", text: `${when}, ${waiting}` };
 }
+
+/** A case study channel: its slots also take the PCS team's inputs. */
+export const isCaseStudy = (channel: string | null | undefined) => /case stud/i.test(channel ?? "");
+
+/** The lines of a list of web addresses that are not one a person can fix at once (the server holds the stricter rule). */
+export const badAddresses = (lines: string[]): string[] => lines.map((l) => l.trim()).filter((l) => l && !/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(l));
+
+/** A LinkedIn channel (the company page or founder and leader posts): its topics can come from trending news. */
+export const isLinkedIn = (channel: string | null | undefined) => /linkedin/i.test(channel ?? "");

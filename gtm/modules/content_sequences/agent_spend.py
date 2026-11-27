@@ -135,6 +135,18 @@ async def _busy(session: AsyncSession, studio: StudioRunRecord, here: tuple[str,
     return None
 
 
+async def blocker_for(session: AsyncSession, run: Run) -> StudioRunRecord | None:
+    """A real Studio run already queued or running for this run's channel, if any: a second one would be refused at the tick, so a caller that can wait (the automatic research) leaves it for later. None for a channel with the new flow off."""
+    seq = (await run_template.of_run(session, run)).seq
+    if seq is None or not await run_steps.new_flow_on(session, seq):
+        return None
+    for status in ("running", "queued"):
+        for row in await _real_rows(session, exclude=None, status=status):
+            if await _channel_of(session, row) == (seq.program, seq.channel):
+                return row
+    return None
+
+
 async def busy_reason(session: AsyncSession, blocker: StudioRunRecord, now: datetime) -> str:
     """Why this channel is held and when it frees, in words: the blocking run, its age, and the time (IST) the CRM stops waiting for its result if that never comes."""
     from gtm.modules.sourcing import runs  # lazy: runs imports content_sequences through runs_marketing

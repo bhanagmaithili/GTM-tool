@@ -122,6 +122,14 @@ async def names_of(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID
     return {r.id: r.name for r in (await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))).all()}
 
 
+def _agent_view(run: Run) -> dict:
+    """The slot's Suggest new topics fields for the Research screen: the web sources found (with their kept flags), the research run's status and its suggested themes."""
+    from gtm.modules.content_plan import research_agent, topic_sources  # lazy: both import this module
+
+    view = research_agent.slot_view(run)
+    return {"web_sources": topic_sources.of(run), "research_status": view["research_status"], "research_themes": view["research_themes"]}
+
+
 async def items(session: AsyncSession, *, channel: str | None = None, state: str | None = None) -> tuple[list[ResearchItem], list[str]]:
     """The planned slots of channels on the new flow, soonest first, each with its research set if it has one."""
     on = await flag.channels_on(session)
@@ -140,7 +148,7 @@ async def items(session: AsyncSession, *, channel: str | None = None, state: str
         row = sets.get(run.id)
         if state and (row.state if row else "none") != state:
             continue
-        out.append(ResearchItem(run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else shown.get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, slot_state=run.slot_state, topic=topic_of(run), research=view(row, names)))
+        out.append(ResearchItem(run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else shown.get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, slot_state=run.slot_state, topic=topic_of(run), research=view(row, names), **_agent_view(run)))
     return out, channels
 
 

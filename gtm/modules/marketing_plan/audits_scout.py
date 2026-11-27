@@ -19,8 +19,13 @@ PLATFORMS = ("reddit", "slack", "linkedin", "forum", "other")
 
 async def card_for(session: AsyncSession, audit: AuditRecord, raw: dict[str, Any], by: uuid.UUID | None) -> uuid.UUID | None:
     """The card's task id for one found thread (the existing card's when the thread is already known), or None when the finding names no usable link."""
-    from gtm.modules.community_watch import cards
+    from gtm.modules.community_watch import cards, relevance
 
+    entry = await cards.watch_for(session, raw.get("community") or raw.get("channel"))
+    said = " ".join(str(raw.get(k) or "") for k in ("title", "question", "detail"))
+    if entry is not None and not relevance.relevant(said, entry.keywords):  # a thread that is about none of the community's topics never becomes a card (an unrelated one gets through otherwise); one already on a card stays
+        known = await cards.existing(session, str(raw.get("thread_url") or "")) if raw.get("thread_url") else None
+        return known.task_id if known is not None else None
     made = await cards.create_card(
         session, thread_url=str(raw.get("thread_url") or ""), title=str(raw.get("title") or ""), community=raw.get("community") or raw.get("channel"), suggested_answerer=raw.get("suggested_answerer"),
         question=str(raw.get("question") or raw.get("detail") or raw.get("title") or ""), platform=raw.get("platform"), asked_by=raw.get("asked_by"), suggested_reply=raw.get("suggested_reply"), audit=audit, by=by)  # fmt: skip

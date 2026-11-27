@@ -203,16 +203,26 @@ describe("PlanPage", () => {
     api.admin = false;
     show();
     await userEvent.click(screen.getAllByRole("button", { name: /^Write it myself:/ })[0]);
+    await userEvent.click(screen.getByRole("button", { name: /^Confirm write it myself:/ }));
     expect(api.write).toHaveBeenCalledWith("r1");
     expect(api.run).not.toHaveBeenCalled();
     expect(await screen.findByText(/empty draft is in Pieces/)).toBeTruthy();
   });
 
+  it("Write it myself asks first, and Cancel starts nothing", async () => {
+    api.write.mockClear();
+    show();
+    await userEvent.click(screen.getAllByRole("button", { name: /^Write it myself:/ })[0]);
+    expect(screen.getByText(/No agent draft, no checker run/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(api.write).not.toHaveBeenCalled();
+  });
   it("Write it myself never fails silently: a refusal shows its words as an alert-style status", async () => {
     api.admin = false;
     api.write.mockRejectedValueOnce(new Error("Plan is for the marketing admin and the person whose step it is on this channel."));
     show();
     await userEvent.click(screen.getAllByRole("button", { name: /^Write it myself:/ })[0]);
+    await userEvent.click(screen.getByRole("button", { name: /^Confirm write it myself:/ }));
     expect(await screen.findByText(/Plan is for the marketing admin and the person whose step/)).toBeTruthy();
     api.admin = true;
   });

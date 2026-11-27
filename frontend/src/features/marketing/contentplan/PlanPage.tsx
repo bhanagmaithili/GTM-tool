@@ -9,11 +9,17 @@ import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spi
 import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useWriteMyself, useSlotOptions, useSlots } from "./planApi";
 import { LoadFailed } from "../NoAccess";
 import { AddPieceDialog, MissingList, ProjectStepButton, RiskTag, SlotActions } from "./PlanParts";
+import { AngleHint, KeywordList } from "./BriefResearch";
+import { CaseStudyInputs } from "./CaseStudyInputs";
 import { GetIdeasBlock } from "./GetIdeasBlock";
+import { InProgressElsewhere, SlotWho } from "./InProgress";
+import { NewTopicsBlock } from "./NewTopicsBlock";
 import { ResearchBlock } from "./ResearchBlock";
+import { TrendingBlock } from "./TrendingBlock";
 import { CompetitorFields } from "./CompetitorFields";
 import { ProofText } from "./ProofText";
-import { createdLines, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
+import { QuestionsBlock } from "./QuestionsBlock";
+import { createdLines, isCaseStudy, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
 
 const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], proof_text: [], notes: null };
 
@@ -136,6 +142,7 @@ export function PlanPage() {
             <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing onRun={run} onWrite={writeIt} running={running} />
             <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} onRun={run} onWrite={writeIt} running={running} />
             <SlotTable title="Started" empty="Nothing has started yet. A slot starts the moment its brief is complete and its keyword set is approved." items={shown(list.data?.started ?? [])} onOpen={setOpenId} showState onRun={run} onWrite={writeIt} running={running} />
+            <InProgressElsewhere items={list.data?.elsewhere ?? []} />
           </>
         )}
       </div>
@@ -173,7 +180,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
                 <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}<RiskTag item={item} /></td>
                 <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
-                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.piece_id && item.piece_title ? <Link className="mt-1 block max-w-[14rem] text-xs underline" onClick={(e) => e.stopPropagation()} to={`/marketing/pieces/${item.piece_id}`}>{item.piece_title}{item.piece_status ? ` (${item.piece_status})` : ""}</Link> : null}{item.project && item.step_text ? <span className="mt-1 block max-w-[11rem] break-words text-xs text-fg-muted">{item.step_text}</span> : item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><SlotActions item={item} onRun={onRun} busy={running} /></span> : null}<ProjectStepButton item={item} /></span> : showMissing ? <MissingList item={item} /> : formatDate(item.starts_on)}</td>
+                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.piece_id && item.piece_title ? <Link className="mt-1 block max-w-[14rem] text-xs underline" onClick={(e) => e.stopPropagation()} to={`/marketing/pieces/${item.piece_id}`}>{item.piece_title}{item.piece_status ? ` (${item.piece_status})` : ""}</Link> : null}<SlotWho item={item} />{item.project && item.step_text ? <span className="mt-1 block max-w-[11rem] break-words text-xs text-fg-muted">{item.step_text}</span> : item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><SlotActions item={item} onRun={onRun} busy={running} /></span> : null}<ProjectStepButton item={item} /></span> : showMissing ? <MissingList item={item} /> : formatDate(item.starts_on)}</td>
                 {(onRun || onWrite) && !showState ? <td className="py-2 pr-3"><SlotActions item={item} onRun={onRun} onWrite={onWrite} busy={running} /></td> : null}
               </tr>
             ))}
@@ -240,6 +247,9 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
         </div>
         <Field label="Topic"><Input value={brief.topic ?? ""} onChange={(e) => set({ topic: e.target.value })} /></Field>
         <GetIdeasBlock item={item} onTopic={(topic) => set({ topic })} />
+        <TrendingBlock channel={item.channel} topic={brief.topic} onTopic={(topic) => set({ topic })} />
+        <QuestionsBlock item={item} topic={brief.topic} questions={brief.questions ?? []} onChange={(questions) => set({ questions })} />
+        <NewTopicsBlock runId={item.run_id} topic={brief.topic} sources={item.web_sources ?? []} locked={item.project || item.slot_state === "triggered"} />
         <ResearchBlock item={item} onTopic={(topic) => set({ topic })} />
         <Field label="Keyword set" hint={approved ? undefined : "Research has not approved a set for this slot yet."}>
           <Select value={brief.keyword_source ?? ""} onChange={(e) => set({ keyword_source: (e.target.value || null) as SlotBrief["keyword_source"] })}>
@@ -250,15 +260,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
             <option value="hand">Add keywords by hand</option>
           </Select>
         </Field>
-        {brief.keyword_source === "approved_set" && approved ? (
-          <ul className="text-sm text-fg-muted">
-            {item.research_keywords.map((k) => (
-              <li key={k.keyword}>
-                {k.keyword} · {k.impressions} impressions
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <KeywordList keywords={item.research_keywords} approved={approved} />
         {brief.keyword_source === "hand" ? (
           <Field label="Keywords, one per line">
             <Textarea rows={4} value={hand} onChange={(e) => setHand(e.target.value)} />
@@ -266,6 +268,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
         ) : null}
         {choices(options.data?.readers, brief.reader, (reader) => set({ reader }), "Reader")}
         {choices(options.data?.angles, brief.angle, (angle) => set({ angle }), "Angle")}
+        <AngleHint item={item} />
         {choices(options.data?.ctas, brief.cta, (cta) => set({ cta }), "Call to action")}
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 text-sm font-medium">Proof points to use</legend>
@@ -278,6 +281,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
           <p className="text-xs text-fg-muted">Only approved facts are used.</p>
         </fieldset>
         <ProofText lines={brief.proof_text ?? []} onChange={(proof_text) => set({ proof_text })} />
+        {isCaseStudy(item.channel) ? <CaseStudyInputs value={brief.case_study} onChange={(case_study) => set({ case_study })} /> : null}
         {item.needs_competitor ? <CompetitorFields brief={brief} onChange={set} /> : null}
         <Field label="Notes to the agent">
           <Textarea rows={4} value={brief.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} />
