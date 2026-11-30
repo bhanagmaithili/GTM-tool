@@ -24,7 +24,7 @@ FORMATS = {"comparison_page": "comparison", "comparison": "comparison", "page": 
 KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "approver", "approved_at", "cta", "expected_page_url", "payload_spec", "utm_rules", "site_map")
 REQUIRED = ("channel", "piece.title", "piece.body_md", "approver.id", "approver.name", "approved_at", "cta.route", "cta.destination_url", "expected_page_url", "utm_rules.source_by_channel", "utm_rules.medium_by_channel",
             "utm_rules.campaign_pattern", "utm_rules.motion")  # site_map is also required, but as a LIST: empty is allowed (see build)
-PAYLOAD_SPEC = {"title": "string", "slug": "string (max 60)", "body_html": "string", "meta_title": "string (max 60)", "meta_description": "string (max 155)", "faq": "[{q,a}]", "internal_links": "[{anchor,url}]", "author": "string|null"}
+PAYLOAD_SPEC = {"title": "string", "slug": "string (max 60)", "body_html": "string", "meta_title": "string (aim for about 60 characters; a little longer is fine if it reads better)", "meta_description": "string (max 155)", "faq": "[{q,a}]", "internal_links": "[{anchor,url}]", "author": "string|null"}
 LIMITS = {"slug": 60, "meta_title": 60, "meta_description": 155}
 MAX_SITE_MAP = 40  # the pages Studio may link to; more would only grow the call
 NEEDS_A_PERSON = {
@@ -138,7 +138,9 @@ def _problems(package: dict[str, Any]) -> tuple[str | None, list[str]]:
         return f"the package payload has no {', '.join(gone)}", []
     if (hit := MARKERS.search(str(payload.get("body_html")) + str(payload.get("title")))):
         return f"the page text still has '{hit.group(0)}'", []
-    notes = [f"payload.{k} is {len(_text(payload.get(k)))} characters (limit {n})" for k, n in LIMITS.items() if len(_text(payload.get(k))) > n]
+    notes = [f"payload.{k} is {len(_text(payload.get(k)))} characters (limit {n})" for k, n in LIMITS.items() if k != "meta_title" and len(_text(payload.get(k))) > n]
+    if (size := len(_text(payload.get("meta_title")))) > LIMITS["meta_title"]:
+        notes.append(f"payload.meta_title is {size} characters; about {LIMITS['meta_title']} is the guide, and search results may cut a longer one off")
     notes += [f"no {k.replace('_', ' ')}" for k in ("faq", "internal_links") if not payload.get(k)]
     notes += [f"no {k}" for k in ("final_url_expected", "utm_links", "json_ld") if not package.get(k)]
     if not payload.get("author"):
