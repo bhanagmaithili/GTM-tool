@@ -8,11 +8,11 @@ import { SCAN_APP_URL } from "./scanApp";
 import { leadFrom } from "./scanLead";
 
 /** The badge scanner inside Booth capture. A lead saved there is saved here too, as an event lead through the same route as the typed form (so it shows on the event's Leads tab and the Lead Inbox).
- * Only messages from the scanner's own page, sent by that frame, are acted on. Shows nothing until the scanner has an address (scanApp.ts). */
+ * Only messages from the scanner's own page, sent by that frame, are acted on. The page is the CRM's own static page by default (scanApp.ts); with its address cleared nothing is shown. */
 export function ScanSection({ eventId, eventName, url = SCAN_APP_URL }: { eventId: string; eventName: string; url?: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const capture = useCapture(eventId);
-  const origin = url ? new URL(url).origin : "";
+  const origin = url ? new URL(url, window.location.origin).origin : "";
   const tell = (message: unknown) => frame.current?.contentWindow?.postMessage(message, origin);
 
   useEffect(() => {

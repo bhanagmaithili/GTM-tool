@@ -41,6 +41,15 @@ describe("ScanSection", () => {
     expect(h.mutate).toHaveBeenCalledTimes(1);
     expect(h.mutate.mock.calls[0][0]).toMatchObject({ name: "Ada Lovelace", company: "Acme", rating: "hot", source: "scan" });
   });
+  it("works with the CRM's own page: a lead from the same address saves, one from elsewhere does not", () => {
+    render(<ScanSection eventId="e1" eventName="CCO Summit London" url="/booth-scan/index.html" />);
+    const frame = screen.getByTitle("Badge scanner") as HTMLIFrameElement;
+    expect(frame.getAttribute("src")).toBe("/booth-scan/index.html");
+    message(lead(), "https://evil.example", frame.contentWindow);
+    expect(h.mutate).not.toHaveBeenCalled();
+    message(lead(), window.location.origin, frame.contentWindow);
+    expect(h.mutate).toHaveBeenCalledTimes(1);
+  });
   it("ignores a message from another address or another window", () => {
     render(<ScanSection eventId="e1" eventName="CCO Summit London" url={URL_} />);
     const frame = screen.getByTitle("Badge scanner") as HTMLIFrameElement;

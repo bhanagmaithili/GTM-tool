@@ -14,7 +14,7 @@ COPY . .
 ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
 
-# The badge scanner page address (frontend/booth-scan). Empty hides the scanner on Booth capture.
+# Optional: a different badge scanner page address. Empty (the default) uses the CRM's own page, frontend/public/booth-scan/index.html.
 ARG VITE_BOOTH_SCAN_URL=""
 ENV VITE_BOOTH_SCAN_URL=$VITE_BOOTH_SCAN_URL
 
