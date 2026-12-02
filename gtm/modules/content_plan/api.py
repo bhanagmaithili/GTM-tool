@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from pydantic import BaseModel, Field
 
-from gtm.modules.content_plan import access, project, research, research_agent, slot_run_now, slots, questions, step_person, topic_sources, trending, write_myself
+from gtm.modules.content_plan import access, project, published, research, research_agent, slot_run_now, slots, questions, step_person, topic_sources, trending, trends, tsia, who_shows_up, write_myself
 from gtm.modules.content_plan.questions import Questions
 from gtm.modules.content_plan.schemas import WebSource
 from gtm.modules.content_plan.topic_sources import WebSourcesFound
@@ -191,12 +191,62 @@ async def keep_web_sources(run_id: uuid.UUID, body: WebSourcesKeepIn, session: D
     return items
 
 
+@router.get("/slots/{run_id}/tsia", response_model=tsia.TsiaView)
+async def get_tsia(run_id: uuid.UUID, session: DbSession, actor: access.PlanReader) -> tsia.TsiaView:
+    """The slot's TSIA research: not run, running, done (the findings and ideas, each finding with its kept flag) or failed (why, in plain words)."""
+    await step_person.require_plan_or_research_run(session, actor, run_id)
+    run, _seq = await slots.get(session, run_id)
+    return await tsia.view(session, run, utc_now_naive())
+
+
+@router.post("/slots/{run_id}/tsia", response_model=tsia.TsiaView)
+async def run_tsia(run_id: uuid.UUID, body: TrendingIn, session: DbSession, actor: access.PlanReader) -> tsia.TsiaView:
+    """Run TSIA research now (a click, never automatic): ONE paid Studio run of the TSIA agent for the slot's topic, on a small daily limit for the team. The answer arrives later on the slot; nothing is drafted or sent."""
+    await step_person.require_plan_or_research_run(session, actor, run_id)
+    run, _seq = await slots.get(session, run_id)
+    found = await tsia.start(session, run, body.topic, utc_now_naive())
+    await session.commit()  # the queued run, so the Studio dispatcher can pick it up
+    return found
+
+
+@router.put("/slots/{run_id}/tsia", response_model=tsia.TsiaView)
+async def keep_tsia(run_id: uuid.UUID, body: WebSourcesKeepIn, session: DbSession, actor: access.PlanReader) -> tsia.TsiaView:
+    """Tick or untick the TSIA findings (manual filtering): the writer only gets the kept ones. Never adds a page."""
+    await step_person.require_plan_or_research_run(session, actor, run_id)
+    run, _seq = await slots.get(session, run_id)
+    found = await tsia.keep(session, run, body.kept, utc_now_naive())
+    await session.commit()
+    return found
+
+
 @router.post("/questions", response_model=Questions)
 async def find_questions(body: TrendingIn, session: DbSession, _: access.Planner) -> Questions:
     """Find the long-tail questions people ask about a topic now (a click, never automatic): a few web searches through Exa on the same daily cap as Trending topics. Lists what was found; writes nothing."""
     found = await questions.find(session, body.topic, utc_now_naive())
     await session.commit()
     return found
+
+
+@router.post("/trends", response_model=trends.Trends)
+async def find_trends(body: TrendingIn, session: DbSession, _: access.Planner) -> trends.Trends:
+    """Google Trends for a topic now (a click, never automatic): two SerpApi searches on the CRM's own limit of 5 a day for the team. Says whether interest is rising or falling and lists related searches; writes nothing."""
+    found = await trends.find(session, body.topic, utc_now_naive())
+    await session.commit()
+    return found
+
+
+@router.post("/who-shows-up", response_model=who_shows_up.WhoShowsUp)
+async def find_who_shows_up(body: TrendingIn, session: DbSession, _: access.Planner) -> who_shows_up.WhoShowsUp:
+    """Who shows up for a topic now (a click, never automatic): a Google and an Exa search, each page marked Beacon, a tracked competitor or other, and the AI answers audit's open gaps that read like the topic. Shared daily cap; writes nothing."""
+    found = await who_shows_up.find(session, body.topic, utc_now_naive())
+    await session.commit()
+    return found
+
+
+@router.get("/published", response_model=published.Published)
+async def published_this_fortnight(session: DbSession, _: access.Planner) -> published.Published:
+    """What Beacon published in the last two weeks (to repurpose on a LinkedIn slot) and the people who have recorded topics. Read only: nothing is run, drafted, spent or sent."""
+    return await published.find(session, utc_now_naive())
 
 
 @router.get("/research-auto", response_model=ResearchAuto)

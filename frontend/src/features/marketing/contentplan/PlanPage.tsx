@@ -19,6 +19,10 @@ import { TrendingBlock } from "./TrendingBlock";
 import { CompetitorFields } from "./CompetitorFields";
 import { ProofText } from "./ProofText";
 import { QuestionsBlock } from "./QuestionsBlock";
+import { RepurposeBlock } from "./RepurposeBlock";
+import { TrendsBlock } from "./TrendsBlock";
+import { TsiaBlock } from "./TsiaBlock";
+import { WhoShowsUpBlock } from "./WhoShowsUpBlock";
 import { createdLines, isCaseStudy, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
 
 const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], proof_text: [], notes: null };
@@ -247,8 +251,12 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
         </div>
         <Field label="Topic"><Input value={brief.topic ?? ""} onChange={(e) => set({ topic: e.target.value })} /></Field>
         <GetIdeasBlock item={item} onTopic={(topic) => set({ topic })} />
+        <RepurposeBlock item={item} brief={brief} onFill={set} />
         <TrendingBlock channel={item.channel} topic={brief.topic} onTopic={(topic) => set({ topic })} />
         <QuestionsBlock item={item} topic={brief.topic} questions={brief.questions ?? []} onChange={(questions) => set({ questions })} />
+        <TrendsBlock item={item} topic={brief.topic} onTopic={(topic) => set({ topic })} />
+        <WhoShowsUpBlock item={item} topic={brief.topic} />
+        <TsiaBlock item={item} topic={brief.topic} />
         <NewTopicsBlock runId={item.run_id} topic={brief.topic} sources={item.web_sources ?? []} locked={item.project || item.slot_state === "triggered"} />
         <ResearchBlock item={item} onTopic={(topic) => set({ topic })} />
         <Field label="Keyword set" hint={approved ? undefined : "Research has not approved a set for this slot yet."}>

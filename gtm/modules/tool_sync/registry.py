@@ -14,6 +14,7 @@ from gtm.modules.tool_sync.linkedin_page_spec import SPEC as LINKEDIN_PAGE
 from gtm.modules.tool_sync.prospeo_spec import SPEC as PROSPEO
 from gtm.modules.tool_sync.reddit_ads_spec import SPEC as REDDIT_ADS
 from gtm.modules.tool_sync.reddit_api_spec import SPEC as REDDIT_API
+from gtm.modules.tool_sync.serpapi_spec import SPEC as SERPAPI
 from dataclasses import replace
 
 from gtm.modules.tool_sync.spec import Field, ToolSpec
@@ -30,5 +31,5 @@ def _named(spec: ToolSpec) -> ToolSpec:
 
 
 SPECS: dict[str, ToolSpec] = {
-    s.tool: _named(s) for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, LINKEDIN_LEADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, BEACONTRACK, VIDEO, ZOOM, FRAMER, REDDIT_API, CRUSTDATA, PROSPEO)
+    s.tool: _named(s) for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, LINKEDIN_LEADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, BEACONTRACK, VIDEO, ZOOM, FRAMER, REDDIT_API, CRUSTDATA, PROSPEO, SERPAPI)
 }

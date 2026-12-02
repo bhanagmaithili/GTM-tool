@@ -6,6 +6,7 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.advocacy import reference_slot, review_ask_slot
+from gtm.modules.content_plan import tsia_slot
 from gtm.modules.dealcycle import intake as deal_cycle_intake
 from gtm.modules.dealcycle.vocabulary import SLOTS as DEAL_CYCLE_SLOTS
 from gtm.modules.enrichment import hooks as enrichment_hooks
@@ -44,6 +45,8 @@ async def after_failure(session: AsyncSession, run: StudioRunRecord, now: dateti
         await outreach_pieces.note_failure(session, run, now)
     elif run.job_slot == reference_slot.SLOT:
         await reference_slot.note_failure(session, run, now)
+    elif run.job_slot == tsia_slot.SLOT:
+        await tsia_slot.note_failure(session, run, now)
     elif run.job_slot == review_ask_slot.SLOT:
         await review_ask_slot.note_failure(session, run, now)
     elif run.job_slot.startswith("marketing.agent.") or run.job_slot in ("marketing.content_pipeline", "marketing.content_sequence_run"):
