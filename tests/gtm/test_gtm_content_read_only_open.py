@@ -59,4 +59,4 @@ async def test_nobody_outside_marketing_opens_anything_or_sees_an_entry(api, db_
         door = await api.get(f"{PUBLISH}/{piece.id}/page", headers=who[1])
         assert door.status_code == 403 or door.json().get("open") is False
         menu = await api.get(f"{PLAN}/menu", headers=who[1])
-        assert menu.status_code == 403 or menu.json() == {"new_menu": False, "content": [], "workflows": False}
+        assert menu.status_code == 403 or menu.json() == {"new_menu": False, "content": [], "workflows": False, "demand_gen": []}

@@ -41,6 +41,7 @@ export interface ResearchItem {
   web_sources?: WebSource[]; // pages found for Suggest new topics, each with its kept flag
   research_status?: "none" | "running" | "done" | "failed";
   research_themes?: string[]; // the topics the Research agent suggested
+  questions?: string[]; // the questions to answer chosen so far
 }
 export interface ResearchList {
   items: ResearchItem[];
@@ -69,5 +70,6 @@ function useAct<T>(path: (runId: string, body: T) => string, method: "POST" | "P
 
 export const useSuggest = () => useAct<{ min_impressions: number; suggestions: number }>((id) => `${BASE}/research/${id}/suggest`, "POST", (b) => b);
 export const useSaveKeywords = () => useAct<{ keywords: { keyword: string }[] }>((id) => `${BASE}/research/${id}/keywords`, "PUT", (b) => b);
+export const useSaveTopic = () => useAct<{ topic?: string; questions?: string[] }>((id) => `${BASE}/research/${id}/topic`, "PUT", (b) => b);
 export const useApprove = () => useAct<null>((id) => `${BASE}/research/${id}/approve`, "POST", () => undefined);
 export const useReject = () => useAct<null>((id) => `${BASE}/research/${id}/reject`, "POST", () => undefined);

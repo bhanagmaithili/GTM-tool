@@ -39,10 +39,16 @@ describe("NewTopicsBlock", () => {
   it("step two (Research screen): asks before the paid run, runs it, and shows the suggested topics", async () => {
     render(<NewTopicsBlock runId="r1" topic="x" sources={sources} themes={["Which phase slips most?"]} showRun />);
     expect(screen.getByText("Which phase slips most?")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Suggest topics from these pages" }));
+    await userEvent.click(screen.getByRole("button", { name: "Generate more topics" }));  // topics are already there: the same step now says "generate more"
     expect(h.run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Suggest topics" }));
     expect(h.run).toHaveBeenCalledWith("r1");
+  });
+  it("on the Research screen a suggested topic can be used as the topic", async () => {
+    const onTopic = vi.fn();
+    render(<NewTopicsBlock runId="r1" topic="x" sources={sources} themes={["Which phase slips most?"]} showRun onTopic={onTopic} />);
+    await userEvent.click(screen.getByRole("button", { name: "Use this topic: Which phase slips most?" }));
+    expect(onTopic).toHaveBeenCalledWith("Which phase slips most?");
   });
   it("hides step two on the Plan drawer, is hidden for a started slot, and says why a search is refused", async () => {
     const plan = render(<NewTopicsBlock runId="r1" topic={null} sources={sources} />);

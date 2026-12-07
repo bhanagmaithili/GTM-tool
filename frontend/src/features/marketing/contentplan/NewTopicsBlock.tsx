@@ -9,7 +9,7 @@ const why = (e: unknown) => (e instanceof ApiError ? e.detail ?? e.message : "It
 
 /** Suggest new topics: step one looks at what already ranks and who else writes about it (the top Google results for the topic and a page from up to two competitors, found when the author clicks, on the team's daily search limit). The author unticks the off-topic ones;
  * the Research agent only gets the kept pages. Step two (where "Run research now" is shown) asks the agent for topic suggestions from them: a paid run, asked first. Nothing is written, drafted or sent. */
-export function NewTopicsBlock({ runId, topic, sources, themes, showRun = false, locked = false }: { runId: string; topic: string | null; sources: WebSource[]; themes?: string[]; showRun?: boolean; locked?: boolean }) {
+export function NewTopicsBlock({ runId, topic, sources, themes, showRun = false, locked = false, onTopic }: { runId: string; topic: string | null; sources: WebSource[]; themes?: string[]; showRun?: boolean; locked?: boolean; onTopic?: (topic: string) => void }) {
   const find = useFindWebSources(runId);
   const keep = useKeepWebSources(runId);
   const run = useRunResearch();
@@ -51,11 +51,11 @@ export function NewTopicsBlock({ runId, topic, sources, themes, showRun = false,
       {showRun ? (
         <div className="flex flex-col gap-1">
           <Button size="sm" variant="secondary" className="self-start" disabled={!kept || run.isPending} onClick={() => setAsking(true)}>
-            Suggest topics from these pages
+            {themes?.length ? "Generate more topics" : "Suggest topics from these pages"}
           </Button>
           {themes?.length ? (
             <ul className="list-disc pl-5 text-sm" aria-label="Suggested topics">
-              {themes.map((t) => <li key={t}>{t}</li>)}
+              {themes.map((t) => <li key={t}>{t}{onTopic ? <button type="button" className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={`Use this topic: ${t}`} onClick={() => onTopic(t)}>Use this topic</button> : null}</li>)}
             </ul>
           ) : null}
         </div>

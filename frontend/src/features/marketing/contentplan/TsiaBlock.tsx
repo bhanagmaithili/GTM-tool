@@ -2,13 +2,13 @@ import { useState } from "react";
 
 import { ApiError } from "@/shared/api/http";
 import { Button, Dialog } from "@/shared/ui";
-import { type SlotItem } from "./planApi";
+import { type BriefSlot } from "./planApi";
 import { useKeepTsia, useRunTsia, useTsia } from "./researchToolsApi";
 
 const why = (e: unknown) => (e instanceof ApiError ? e.detail ?? e.message : "It could not be started. Try again.");
 
 /** TSIA research: the Studio agent "TSIA Scraper" reads public tsia.com pages about the slot's topic and comes back with findings (a page, a summary and, when the page states one, a statistic). Run when the author clicks (asks first: a paid Studio run, a few a day for the team); the answer arrives a little later. Untick what is off-topic: only the ticked findings go to the writer, each with its TSIA link. The agent cannot open TSIA's paid portal. Nothing is drafted or sent. */
-export function TsiaBlock({ item, topic }: { item: SlotItem; topic: string | null }) {
+export function TsiaBlock({ item, topic }: { item: BriefSlot; topic: string | null }) {
   const tsia = useTsia(item.run_id);
   const run = useRunTsia(item.run_id);
   const keep = useKeepTsia(item.run_id);

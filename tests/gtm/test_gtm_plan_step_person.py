@@ -166,3 +166,13 @@ async def test_a_marketing_admin_by_grant_may_edit_and_review_a_piece_that_is_no
     url = f"/api/v2/content-pieces/{piece.id}"
     assert (await api.patch(url, headers=other[1], json={"body": "x"})).status_code == 403
     assert (await api.patch(url, headers=raghav[1], json={"body": "Raghav's edit."})).status_code == 200  # a marketing_head with the marketing_admin grant, not the admin role
+
+
+async def test_the_brief_lookups_are_open_to_the_people_on_a_plan_or_research_step_and_closed_to_everyone_else(api, db_session):
+    raghav, vinay, harika, other, _run = await _setup(db_session)
+    for path in ("trending", "questions", "trends", "who-shows-up"):
+        url = f"{BASE}/{path}"
+        assert (await api.post(url, headers=other[1], json={"topic": "psa billing"})).status_code == 403  # on no step, no named list
+        for who in (harika, vinay, raghav):  # the plan-step person, the research-step person, the admin: past the gate (a missing search key is a 422, not a 403)
+            assert (await api.post(url, headers=who[1], json={"topic": "psa billing"})).status_code != 403
+    assert (await api.get(f"{BASE}/published", headers=harika[1])).status_code == 200  # a read: anyone who can open Plan

@@ -64,6 +64,12 @@ class ResearchItem(BaseModel):
     web_sources: list[WebSource] = Field(default_factory=list, description="Pages found for Suggest new topics, each with its kept flag.")
     research_status: str = "none"
     research_themes: list[str] = Field(default_factory=list)
+    questions: list[str] = Field(default_factory=list, description="The questions to answer chosen so far, kept on the slot's brief.")
+
+
+class ResearchTopicIn(BaseModel):
+    topic: str | None = Field(None, max_length=300, description="The topic picked or typed on Research. Left out: the topic stays as it is.")
+    questions: list[str] | None = Field(None, max_length=20, description="The questions to answer, the whole list. Left out: they stay as they are.")
 
 
 class ResearchList(BaseModel):
@@ -102,6 +108,7 @@ class ContentPlanMenu(BaseModel):
     new_menu: bool
     content: list[str]
     workflows: bool
+    demand_gen: list[str] = Field(default_factory=list, description="Demand gen pages this person sees: overview, campaigns, lead_scoring, data_health, budget, and send for those who may send.")
 
 
 # ---- Plan (M-2.9) ----

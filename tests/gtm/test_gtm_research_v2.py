@@ -11,7 +11,7 @@ from gtm.modules.content_sequences.v2_specs import SPECS
 from gtm.modules.marketing_plan import channel_template
 from gtm.modules.sourcing import runs
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
-from gtm.platform.errors import Unprocessable
+from gtm.platform.errors import Conflict, Unprocessable
 from gtm.platform.secrets import seal
 from tests.gtm.test_gtm_content_channel_slot_e2e import _channel_slot
 from tests.gtm.test_gtm_content_named_agent_routing import NOW, FakeStudio
@@ -131,3 +131,16 @@ async def test_the_setting_is_the_ceos_and_run_research_now_is_a_planners_and_re
     refused = await api.post(f"/api/v2/content-plan/slots/{run.id}/research/run", headers=ceo)
     assert refused.status_code in (409, 422) and "test agent" in refused.text  # the stub never calls Studio: the reason, in words
     assert await _studio_rows(db_session) == []
+
+
+async def test_the_researcher_sets_the_topic_and_questions_on_the_brief_and_a_started_slot_is_left_alone(db_session, monkeypatch):
+    run = await _slot(db_session, monkeypatch)
+    await research.set_topic(db_session, run, "  Why go-lives   slip ", ["What delays go-lives?", "What delays go-lives? ", "  "])
+    assert run.brief["topic"] == "Why go-lives slip" and run.brief["questions"] == ["What delays go-lives?"] and run.brief["reader"] == "VP of Professional Services"
+    await research.set_topic(db_session, run, None, None)  # nothing sent: nothing changes
+    assert run.brief["topic"] == "Why go-lives slip" and run.brief["questions"] == ["What delays go-lives?"]
+    with pytest.raises(Unprocessable):
+        await research.set_topic(db_session, run, None, ["x" * 301])
+    run.slot_state = "triggered"
+    with pytest.raises(Conflict):
+        await research.set_topic(db_session, run, "Another", None)

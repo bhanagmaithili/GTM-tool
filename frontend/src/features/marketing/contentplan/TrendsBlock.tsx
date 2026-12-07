@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { ApiError } from "@/shared/api/http";
 import { Button, Tag } from "@/shared/ui";
-import { type SlotItem } from "./planApi";
+import { type BriefSlot } from "./planApi";
 import { type TrendsResult, useFindTrends } from "./researchToolsApi";
 
 const why = (e: unknown) => (e instanceof ApiError ? e.detail ?? e.message : "It could not be searched. Try again.");
@@ -10,7 +10,7 @@ const WORDS = { rising: "Interest is rising", falling: "Interest is falling", st
 const COLOR = { rising: "green", falling: "red", steady: "gray" } as const;
 
 /** Google Trends for this topic: whether interest has been rising or falling lately and which related searches are rising, found when the author clicks (never by itself, two searches a click on a small daily limit for the team). Picking a related search makes it the topic. Read-only: nothing is saved or sent. */
-export function TrendsBlock({ item, topic, onTopic }: { item: SlotItem; topic: string | null; onTopic: (topic: string) => void }) {
+export function TrendsBlock({ item, topic, onTopic }: { item: BriefSlot; topic: string | null; onTopic: (topic: string) => void }) {
   const find = useFindTrends();
   const [result, setResult] = useState<TrendsResult | null>(null);
   const [error, setError] = useState<string | null>(null);

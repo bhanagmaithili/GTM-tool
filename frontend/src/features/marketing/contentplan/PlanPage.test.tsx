@@ -62,22 +62,23 @@ describe("PlanPage", () => {
     expect(screen.getByText("2 to fill in")).toBeTruthy();
   });
 
-  it("opens the brief in a drawer, only offers the approved set when Research approved one, and saves the brief", async () => {
+  it("opens the brief in a drawer, shows the research read only, points to Research until it is approved, and saves the brief", async () => {
     show();
     await userEvent.click(screen.getByText("No topic yet"));
-    const set = screen.getByRole("option", { name: /approved set for this slot/i }) as HTMLOptionElement;
-    expect(set.disabled).toBe(true);
-    expect(screen.getByText(/research has not approved a set/i)).toBeTruthy();
-    await userEvent.type(screen.getByRole("textbox", { name: "Topic" }), "PSA billing");
+    expect(screen.getByLabelText("Research summary")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Topic" })).toBeNull();
+    expect(screen.queryByRole("option", { name: /approved set for this slot/i })).toBeNull();
+    expect(screen.getByRole("link", { name: /finish it in research/i })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Save brief" }));
-    expect(api.save).toHaveBeenCalledWith({ runId: "r1", body: expect.objectContaining({ topic: "PSA billing", cta: "Book a demo" }) });
+    expect(api.save).toHaveBeenCalledWith({ runId: "r1", body: expect.objectContaining({ cta: "Book a demo" }) });
   });
 
   it("moves the publish date from the drawer", async () => {
     api.list.mockReturnValue({ to_plan: [slot({ research_state: "approved", research_keywords: [{ keyword: "psa billing", impressions: 300, clicks: 9, source: "search_console" }] })], in_queue: [], channels: [], notes: [] });
     show();
     await userEvent.click(screen.getByText("No topic yet"));
-    expect((screen.getByRole("option", { name: /approved set for this slot/i }) as HTMLOptionElement).disabled).toBe(false);
+    expect(screen.getByText("psa billing")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /finish it in research/i })).toBeNull();
     const input = screen.getByLabelText("Move the publish date") as HTMLInputElement;
     await userEvent.clear(input);
     await userEvent.type(input, "2026-12-11");

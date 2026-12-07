@@ -9,20 +9,13 @@ import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spi
 import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useWriteMyself, useSlotOptions, useSlots } from "./planApi";
 import { LoadFailed } from "../NoAccess";
 import { AddPieceDialog, MissingList, ProjectStepButton, RiskTag, SlotActions } from "./PlanParts";
-import { AngleHint, KeywordList } from "./BriefResearch";
+import { AngleHint } from "./BriefResearch";
+import { ResearchSummary } from "./ResearchSummary";
 import { CaseStudyInputs } from "./CaseStudyInputs";
-import { GetIdeasBlock } from "./GetIdeasBlock";
 import { InProgressElsewhere, SlotWho } from "./InProgress";
-import { NewTopicsBlock } from "./NewTopicsBlock";
-import { ResearchBlock } from "./ResearchBlock";
-import { TrendingBlock } from "./TrendingBlock";
 import { CompetitorFields } from "./CompetitorFields";
 import { ProofText } from "./ProofText";
-import { QuestionsBlock } from "./QuestionsBlock";
 import { RepurposeBlock } from "./RepurposeBlock";
-import { TrendsBlock } from "./TrendsBlock";
-import { TsiaBlock } from "./TsiaBlock";
-import { WhoShowsUpBlock } from "./WhoShowsUpBlock";
 import { createdLines, isCaseStudy, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
 
 const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], proof_text: [], notes: null };
@@ -202,8 +195,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
   const move = useMoveDate();
   const [brief, setBrief] = useState<SlotBrief>({ ...EMPTY, ...item.brief });
   const [date, setDate] = useState(item.publish_on ?? "");
-  const [hand, setHand] = useState(item.brief.hand_keywords.join("\n"));
-  const set = (patch: Partial<SlotBrief>) => setBrief((b) => ({ ...b, ...patch }));
+    const set = (patch: Partial<SlotBrief>) => setBrief((b) => ({ ...b, ...patch }));
   const approved = item.research_state === "approved";
   const busy = save.isPending || move.isPending;
 
@@ -216,7 +208,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
     }
   };
   const toggle = (point: string) => set({ proof_points: brief.proof_points.includes(point) ? brief.proof_points.filter((p) => p !== point) : [...brief.proof_points, point] });
-  const body = (): SlotBrief => ({ ...brief, hand_keywords: brief.keyword_source === "hand" ? hand.split("\n").map((k) => k.trim()).filter(Boolean) : [] });
+  const body = (): SlotBrief => ({ ...brief, keyword_source: approved ? "approved_set" : brief.keyword_source, hand_keywords: brief.keyword_source === "hand" ? brief.hand_keywords : [] });
   const choices = (values: string[] | undefined, value: string | null, pick: (v: string | null) => void, label: string) => (
     <Field label={label}>
       <Select value={value ?? ""} onChange={(e) => pick(e.target.value || null)}>
@@ -240,7 +232,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
             {item.planned_on && item.planned_on !== item.publish_on ? ` (planned for ${formatDate(item.planned_on)})` : ""} · starts {formatDate(item.starts_on)}
           </p>
         </div>
-        {item.slot_state === "triggered" ? null : <p className="text-xs text-fg-muted">Fill in the topic, keywords, reader and angle, then save. The slot moves to In queue and its draft starts on the start date. Nothing is advanced by hand.</p>}
+        {item.slot_state === "triggered" ? null : <p className="text-xs text-fg-muted">Research is done in Research. Fill in the reader, angle, proof points and call to action, then save. The slot moves to In queue and its draft starts on the start date. Nothing is advanced by hand.</p>}
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Move the publish date" hint={`By up to ${options.data?.max_move_days ?? 5} working days from the planned date.`}>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -249,31 +241,9 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
             Move date
           </Button>
         </div>
-        <Field label="Topic"><Input value={brief.topic ?? ""} onChange={(e) => set({ topic: e.target.value })} /></Field>
-        <GetIdeasBlock item={item} onTopic={(topic) => set({ topic })} />
+        <ResearchSummary topic={brief.topic} keywords={item.research_keywords} questions={brief.questions ?? []} sources={item.web_sources ?? []} />
+        {approved ? null : <p className="text-sm text-fg-muted">Research is not approved yet. <Link className="text-accent underline" to="/marketing/content/research">Finish it in Research</Link>; the title, keywords and questions come from there.</p>}
         <RepurposeBlock item={item} brief={brief} onFill={set} />
-        <TrendingBlock channel={item.channel} topic={brief.topic} onTopic={(topic) => set({ topic })} />
-        <QuestionsBlock item={item} topic={brief.topic} questions={brief.questions ?? []} onChange={(questions) => set({ questions })} />
-        <TrendsBlock item={item} topic={brief.topic} onTopic={(topic) => set({ topic })} />
-        <WhoShowsUpBlock item={item} topic={brief.topic} />
-        <TsiaBlock item={item} topic={brief.topic} />
-        <NewTopicsBlock runId={item.run_id} topic={brief.topic} sources={item.web_sources ?? []} locked={item.project || item.slot_state === "triggered"} />
-        <ResearchBlock item={item} onTopic={(topic) => set({ topic })} />
-        <Field label="Keyword set" hint={approved ? undefined : "Research has not approved a set for this slot yet."}>
-          <Select value={brief.keyword_source ?? ""} onChange={(e) => set({ keyword_source: (e.target.value || null) as SlotBrief["keyword_source"] })}>
-            <option value="">Choose…</option>
-            <option value="approved_set" disabled={!approved}>
-              Approved set for this slot ({item.research_keywords.length} keywords)
-            </option>
-            <option value="hand">Add keywords by hand</option>
-          </Select>
-        </Field>
-        <KeywordList keywords={item.research_keywords} approved={approved} />
-        {brief.keyword_source === "hand" ? (
-          <Field label="Keywords, one per line">
-            <Textarea rows={4} value={hand} onChange={(e) => setHand(e.target.value)} />
-          </Field>
-        ) : null}
         {choices(options.data?.readers, brief.reader, (reader) => set({ reader }), "Reader")}
         {choices(options.data?.angles, brief.angle, (angle) => set({ angle }), "Angle")}
         <AngleHint item={item} />

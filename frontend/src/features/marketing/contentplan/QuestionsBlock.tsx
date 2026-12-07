@@ -2,12 +2,12 @@ import { useState } from "react";
 
 import { ApiError } from "@/shared/api/http";
 import { Button } from "@/shared/ui";
-import { type QuestionsResult, type SlotItem, useFindQuestions } from "./planApi";
+import { type QuestionsResult, type BriefSlot, useFindQuestions } from "./planApi";
 
 const why = (e: unknown) => (e instanceof ApiError ? e.detail ?? e.message : "It could not be searched. Try again.");
 
 /** Questions to answer: the long-tail questions people ask about the slot's topic, found when the author clicks (never by itself, a few searches a click on the team's daily limit). Picking one keeps it on the brief and the writer gets it. */
-export function QuestionsBlock({ item, topic, questions, onChange }: { item: SlotItem; topic: string | null; questions: string[]; onChange: (questions: string[]) => void }) {
+export function QuestionsBlock({ item, topic, questions, onChange }: { item: BriefSlot; topic: string | null; questions: string[]; onChange: (questions: string[]) => void }) {
   const find = useFindQuestions();
   const [result, setResult] = useState<QuestionsResult | null>(null);
   const [error, setError] = useState<string | null>(null);

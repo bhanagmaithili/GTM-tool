@@ -27,6 +27,9 @@ export interface SlotBrief {
   case_study?: CaseStudyBrief | null; // case study slots only
   questions?: string[]; // long-tail questions the piece should answer, picked by the author; the writer gets them
 }
+/** What the brief blocks read from a slot: Plan hands them a SlotItem, Research a ResearchItem. */
+export type BriefSlot = { run_id: string; slot_state: string | null } & Partial<Pick<SlotItem, "project" | "channel" | "research_status" | "research_themes" | "research_sources" | "research_note">>;
+
 export interface SlotItem {
   needs_competitor?: boolean; // a comparison page slot: its brief asks for the rival and the research about them
   run_id: string;

@@ -3,14 +3,14 @@ import { useState } from "react";
 import { useAskForSuggestions, useBacklogChannels, useBacklogItems, useSuggestStatus } from "@/features/marketing/backlog/backlogApi";
 import { ApiError } from "@/shared/api/http";
 import { Button, toast } from "@/shared/ui";
-import type { SlotItem } from "./planApi";
+import type { BriefSlot } from "./planApi";
 
 const MAX_IDEAS = 6;
 const why = (e: unknown) => (e instanceof ApiError ? e.detail ?? e.message : "It could not be started. Try again.");
 
 /** Get ideas inside a slot's brief: the channel's ideas from the Backlog (Up next first, then To review), one click fills the topic, and "Get ideas" asks the Marketing agent for more (the same idea slot as the Backlog page, no new paid tool).
  * Nothing is accepted or sent from here: it only fills the topic the person then saves. */
-export function GetIdeasBlock({ item, onTopic }: { item: SlotItem; onTopic: (topic: string) => void }) {
+export function GetIdeasBlock({ item, onTopic }: { item: BriefSlot; onTopic: (topic: string) => void }) {
   const channels = useBacklogChannels();
   const channel = (channels.data ?? []).find((c) => c.name === item.channel);
   const status = useSuggestStatus();

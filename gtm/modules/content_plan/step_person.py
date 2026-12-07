@@ -6,7 +6,9 @@ The planner step is the channel template's owner, else the channel's owner (the 
 from __future__ import annotations
 
 import uuid
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +19,8 @@ from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequen
 from gtm.modules.marketing_plan import channel_template
 from gtm.modules.marketing_plan.access import is_marketing_admin
 from gtm.modules.marketing_plan.models import ChannelRecord
-from gtm.platform.auth import Actor
+from gtm.platform.auth import Actor, CurrentActor
+from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 
@@ -94,6 +97,18 @@ async def _researcher_of_some_channel(session: AsyncSession, actor: Actor) -> bo
 
 async def _planner_of_some_channel(session: AsyncSession, actor: Actor) -> bool:
     return actor.user_id is not None and any(planner_of(row) == actor.user_id for row in (await session.scalars(select(ChannelRecord))).all())
+
+
+async def planning_person(session: DbSession, actor: CurrentActor) -> Actor:
+    """The lookups on the brief (trending topics, questions, Google Trends, who shows up) are Plan work with no slot in the call: a marketing admin, a person on the plan step or research step of any channel, or one of the older named lists. Everyone else is refused."""
+    access._marketing(session)  # noqa: SLF001
+    named = await access.people(session)
+    if not (is_marketing_admin(actor) or actor.user_id in named["planners"] or actor.user_id in named["researchers"] or await _planner_of_some_channel(session, actor) or await _researcher_of_some_channel(session, actor)):
+        raise Forbidden(PLAN_REFUSAL)
+    return actor
+
+
+PlanningPerson = Annotated[Actor, Depends(planning_person)]
 
 
 async def require_research_run(session: AsyncSession, actor: Actor, run_id: uuid.UUID) -> None:

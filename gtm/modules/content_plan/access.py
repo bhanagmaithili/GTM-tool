@@ -111,8 +111,22 @@ async def my_menu(session: AsyncSession, actor: Actor) -> dict:
     shown to all of them because they may OPEN those pages (read only; the writes keep their gates). Workflows is for marketing admins. ``new_menu`` is False for people outside Marketing, who keep their own menus."""
     boss = is_marketing_admin(actor)  # the CEO by role, Raghav by name
     if not may_open_content(actor):
-        return {"new_menu": False, "content": [], "workflows": False}
-    return {"new_menu": True, "content": ["plan", "research", "publish"], "workflows": boss}
+        return {"new_menu": False, "content": [], "workflows": False, "demand_gen": []}
+    return {"new_menu": True, "content": ["plan", "research", "publish"], "workflows": boss, "demand_gen": await demand_gen_pages(session, actor)}
+
+
+DEMAND_GEN_READ = ["overview", "campaigns", "lead_scoring", "data_health", "budget"]  # everyone with the Marketing menu may open these; the buttons keep their own gates
+
+
+async def demand_gen_pages(session: AsyncSession, actor: Actor) -> list[str]:
+    """The Demand gen pages this person sees. Overview, Campaigns and spend, Lead scoring, Data health and Budget are open to read for everyone with the Marketing menu (spend is Marketing's and the CEO's, never Sales');
+    Send to platforms is for a marketing admin and the people named to send. Hiding a page is not the gate: each page's API holds its own."""
+    from gtm.modules.lead_scoring import access as scoring  # late: lead scoring reads this module's marketing admin check
+
+    pages = list(DEMAND_GEN_READ)
+    if await scoring.may(session, actor, "send"):
+        pages.append("send")
+    return pages
 
 
 PlanReader = Annotated[Actor, Depends(plan_reader)]

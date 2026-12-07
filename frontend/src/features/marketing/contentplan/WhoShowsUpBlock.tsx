@@ -2,14 +2,14 @@ import { useState } from "react";
 
 import { ApiError } from "@/shared/api/http";
 import { Button, Tag } from "@/shared/ui";
-import { type SlotItem } from "./planApi";
+import { type BriefSlot } from "./planApi";
 import { type WhoShowsUpResult, type WhoShowsUpRow, useWhoShowsUp } from "./researchToolsApi";
 
 const why = (e: unknown) => (e instanceof ApiError ? e.detail ?? e.message : "It could not be searched. Try again.");
 const KIND: Record<WhoShowsUpRow["kind"], string> = { beacon: "Beacon", competitor: "Competitor", other: "Other" };
 
 /** Who shows up for this topic: the sites and companies that come up on Google and the web for the slot's topic, each marked Beacon, a tracked competitor or other, with the AI answers gaps that read like the topic. Found when the author clicks (never by itself, two searches a click on the team's daily limit). Read-only: nothing is saved or sent. */
-export function WhoShowsUpBlock({ item, topic }: { item: SlotItem; topic: string | null }) {
+export function WhoShowsUpBlock({ item, topic }: { item: BriefSlot; topic: string | null }) {
   const find = useWhoShowsUp();
   const [result, setResult] = useState<WhoShowsUpResult | null>(null);
   const [error, setError] = useState<string | null>(null);

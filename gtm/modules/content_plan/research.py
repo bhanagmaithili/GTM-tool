@@ -54,6 +54,22 @@ async def suggest_keywords(session: AsyncSession, today: date, *, min_impression
     return [ResearchKeyword(keyword=r[0], impressions=int(r[1] or 0), clicks=int(r[2] or 0), source="search_console") for r in rows]
 
 
+async def set_topic(session: AsyncSession, run: Run, topic: str | None, questions: list[str] | None) -> None:
+    """The researcher picks or types the topic, and the questions to answer, for a slot that has not started. They go on the slot's brief like the owner's own; the owner still completes and saves the brief in Plan."""
+    if run.slot_state == "triggered":
+        raise Conflict("This slot has already started; its topic can't change here.")
+    brief = dict(run.brief if isinstance(run.brief, dict) else {})
+    if topic is not None:
+        brief["topic"] = " ".join(topic.split())[:300]
+    if questions is not None:
+        kept = list(dict.fromkeys(" ".join(q.split()) for q in questions if q and q.strip()))
+        if any(len(q) > 300 for q in kept):
+            raise Unprocessable("Each question is at most 300 characters.")
+        brief["questions"] = kept[:20]
+    run.brief = brief
+    await session.flush()
+
+
 async def get_set(session: AsyncSession, run_id: uuid.UUID) -> ResearchSet | None:
     return await session.scalar(select(ResearchSet).where(ResearchSet.run_id == run_id))
 
@@ -148,7 +164,7 @@ async def items(session: AsyncSession, *, channel: str | None = None, state: str
         row = sets.get(run.id)
         if state and (row.state if row else "none") != state:
             continue
-        out.append(ResearchItem(run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else shown.get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, slot_state=run.slot_state, topic=topic_of(run), research=view(row, names), **_agent_view(run)))
+        out.append(ResearchItem(run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else shown.get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, slot_state=run.slot_state, topic=topic_of(run), research=view(row, names), questions=[str(q) for q in ((run.brief or {}).get("questions") or [])] if isinstance(run.brief, dict) else [], **_agent_view(run)))
     return out, channels
 
 

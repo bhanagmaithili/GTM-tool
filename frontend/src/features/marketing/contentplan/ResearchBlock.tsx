@@ -2,12 +2,12 @@ import { useState } from "react";
 
 import { ApiError } from "@/shared/api/http";
 import { Button, Dialog, Tag, toast } from "@/shared/ui";
-import { type SlotItem, useRunResearch } from "./planApi";
+import { type BriefSlot, useRunResearch } from "./planApi";
 
 const why = (e: unknown) => (e instanceof ApiError ? e.detail ?? e.message : "It could not be started. Try again.");
 
 /** The Research agent's part of a slot's brief: its status, the suggested themes (one click fills the topic), its sources, why a run did not finish, and "Run research now" (asks first: a paid Studio run). */
-export function ResearchBlock({ item, onTopic }: { item: SlotItem; onTopic: (topic: string) => void }) {
+export function ResearchBlock({ item, onTopic }: { item: BriefSlot; onTopic: (topic: string) => void }) {
   const run = useRunResearch();
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);

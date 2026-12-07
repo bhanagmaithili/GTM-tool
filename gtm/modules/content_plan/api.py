@@ -13,7 +13,7 @@ from gtm.modules.content_plan.questions import Questions
 from gtm.modules.content_plan.schemas import WebSource
 from gtm.modules.content_plan.topic_sources import WebSourcesFound
 from gtm.modules.content_plan.trending import Trending
-from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchAuto, ResearchItem, ResearchKeywordsIn, ResearchList, SlotStepDone, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
+from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchAuto, ResearchItem, ResearchKeywordsIn, ResearchList, SlotStepDone, ResearchSuggestIn, ResearchTopicIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -81,6 +81,16 @@ async def edit_research(run_id: uuid.UUID, body: ResearchKeywordsIn, session: Db
     await step_person.require_research_run(session, actor, run_id)
     run, _seq = await research.slot(session, run_id)
     await research.edit(session, run, body.keywords, utc_now_naive())
+    await session.commit()
+    return await _item(session, run_id)
+
+
+@router.put("/research/{run_id}/topic", response_model=ResearchItem)
+async def set_research_topic(run_id: uuid.UUID, body: ResearchTopicIn, session: DbSession, actor: access.PlanReader) -> ResearchItem:
+    """Research step 1: the researcher picks a suggested topic or types their own, and keeps the questions to answer. Saved on the slot's brief; nothing is run, paid for or sent."""
+    await step_person.require_research_run(session, actor, run_id)
+    run, _seq = await research.slot(session, run_id)
+    await research.set_topic(session, run, body.topic, body.questions)
     await session.commit()
     return await _item(session, run_id)
 
@@ -160,7 +170,7 @@ class TrendingIn(BaseModel):
 
 
 @router.post("/trending", response_model=Trending)
-async def find_trending(body: TrendingIn, session: DbSession, _: access.Planner) -> Trending:
+async def find_trending(body: TrendingIn, session: DbSession, _: step_person.PlanningPerson) -> Trending:
     """Find trending topics now (a click, never automatic): a few web searches through Exa, within a daily cap of 50 for the team. Lists what was found; writes no topic and sends nothing."""
     found = await trending.find(session, body.topic, utc_now_naive())
     await session.commit()
@@ -220,7 +230,7 @@ async def keep_tsia(run_id: uuid.UUID, body: WebSourcesKeepIn, session: DbSessio
 
 
 @router.post("/questions", response_model=Questions)
-async def find_questions(body: TrendingIn, session: DbSession, _: access.Planner) -> Questions:
+async def find_questions(body: TrendingIn, session: DbSession, _: step_person.PlanningPerson) -> Questions:
     """Find the long-tail questions people ask about a topic now (a click, never automatic): a few web searches through Exa on the same daily cap as Trending topics. Lists what was found; writes nothing."""
     found = await questions.find(session, body.topic, utc_now_naive())
     await session.commit()
@@ -228,7 +238,7 @@ async def find_questions(body: TrendingIn, session: DbSession, _: access.Planner
 
 
 @router.post("/trends", response_model=trends.Trends)
-async def find_trends(body: TrendingIn, session: DbSession, _: access.Planner) -> trends.Trends:
+async def find_trends(body: TrendingIn, session: DbSession, _: step_person.PlanningPerson) -> trends.Trends:
     """Google Trends for a topic now (a click, never automatic): two SerpApi searches on the CRM's own limit of 5 a day for the team. Says whether interest is rising or falling and lists related searches; writes nothing."""
     found = await trends.find(session, body.topic, utc_now_naive())
     await session.commit()
@@ -236,7 +246,7 @@ async def find_trends(body: TrendingIn, session: DbSession, _: access.Planner) -
 
 
 @router.post("/who-shows-up", response_model=who_shows_up.WhoShowsUp)
-async def find_who_shows_up(body: TrendingIn, session: DbSession, _: access.Planner) -> who_shows_up.WhoShowsUp:
+async def find_who_shows_up(body: TrendingIn, session: DbSession, _: step_person.PlanningPerson) -> who_shows_up.WhoShowsUp:
     """Who shows up for a topic now (a click, never automatic): a Google and an Exa search, each page marked Beacon, a tracked competitor or other, and the AI answers audit's open gaps that read like the topic. Shared daily cap; writes nothing."""
     found = await who_shows_up.find(session, body.topic, utc_now_naive())
     await session.commit()
@@ -244,7 +254,7 @@ async def find_who_shows_up(body: TrendingIn, session: DbSession, _: access.Plan
 
 
 @router.get("/published", response_model=published.Published)
-async def published_this_fortnight(session: DbSession, _: access.Planner) -> published.Published:
+async def published_this_fortnight(session: DbSession, _: access.PlanReader) -> published.Published:
     """What Beacon published in the last two weeks (to repurpose on a LinkedIn slot) and the people who have recorded topics. Read only: nothing is run, drafted, spent or sent."""
     return await published.find(session, utc_now_naive())
 
