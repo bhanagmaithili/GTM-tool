@@ -79,7 +79,23 @@ MARKETING_KINDS: dict[str, Kind] = {
     "piece_approved_make_live": Kind("Make it live", "action"),  # "<Piece> is approved, make it live"
     "theme_needed": Kind("Choose the theme", "action"),  # "Choose the theme: <channel>": a sequence run waits for its theme (My day task)
 }
+# Demand gen (gtm/modules/demand_inbox.py): the work waiting on a person, in Marketing's bell; the push to an SDR is written with workspace="sales".
+DEMAND_KINDS: dict[str, Kind] = {
+    "not_a_fit_waiting": Kind("Not a fit to review", "action"),  # gtm/modules/lead_scoring/nudges.py
+    "replies_to_sort": Kind("Email replies to sort", "action"),  # gtm/modules/lead_scoring/nudges.py
+    "events_to_send": Kind("Events to send", "action"),  # gtm/modules/platform_sends/nudges.py
+    "events_failed": Kind("Events failed", "action", "urgent"),  # gtm/modules/platform_sends/nudges.py
+    "push_sent_back": Kind("Push sent back", "action"),  # gtm/modules/lead_scoring/service.py: the SDR sent a pushed person back
+    "interested_reply": Kind("Interested reply", "action", "urgent"),  # gtm/modules/email_replies/service.py
+    "budget_waiting": Kind("Budget request waiting", "action"),  # gtm/modules/marketing_budget/service.py
+    "budget_asked": Kind("Budget question", "action"),
+    "budget_sent_back": Kind("Budget request sent back", "action"),
+    "budget_ready": Kind("Change the budget", "action"),
+    "feedback_gap": Kind("Feedback gap", "action"),  # gtm/modules/demand_nudges.py, from the weekly check in gtm/modules/platform_sends/feedback.py
+}
 KINDS.update(MARKETING_KINDS)
+KINDS.update(DEMAND_KINDS)
+KINDS["pushed_by_marketing"] = Kind("Pushed by marketing", "action", "urgent")  # gtm/modules/lead_scoring/service.py: written with workspace="sales", for the SDR
 # --- end Marketing block ---
 RETIRED: dict[str, Kind] = {
     "deal_no_next_step": Kind("No next step", "action"),

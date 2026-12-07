@@ -85,6 +85,19 @@ PRODUCERS = {
     "piece_comment": ({"piece_id": A}, f"/marketing/pieces?tab=review&piece={A}"),
     "piece_approved_make_live": ({"piece_id": A}, f"/marketing/pieces?tab=ready&piece={A}"),
     "theme_needed": ({"task_id": D}, f"/marketing/my-day?task={D}"),
+    # Demand gen (gtm/modules/demand_nudges.py, gtm/modules/demand_inbox.py): each bell carries the exact page it opens.
+    "pushed_by_marketing": ({"url": "/marketing-inbound"}, "/marketing-inbound"),
+    "push_sent_back": ({"url": f"/marketing/workflows/lead-scoring?lead={A}"}, f"/marketing/workflows/lead-scoring?lead={A}"),
+    "not_a_fit_waiting": ({"url": "/marketing/workflows/lead-scoring?tab=not-a-fit"}, "/marketing/workflows/lead-scoring?tab=not-a-fit"),
+    "replies_to_sort": ({"url": "/marketing/workflows/lead-scoring?tab=replies"}, "/marketing/workflows/lead-scoring?tab=replies"),
+    "interested_reply": ({"url": "/marketing/workflows/lead-scoring?tab=replies"}, "/marketing/workflows/lead-scoring?tab=replies"),
+    "events_to_send": ({"url": "/marketing/workflows/send-to-platforms?platform=google_ads"}, "/marketing/workflows/send-to-platforms?platform=google_ads"),
+    "events_failed": ({"url": "/marketing/workflows/send-to-platforms?platform=linkedin"}, "/marketing/workflows/send-to-platforms?platform=linkedin"),
+    "budget_waiting": ({"url": f"/marketing/workflows/budget?request={A}&tab=to_review"}, f"/marketing/workflows/budget?request={A}&tab=to_review"),
+    "budget_asked": ({"url": f"/marketing/workflows/budget?request={A}&tab=to_review"}, f"/marketing/workflows/budget?request={A}&tab=to_review"),
+    "budget_sent_back": ({"url": f"/marketing/workflows/budget?request={A}&tab=sent_back"}, f"/marketing/workflows/budget?request={A}&tab=sent_back"),
+    "budget_ready": ({"url": f"/marketing/workflows/budget?request={A}&tab=ready_to_do"}, f"/marketing/workflows/budget?request={A}&tab=ready_to_do"),
+    "feedback_gap": ({"url": "/marketing/workflows/data-health?tab=feedback"}, "/marketing/workflows/data-health?tab=feedback"),
 }
 
 
