@@ -19,6 +19,8 @@ describe("the marketing role's admin-level rights stay in Marketing Inbound", ()
   it("acts as an admin inside Marketing Inbound only, and never while viewing as someone", () => {
     expect(adminHere(me(), true)).toBe(true);
     expect(adminHere(me(), false)).toBe(false);
+    expect(adminHere(me({ role: "marketing_head" }), true)).toBe(true); // the marketing head works Marketing Inbound the same way
+    expect(adminHere(me({ role: "marketing_head" }), false)).toBe(false);
     expect(adminHere(me({ role: "sdr" }), true)).toBe(false);
     expect(adminHere(me({ role: "admin", is_admin: true }), false)).toBe(true);
     expect(adminHere(me({ impersonated_by: "admin-1", view_only: true }), true)).toBe(false);
