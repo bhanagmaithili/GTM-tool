@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, Coins, FileText, Gauge, HeartHandshake, Megaphone, SearchCheck, SlidersHorizontal, Sun, Workflow, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
+import { CalendarDays, CalendarRange, Coins, FileText, Gauge, HeartHandshake, Megaphone, SearchCheck, SlidersHorizontal, Sun, Target, Workflow, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
 
 import type { ContentPlanMenu } from "@/shared/api/generated/model";
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
@@ -108,7 +108,7 @@ export const MARKETING_HUBS: Hub[] = [
   },
   { key: "control", label: "Control panel", icon: SlidersHorizontal, capability: "marketing_admin", tabs: [{ label: "Control panel", to: "/marketing/control" }, { label: "Channel review", to: "/marketing/review", page: "channelreview/ChannelReviewPage", capability: "marketing_admin" }] },
   // Workflows (Phase 1, T1): the channel registry and setup. Marketing admins only: Raghav by name and the CEO; the item is not listed for anyone else.
-  { key: "workflows", label: "Workflows", icon: Workflow, capability: "marketing_admin", tabs: [{ label: "Channels", to: "/marketing/workflows" }, { label: "Goals", to: "/marketing/workflows/goals", page: "goals/GoalsPage" }, { label: "Connections", to: "/marketing/workflows/connections", page: "connections/ConnectionsPage" }] },
+  { key: "workflows", label: "Workflows", icon: Workflow, capability: "marketing_admin", tabs: [{ label: "Overview", to: "/marketing/workflows/overview", page: "demandoverview/OverviewPage" }, { label: "Campaigns and spend", to: "/marketing/workflows/campaigns-and-spend", page: "demandoverview/CampaignsSpendPage" }, { label: "Channels", to: "/marketing/workflows" }, { label: "Goals", to: "/marketing/workflows/goals", page: "goals/GoalsPage" }, { label: "Connections", to: "/marketing/workflows/connections", page: "connections/ConnectionsPage" }, { label: "Data health", to: "/marketing/workflows/data-health", page: "datahealth/DataHealthPage" }, { label: "Lead scoring", to: "/marketing/workflows/lead-scoring", page: "leadscoring/LeadScoringPage" }, { label: "Budget", to: "/marketing/workflows/budget", page: "budget/BudgetPage" }, { label: "Send to platforms", to: "/marketing/workflows/send-to-platforms", page: "platformsends/SendPage" }] },
   { key: "funnel", label: "Funnel & pipeline", icon: Gauge, tabs: [{ label: "Funnel & pipeline", to: "/marketing", exact: true }] },
 ];
 
@@ -124,12 +124,14 @@ export function newMarketingHubs(menu: ContentPlanMenu): Hub[] {
     { key: "plan", tab: { label: "Plan", to: "/marketing/content/plan", page: "contentplan/PlanPage" } },  // second: its own page (a different person plans than researches)
     { key: "research", tab: { label: "Research", to: "/marketing/content/research", page: "contentplan/ResearchPage" } },  // third
   ].filter((entry) => (entry.key === "pieces" ? menu.content.some((key) => key === "plan" || key === "research" || key === "publish") : menu.content.some((key) => key === entry.key))).map((entry) => entry.tab);
-  const workflows = old("workflows");
+  const workflows = { ...old("workflows"), capability: undefined, tabs: old("workflows").tabs.filter((tab) => !DEMAND_GEN_PAGES[tab.to]) };  // Channels, Goals and Connections stay Workflows; the Demand gen pages move to their own group
+  const demandGen = { key: "demand-gen", label: "Demand gen", icon: Target, tabs: Object.keys(DEMAND_GEN_PAGES).map((to) => old("workflows").tabs.find((tab) => tab.to === to)).filter((tab): tab is HubTab => !!tab && (menu.demand_gen ?? []).includes(DEMAND_GEN_PAGES[tab.to])).map((tab) => (tab.to.endsWith("/budget") ? { ...tab, label: "Budget and approvals" } : tab)) };  // the server says which of them this person sees
   const organic = { key: "organic", label: "Organic and AEO", icon: SearchCheck, tabs: [{ label: "AI answers", to: "/marketing/organic/ai-answers", page: "organic/AiAnswersPage" }, { label: "Site audit", to: "/marketing/organic/site-audit", page: "organic/SiteAuditPage" }] };  // everyone with the Marketing menu; the buttons follow the API's 409/403
   return [
     old("my-day"),
     ...(content.length ? [{ key: "content", label: "Content", icon: FileText, tabs: content }] : []),
-    ...(menu.workflows ? [{ ...workflows, capability: undefined }] : []),
+    ...(demandGen.tabs.length ? [demandGen] : []),
+    ...(menu.workflows ? [workflows] : []),
     organic,
     old("events"),
     old("leads"),
@@ -139,8 +141,18 @@ export function newMarketingHubs(menu: ContentPlanMenu): Hub[] {
 }
 
 /** The hubs the new layout shows on top. Content and Workflows are expandable parents in the side menu (their pages are menu items, not tabs inside the pages); the rest of the list is the previous menu. */
-export const NEW_LAYOUT_TOP: string[] = ["my-day", "content", "workflows", "organic", "events", "leads"];
-export const NEW_LAYOUT_PARENTS: string[] = ["content", "workflows", "organic"];
+export const NEW_LAYOUT_TOP: string[] = ["my-day", "content", "demand-gen", "workflows", "organic", "events", "leads"];
+export const NEW_LAYOUT_PARENTS: string[] = ["content", "demand-gen", "workflows", "organic"];
+
+/** The Workflows tabs that belong to Demand gen, and the name the server's menu answer uses for each. */
+const DEMAND_GEN_PAGES: Record<string, string> = {
+  "/marketing/workflows/overview": "overview",
+  "/marketing/workflows/campaigns-and-spend": "campaigns",
+  "/marketing/workflows/lead-scoring": "lead_scoring",
+  "/marketing/workflows/send-to-platforms": "send",
+  "/marketing/workflows/budget": "budget",
+  "/marketing/workflows/data-health": "data_health",
+};
 
 /** The Finance group: Finance and admins (the Finance role's own menu is FINANCE_NAV and is untouched). */
 export const FINANCE_HUB: Hub = {

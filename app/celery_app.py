@@ -16,6 +16,8 @@ celery_app = Celery(
         "app.tasks.outreach_aliases",
         "app.tasks.google_sync",
         "app.tasks.tool_sync",
+        "app.tasks.lead_scoring",
+        "app.tasks.platform_sends",
         "app.tasks.alert_rules",
         "app.tasks.meeting_outcomes",
         "app.tasks.account_upkeep",
@@ -137,6 +139,21 @@ celery_app.conf.update(
         "tool-sync-daily": {
             "task": "app.tasks.tool_sync.daily_sync",
             "schedule": crontab(hour=0, minute=30),
+        },
+        # Lead scores again, because activity points fade with age (gtm.modules.lead_scoring): 00:00 IST = 18:30 UTC. Sets bands only; sends nothing.
+        "lead-scoring-nightly": {
+            "task": "app.tasks.lead_scoring.nightly_score",
+            "schedule": crontab(hour=18, minute=30),
+        },
+        # The conversion events to review, built each morning at 09:00 IST = 03:30 UTC (gtm.modules.platform_sends). Builds rows only; a person clicks Send.
+        "platform-events-morning": {
+            "task": "app.tasks.platform_sends.morning_build",
+            "schedule": crontab(hour=3, minute=30),
+        },
+        # Who has what waiting in Demand gen (gtm.modules.demand_nudges), 09:15 IST = 03:45 UTC, after the batch above. Rings the bell once a day per thing; sends nothing outside the CRM.
+        "demand-gen-nudges-morning": {
+            "task": "app.tasks.platform_sends.morning_nudges",
+            "schedule": crontab(hour=3, minute=45),
         },
         "google-sync-weekly": {
             "task": "app.tasks.google_sync.weekly_sync",

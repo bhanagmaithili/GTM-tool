@@ -7,6 +7,8 @@
 
 export interface ContentPlanMenu {
   content: string[];
+  /** Demand gen pages this person sees: overview, campaigns, lead_scoring, data_health, budget, and send for those who may send. */
+  demand_gen?: string[];
   new_menu: boolean;
   workflows: boolean;
 }

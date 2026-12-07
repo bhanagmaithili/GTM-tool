@@ -201,6 +201,7 @@ export const newMarketingNav = (menu: ContentPlanMenu): NavGroup[] => {
   return [
     { items: hubItems(hub("my-day")) },
     ...hub("content").map(headerGroup).filter((g): g is NavGroup => g !== null).map((g) => (g.items.some((item) => item.to === "/marketing/pieces") ? { ...g, to: "/marketing/pieces?tab=review" } : g)), // clicking Content lands on the work waiting on me
+    ...hub("demand-gen").map(headerGroup).filter((g): g is NavGroup => g !== null),
     ...hub("workflows").map(headerGroup).filter((g): g is NavGroup => g !== null),
     ...hub("organic").map(headerGroup).filter((g): g is NavGroup => g !== null),
     { items: hubItems([...hub("events"), ...hub("leads")]) },

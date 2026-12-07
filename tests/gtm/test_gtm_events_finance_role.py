@@ -231,6 +231,7 @@ POST /api/v2/feedback/agent/{feedback_id}/progress
 GET /api/v2/feedback/agent/built
 POST /api/v2/feedback/agent/live
 POST /api/v2/intent/marketing-signals
+POST /api/v2/email-events/brevo
 POST /api/v2/events/intake/suggested
 POST /api/v2/marketing/control/audits/callback
 GET /metrics

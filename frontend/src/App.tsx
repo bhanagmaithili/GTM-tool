@@ -74,6 +74,12 @@ const MarketingMyDayPage = lazy(() => import("@/features/marketing/myday/MyDayTa
 const MarketingTasksRedirect = lazy(() => import("@/features/marketing/myday/MarketingTasksRedirect"));
 const ControlPanelPage = lazy(() => import("@/features/controlpanel/ControlPanelPage"));
 const ConnectionsPage = lazy(() => import("@/features/marketing/connections/ConnectionsPage"));
+const DataHealthPage = lazy(() => import("@/features/marketing/datahealth/DataHealthPage"));
+const CampaignsSpendPage = lazy(() => import("@/features/marketing/demandoverview/CampaignsSpendPage"));
+const OverviewPage = lazy(() => import("@/features/marketing/demandoverview/OverviewPage"));
+const BudgetPage = lazy(() => import("@/features/marketing/budget/BudgetPage"));
+const SendPage = lazy(() => import("@/features/marketing/platformsends/SendPage"));
+const LeadScoringPage = lazy(() => import("@/features/marketing/leadscoring/LeadScoringPage"));
 const GoalsPage = lazy(() => import("@/features/marketing/goals/GoalsPage"));
 const WorkflowChannelsPage = lazy(() => import("@/features/marketing/workflows/WorkflowChannelsPage"));
 const ChannelSetupPage = lazy(() => import("@/features/marketing/workflows/ChannelSetupPage"));
@@ -234,6 +240,12 @@ export default function App() {
                     <Route path="marketing/control/:tab" element={<WorkspacePage workspace="marketing"><ControlPanelPage /></WorkspacePage>} />
                     <Route path="marketing/workflows/goals" element={<WorkspacePage workspace="marketing"><GoalsPage /></WorkspacePage>} />
                     <Route path="marketing/workflows/connections" element={<WorkspacePage workspace="marketing"><ConnectionsPage /></WorkspacePage>} />
+                    <Route path="marketing/workflows/data-health" element={<WorkspacePage workspace="marketing"><DataHealthPage /></WorkspacePage>} />
+                    <Route path="marketing/workflows/lead-scoring" element={<WorkspacePage workspace="marketing"><LeadScoringPage /></WorkspacePage>} />
+                    <Route path="marketing/workflows/campaigns-and-spend" element={<WorkspacePage workspace="marketing"><CampaignsSpendPage /></WorkspacePage>} />
+                    <Route path="marketing/workflows/overview" element={<WorkspacePage workspace="marketing"><OverviewPage /></WorkspacePage>} />
+                    <Route path="marketing/workflows/budget" element={<WorkspacePage workspace="marketing"><BudgetPage /></WorkspacePage>} />
+                    <Route path="marketing/workflows/send-to-platforms" element={<WorkspacePage workspace="marketing"><SendPage /></WorkspacePage>} />
                     <Route path="marketing/review" element={<Navigate to="/marketing/review/weekly" replace />} />
                     <Route path="marketing/review/:tab" element={<WorkspacePage workspace="marketing"><ChannelReviewPage /></WorkspacePage>} />
                     <Route path="marketing/calendar" element={<WorkspacePage workspace="marketing"><MarketingCalendarPage /></WorkspacePage>} />

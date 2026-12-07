@@ -128,6 +128,12 @@ from gtm.modules.marketing_organic.api import router as marketing_organic_router
 from gtm.modules.pe_partners.api import router as pe_partners_router
 from gtm.modules.press_targets.api import router as press_targets_router
 from gtm.modules.press_targets.mentions_api import router as press_mentions_router
+from gtm.modules.lead_scoring.api import router as lead_scoring_router
+from gtm.modules.marketing_budget.api import router as demand_budget_router
+from gtm.modules.platform_sends.api import router as platform_sends_router
+from gtm.modules.demand_overview.api import router as demand_overview_router
+from gtm.modules.email_replies.api import events_router as email_events_router
+from gtm.modules.email_replies.api import router as email_replies_router
 from gtm.modules.share_kit.api import router as share_kit_router
 from gtm.modules.expansion.api import router as expansion_router
 from gtm.modules.tasks.marketing import router as marketing_tasks_router
@@ -198,6 +204,12 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     press_mentions_router,  # before press_targets_router: /press-targets/mentions must not read as a target id
     press_targets_router,
     share_kit_router,
+    lead_scoring_router,
+    demand_budget_router,
+    platform_sends_router,
+    demand_overview_router,
+    email_replies_router,
+    email_events_router,
     expansion_router,
     marketing_tasks_router,  # before tasks_router: /tasks/programs must not be read as a task id
     tasks_router,

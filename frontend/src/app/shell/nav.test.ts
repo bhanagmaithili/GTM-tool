@@ -221,7 +221,7 @@ describe("Booth capture", () => {
 
 describe("the new Marketing menu (spec section 1), for everyone on the Marketing menu, each entry by their own rights", () => {
   const everything = () => true;
-  const full = { new_menu: true, content: ["plan", "research", "publish"], workflows: true };
+  const full = { new_menu: true, content: ["plan", "research", "publish"], workflows: true, demand_gen: ["overview", "campaigns", "lead_scoring", "data_health", "budget", "send"] };
   type Menu = import("@/shared/api/generated/model").ContentPlanMenu;
   const groups = (menu: Menu | null, role = "marketing") => navFor(everything, "marketing", role, menu);
   const labels = (menu: Menu | null, role = "marketing") => groups(menu, role).flatMap((g) => g.items.map((i) => i.label));
@@ -230,21 +230,23 @@ describe("the new Marketing menu (spec section 1), for everyone on the Marketing
 
   it("lists My day, then CONTENT and WORKFLOWS as headers with their pages under them, then Events and Leads, then the Previous menu", () => {
     const g = groups(full, "marketing_head");
-    expect(g.map((x) => x.label ?? x.items.map((i) => i.label).join("+"))).toEqual(["My day", "Content", "Workflows", "Organic and AEO", "Events+Leads", "Previous menu", "Finance"]);
+    expect(g.map((x) => x.label ?? x.items.map((i) => i.label).join("+"))).toEqual(["My day", "Content", "Demand gen", "Workflows", "Organic and AEO", "Events+Leads", "Previous menu", "Finance"]);
     expect(g[1].header).toBe(true);
     expect(g[1].items.map((i) => i.label)).toEqual(["Review and publish", "Plan", "Research"]); // three entries: where the work waits, then Plan, then Research
     expect(g[1].to).toBe("/marketing/pieces?tab=review"); // clicking Content lands on the work waiting on me
     expect(g[1].items.every((i) => i.plain)).toBe(true);
     expect(g[1].items.map((i) => i.to)).toEqual(["/marketing/pieces", "/marketing/content/plan", "/marketing/content/research"]);
-    expect(g[2].items.map((i) => i.label)).toEqual(["Channels", "Goals", "Connections"]);
-    expect(g[3].header).toBe(true);
-    expect(g[3].items.map((i) => [i.label, i.to])).toEqual([["AI answers", "/marketing/organic/ai-answers"], ["Site audit", "/marketing/organic/site-audit"]]); // for everyone with the Marketing menu
-    expect(g[5].items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
-    expect(g[5].items.map((i) => i.label)).not.toContain("Plan");
+    expect(g[2].items.map((i) => i.label)).toEqual(["Overview", "Campaigns and spend", "Lead scoring", "Send to platforms", "Budget and approvals", "Data health"]); // Demand gen, in the order the work goes
+    expect(g[3].items.map((i) => i.label)).toEqual(["Channels", "Goals", "Connections"]);
+    expect(g[4].header).toBe(true);
+    expect(g[4].items.map((i) => [i.label, i.to])).toEqual([["AI answers", "/marketing/organic/ai-answers"], ["Site audit", "/marketing/organic/site-audit"]]); // for everyone with the Marketing menu
+    expect(g[6].items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
+    expect(g[6].items.map((i) => i.label)).not.toContain("Plan");
   });
 
-  it("shows each person only the pages they may open: Harika Pieces and Plan; Vinay Pieces and Research; neither sees Workflows", () => {
-    const harika: Menu = { new_menu: true, content: ["plan", "publish"], workflows: false };
+  it("shows each person only the pages they may open: Harika Pieces and Plan; Vinay Pieces and Research; neither sees Workflows, both read Demand gen but only a sender sees Send to platforms", () => {
+    const harika: Menu = { new_menu: true, content: ["plan", "publish"], workflows: false, demand_gen: ["overview", "campaigns", "lead_scoring", "data_health", "budget"] };
+    expect(named(harika, "Demand gen")?.items.map((i) => i.label)).toEqual(["Overview", "Campaigns and spend", "Lead scoring", "Budget and approvals", "Data health"]);
     expect(named(harika, "Content")?.items.map((i) => i.label)).toEqual(["Review and publish", "Plan"]);
     expect(named(harika, "Workflows")).toBeUndefined();
     expect(groups(harika).find((g) => g.label === "Previous menu")?.items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)"]));
@@ -260,6 +262,7 @@ describe("the new Marketing menu (spec section 1), for everyone on the Marketing
 
   it("lights the one page whose address matches best (Goals alone, not Channels too; a channel's setup lights Channels)", () => {
     const items = named(full, "Workflows")!.items;
+    expect(activePage(named(full, "Demand gen")!.items, "/marketing/workflows/lead-scoring")?.label).toBe("Lead scoring");
     expect(activePage(items, "/marketing/workflows/goals")?.label).toBe("Goals");
     expect(activePage(items, "/marketing/workflows/channels/abc")?.label).toBe("Channels");
     expect(activePage(items, "/marketing/workflows")?.label).toBe("Channels");
