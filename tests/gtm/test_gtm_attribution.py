@@ -22,6 +22,13 @@ def test_normalise_fills_missing_utm_from_the_landing_page_but_explicit_fields_w
     assert got["utm_content"] == "a" and got["utm_term"] == "ai crm" and set(got) <= set(ATTRIBUTION_KEYS)
 
 
+def test_click_ids_are_kept_as_sent_and_read_from_the_landing_page_when_missing():
+    got = normalise({"gclid": " Cj0KCQ-AbC_123 ", "li_fat_id": "", "landing_page_url": "https://beacon.li/demo?utm_source=Google&gclid=ignored&rdt_cid=RdT9&fbclid=IwAR0x&gbraid=0AAA"})
+    assert got["gclid"] == "Cj0KCQ-AbC_123"  # the field wins, trimmed, case kept
+    assert got["rdt_cid"] == "RdT9" and got["fbclid"] == "IwAR0x" and got["gbraid"] == "0AAA" and "li_fat_id" not in got and "wbraid" not in got
+    assert len(normalise({"gclid": "g" * 500})["gclid"]) == 200
+
+
 def test_normalise_never_raises_on_junk():
     assert normalise(None) == {} and normalise("nope") == {} and normalise({}) == {}
     assert normalise({"campaign": {"a": 1}, "asset": [1], "utm_source": 7, "landing_page_url": "http://[bad"}) == {"utm_source": "7", "landing_page_url": "http://[bad"}
@@ -50,7 +57,8 @@ async def test_a_lead_keeps_its_attribution_and_junk_never_rejects_it(api, db_se
     items = {i["email"]: i for i in (await api.get("/api/v2/intake/leads", headers=bearer(admin))).json()["items"]}
     assert items["a@northwind.example"]["attribution"] == {
         "campaign": "Q4 Launch", "asset": None, "utm_source": "linkedin", "utm_medium": "social", "utm_campaign": None, "utm_content": None,
-        "utm_term": "crm", "landing_page_url": "https://beacon.li/x?utm_medium=Social&utm_term=crm",
+        "utm_term": "crm", "gclid": None, "gbraid": None, "wbraid": None, "li_fat_id": None, "rdt_cid": None, "fbclid": None, "fbc": None,
+        "landing_page_url": "https://beacon.li/x?utm_medium=Social&utm_term=crm", "referrer_url": None, "touch_channel": "LinkedIn", "touch_group": "Organic social",
     }
     assert len(items["b@northwind.example"]["attribution"]["campaign"]) == 200 and items["b@northwind.example"]["attribution"]["utm_source"] == "5"
 
@@ -66,3 +74,14 @@ async def test_an_import_fills_rows_from_the_list_defaults_and_a_hand_added_lead
     assert items["c@northwind.example"]["campaign"] == "Summit 26" and items["c@northwind.example"]["utm_source"] == "event"
     assert items["d@northwind.example"]["campaign"] == "Own" and items["d@northwind.example"]["utm_source"] == "event"
     assert items["e@northwind.example"]["utm_medium"] == "email"
+
+
+async def test_a_lead_with_a_click_id_keeps_it(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    key = (await api.post("/api/v2/intake/keys", json={"name": "Website", "channel": "other:Website"}, headers=bearer(admin))).json()["key"]
+    sent = await api.post("/api/v2/intake/leads", json={"email": "c@northwind.example", "utm_source": "Google", "gclid": "Cj0KCQ-AbC", "li_fat_id": "9f3a",
+                                                         "landing_page_url": "https://beacon.li/demo?rdt_cid=RdT9"}, headers={"X-Beacon-Key": key})  # fmt: skip
+    assert sent.status_code == 202
+    items = {i["email"]: i for i in (await api.get("/api/v2/intake/leads", headers=bearer(admin))).json()["items"]}
+    got = items["c@northwind.example"]["attribution"]
+    assert (got["gclid"], got["li_fat_id"], got["rdt_cid"], got["utm_source"]) == ("Cj0KCQ-AbC", "9f3a", "RdT9", "google")

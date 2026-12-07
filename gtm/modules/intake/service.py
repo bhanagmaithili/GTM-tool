@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intake import activity, routing, side as lead_side, tabs, test_identity
-from gtm.modules.intake import calculator, first_touch, lead_source
+from gtm.modules.intake import calculator, channel as touch_channel, first_touch, lead_source
 from gtm.modules.intake.attribution import merge, normalise
 from gtm.modules.marketing_assets.match import with_asset
 from gtm.modules.marketing_briefs.lead_match import with_campaign
@@ -158,6 +158,7 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
             tracked = normalise(tracked)
         tracked = await with_campaign(session, tracked)  # the campaign whose key is the lead's utm_campaign (B17-2)
         tracked = await with_asset(session, tracked)  # the marketing asset it came through, when one matches; never stops a lead
+        tracked = {**tracked, **touch_channel.place(tracked, website=website)}  # the channel by the flow document's rules; a website form with nothing to go on is Direct
         if lead.linkedin_url:
             raw["linkedin_url"] = linkedin(lead.linkedin_url) or lead.linkedin_url.strip()
         record = Lead(

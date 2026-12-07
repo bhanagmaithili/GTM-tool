@@ -14,9 +14,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from sqlalchemy import select
 
-from gtm.modules.intake import activity, automation, by_page, keys, linkedin_csv, location, qualify_leads, routing, service, side as lead_side, tabs, website
+from gtm.modules.intake import activity, automation, by_page, data_health, keys, linkedin_csv, location, qualify_leads, routing, service, side as lead_side, tabs, website
 from gtm.modules.intake import review as lead_review
 from gtm.modules.intake.models import IntegrationKeyRecord
+from gtm.modules.lead_scoring.access import MarketingReader
 from gtm.modules.intake import tabs_activate
 from gtm.modules.intake.review_schemas import NudgeList, ReviewSnapshot
 from gtm.modules.intake.schemas import (
@@ -93,6 +94,12 @@ async def leads_by_page(session: DbSession, actor: CurrentActor) -> by_page.Lead
     """Leads per landing page and per asset (Marketing side)."""
     await _triage(session, actor)
     return await by_page.count(session)
+
+
+@router.get("/leads/data-health", response_model=data_health.DataHealth)
+async def leads_data_health(session: DbSession, actor: MarketingReader) -> data_health.DataHealth:
+    """Of the last week's leads, how many carry the click ID and UTMs their channel should send (everyone in the Marketing workspace reads; the fixes are made at the source)."""
+    return await data_health.report(session)
 
 
 @router.get("/leads/{lead_id}/review", response_model=ReviewSnapshot, dependencies=[Depends(reads_sales_view)])

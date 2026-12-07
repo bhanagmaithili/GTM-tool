@@ -6,6 +6,7 @@ import { LeadHistoryDialog } from "./LeadHistoryDialog";
 
 const api = vi.hoisted(() => ({ history: vi.fn() }));
 vi.mock("@/shared/api/generated/intake/intake", () => ({ useGetLeadHistory: () => api.history() }));
+vi.mock("@/features/marketing/leadscoring/PushedNotice", () => ({ PushedNotice: () => null }));  // its own test covers it
 
 const lead = { id: "l1", first_name: "Cy", last_name: "Foe", email: "cy@x.example", status: "pending" } as InboundLead;
 
@@ -31,6 +32,24 @@ describe("LeadHistoryDialog", () => {
     render(<LeadHistoryDialog lead={tagged} onClose={vi.fn()} />);
     expect(screen.getByText("linkedin")).toBeTruthy();
     expect(screen.getByText("Q4 launch")).toBeTruthy();
+  });
+
+  it("shows the ad platform's click ID next to where the lead came from", () => {
+    api.history.mockReturnValue({ isLoading: false, data: [] });
+    const clicked = { ...lead, attribution: { utm_source: "google", gclid: "Cj0KCQ-AbC", li_fat_id: "9f3a" } } as InboundLead;
+    render(<LeadHistoryDialog lead={clicked} onClose={vi.fn()} />);
+    expect(screen.getByText("Google click ID")).toBeTruthy();
+    expect(screen.getByText("Cj0KCQ-AbC")).toBeTruthy();
+    expect(screen.getByText("LinkedIn click ID")).toBeTruthy();
+    expect(screen.getByText("9f3a")).toBeTruthy();
+  });
+
+  it("shows the channel the CRM placed the lead in", () => {
+    api.history.mockReturnValue({ isLoading: false, data: [] });
+    const placed = { ...lead, attribution: { gclid: "Cj0KCQ-AbC", touch_channel: "Google Ads", touch_group: "Paid" } } as InboundLead;
+    render(<LeadHistoryDialog lead={placed} onClose={vi.fn()} />);
+    expect(screen.getByText("Channel")).toBeTruthy();
+    expect(screen.getByText("Google Ads · Paid")).toBeTruthy();
   });
 
   it("says history starts from now when a lead has none", () => {

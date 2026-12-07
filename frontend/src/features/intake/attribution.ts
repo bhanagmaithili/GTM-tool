@@ -1,8 +1,32 @@
 import type { InboundLead } from "@/shared/api/generated/model";
 import { ATTRIBUTION_FIELDS, type AttributionKey } from "./mapping";
 
+/** The ad platforms' click IDs a website form carries in hidden fields; read-only here, shown with the rest of where a lead came from. */
+export const CLICK_ID_LABELS = {
+  gclid: "Google click ID",
+  gbraid: "Google click ID (app to web)",
+  wbraid: "Google click ID (web to app)",
+  li_fat_id: "LinkedIn click ID",
+  rdt_cid: "Reddit click ID",
+  fbclid: "Meta click ID",
+  fbc: "Meta click cookie",
+} as const;
+export type ClickIdKey = keyof typeof CLICK_ID_LABELS;
+export const CLICK_ID_FIELDS = Object.keys(CLICK_ID_LABELS) as ClickIdKey[];
+
+/** The CRM's own placement of a touch (set by the CRM from the click ID, UTMs and referrer, never typed), and the site that sent the visit. */
+export type TouchKey = "touch_channel" | "touch_group" | "referrer_url";
+
 /** Where a lead came from, as the API carries it (every key optional). */
-export type Attribution = Partial<Record<AttributionKey, string | null>>;
+export type Attribution = Partial<Record<AttributionKey | ClickIdKey | TouchKey, string | null>>;
+
+/** "Google Ads · Paid", "Direct": the channel the CRM placed a lead in, or null when it didn't. */
+export function channelOf(attribution: Attribution | null | undefined): string | null {
+  const channel = attribution?.touch_channel?.trim();
+  if (!channel) return null;
+  const group = attribution?.touch_group?.trim();
+  return group && group !== channel ? `${channel} · ${group}` : channel;
+}
 
 export const ATTRIBUTION_LABELS: Record<AttributionKey, string> = {
   campaign: "Campaign",

@@ -53,6 +53,9 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "linkedin_url": ("linkedin", "linkedinurl", "linkedinprofile"),
     "message": ("message", "comments", "comment", "notes", "howcanwehelp", "whatareyoulookingfor", "anythingelse", "details", "yourmessage"),
     "utm_source": ("utmsource",), "utm_medium": ("utmmedium",), "utm_campaign": ("utmcampaign",), "utm_content": ("utmcontent",), "utm_term": ("utmterm",),
+    "gclid": ("gclid", "googleclickid"), "gbraid": ("gbraid",), "wbraid": ("wbraid",), "li_fat_id": ("lifatid", "linkedinclickid"), "rdt_cid": ("rdtcid", "redditclickid"),
+    "fbclid": ("fbclid", "metaclickid", "facebookclickid"), "fbc": ("fbc",),
+    "referrer_url": ("referrerurl", "documentreferrer", "httpreferrer", "referringurl", "referringpage"),
     "landing_page_url": ("landingpageurl", "landingpage", "pageurl", "page", "referrer", "sourceurl", "pagepath"),
 }  # fmt: skip
 _BY_ALIAS = {alias: field for field, names in ALIASES.items() for alias in names}

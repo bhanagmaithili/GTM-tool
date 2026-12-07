@@ -9,6 +9,7 @@ import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { AccountGlance } from "./overview/AccountGlance";
 import { HeadsUp } from "./overview/HeadsUp";
 import { NowCard } from "./overview/NowCard";
+import { HowTheyCameIn } from "./overview/HowTheyCameIn";
 import { WhyThisPerson } from "./overview/WhyThisPerson";
 import { OverviewSection as Section } from "./OverviewSection";
 
@@ -87,6 +88,7 @@ export function ProspectOverview({ prospect: p, options, accountHref, now, revie
       <HeadsUp prospect={p} now={now} reviewer={reviewer} />
       <NowCard prospect={p} options={options} now={now} canCall={canCall} canEdit={canEdit} isOwner={isOwner} reviewer={canReview} onCall={onCall} onCallStep={onCallStep} onTouchStep={onTouchStep} onSequence={onSequence} onComment={onComment} />
       <WhyThisPerson prospect={p} />
+      <HowTheyCameIn prospect={p} />
       <AccountGlance prospect={p} now={now} />
 
       {p.notes.length ? (

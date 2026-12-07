@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, HistoryTooOld, MailMessage
+from gtm.modules.email_replies import hook as reply_hook
 from gtm.modules.outreach import inbox_health, inbox_limits as limits, replies_elsewhere
 from gtm.modules.outreach import one_off, replies, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
@@ -99,6 +100,7 @@ async def _on_bounce(session: AsyncSession, inbox: OutreachInboxRecord, message:
     if contact is None:
         # A warm-up address, or someone who isn't in the CRM: nothing to mark, and it isn't a campaign bounce.
         return
+    await reply_hook.keep(session, inbox, message, draft=draft, sender=contact.email or "", now=now, is_bounce=True)  # the person whose address failed, not the mail system that said so
     if draft.bounced_at is not None:
         return
     draft.status, draft.bounced_at, draft.error, draft.updated_at = "failed", now, f"Bounced: {contact.email} couldn't be reached.", now
@@ -159,6 +161,7 @@ async def _on_inbound(session: AsyncSession, inbox: OutreachInboxRecord, message
             return
     sender = reply_sender(sender, contact.email)
     rfc = message.header("message-id") or None
+    await reply_hook.keep(session, inbox, message, draft=draft, sender=sender, now=now)
     if await touches.already_logged(session, rfc):
         # A rep's own mailbox can read it first and end the campaign. The agent still has to, as it's what honours an opt-out.
         if not _is_auto(message) and (logged := await replies_elsewhere.unread(session, contact.id, rfc)) is not None:

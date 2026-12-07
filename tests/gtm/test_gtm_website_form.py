@@ -82,6 +82,11 @@ def test_field_labels_are_mapped_by_alias_and_the_rest_rides_along():
     assert lead.model_extra["Event"] == "Summit" and lead.lead_type == "other" and lead.external_id == "s1"
 
 
+def test_click_id_fields_in_hidden_form_fields_are_mapped_and_keep_their_case():
+    lead = website.to_lead({"Work Email": "a@acme.example", "gclid": "Cj0KCQ-AbC", "li_fat_id": "9f3a", "rdt_cid": "RdT9", "fbclid": "IwAR0x", "_fbc": "fb.1.123.IwAR0x", "gbraid": "", "Page": "https://beacon.li/demo"}, None, "demo", "s2")
+    assert (lead.gclid, lead.li_fat_id, lead.rdt_cid, lead.fbclid, lead.fbc, lead.gbraid) == ("Cj0KCQ-AbC", "9f3a", "RdT9", "IwAR0x", "fb.1.123.IwAR0x", None)
+
+
 def test_the_rate_limit_answers_after_thirty_a_minute_from_one_address():
     website._rate.clear()
     assert [website.over_rate("1.1.1.1", "demo", now=1.0) for _ in range(31)].count(True) == 1

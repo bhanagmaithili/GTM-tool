@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { InboundLead } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, Tag } from "@/shared/ui";
-import { attributionChips, attributionOf, pageCameFrom } from "./attribution";
+import { attributionChips, attributionOf, channelOf, pageCameFrom } from "./attribution";
 import { closedLine, holders, TAG_LABEL, type TabLead } from "./inboxTabs";
 import { leadName, leadOrigin } from "./leads";
 import { canMoveSide, importanceTag, partnerFitLabel, sideLabel, type SidedLead } from "./side";
@@ -96,6 +96,7 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
   const from = [...leadOrigin(lead), formatRelative(lead.received_at, now)];
   const result = outcome(lead, now);
   const chips = attributionChips(attributionOf(lead));
+  const channel = channelOf(attributionOf(lead));
   const page = pageCameFrom(attributionOf(lead));
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start">
@@ -111,8 +112,9 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
         {who ? <p className="text-xs font-medium text-fg" aria-label="Assigned to">{who}</p> : null}
         <p className="truncate text-xs text-fg-muted">{[lead.email, lead.company_name ?? lead.domain, lead.phone, lead.country].filter(Boolean).join(" · ")}</p>
         <p className="truncate text-xs text-fg-subtle">{from.filter(Boolean).join(" · ")}</p>
-        {chips.length ? (
+        {chips.length || channel ? (
           <div className="flex flex-wrap items-center gap-1" aria-label="Attribution">
+            {channel ? <Tag color="green" title="The channel the CRM placed this lead in">{channel}</Tag> : null}
             {chips.map((chip, index) => (
               <Tag key={`${chip}-${index}`} color="gray">
                 {chip}

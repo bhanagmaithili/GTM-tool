@@ -4,11 +4,12 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
-ATTRIBUTION_KEYS = ("campaign", "asset", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "landing_page_url")
+CLICK_IDS = ("gclid", "gbraid", "wbraid", "li_fat_id", "rdt_cid", "fbclid", "fbc")  # Google, LinkedIn, Reddit and Meta click IDs; case matters, so they are kept as sent (the OpenAI one is added when its name is confirmed)
+ATTRIBUTION_KEYS = ("campaign", "asset", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", *CLICK_IDS, "landing_page_url", "referrer_url")
 LIMIT = 200
 URL_LIMIT = 2000
 LOWER = frozenset({"utm_source", "utm_medium", "utm_campaign"})
-FROM_URL = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term")
+FROM_URL = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", *CLICK_IDS)
 
 
 def _tidy(key: str, value: Any) -> str:
@@ -16,7 +17,7 @@ def _tidy(key: str, value: Any) -> str:
     if value is None or isinstance(value, (dict, list, tuple, set, bytes)):
         return ""
     try:
-        text = " ".join(str(value).split())[: URL_LIMIT if key == "landing_page_url" else LIMIT]
+        text = " ".join(str(value).split())[: URL_LIMIT if key in ("landing_page_url", "referrer_url") else LIMIT]
     except Exception:
         return ""
     return text.lower() if key in LOWER else text
