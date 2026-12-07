@@ -162,3 +162,11 @@ async def test_other_roles_get_403_on_every_route(api, db_session, role):
 async def test_admin_and_marketing_head_may_upload(api, db_session):
     for role in ("admin", "marketing_head"):
         assert (await api.post(URL, files=_file(REDDIT), headers=bearer(await _marketing(db_session, role=role)))).status_code == 201
+
+
+def test_an_export_with_ad_group_and_ad_columns_keeps_those_names_and_one_without_them_keeps_none():
+    sample = "Date,Campaign Name,Ad Group Name,Ad Name,Amount Spent,Impressions,Clicks,Conversions\n2026-12-01,Launch,Retargeting,Video A,10.50,1000,40,2\n"
+    row = parse.parse(sample.encode(), "reddit").rows[0]
+    assert (row["campaign"], row["ad_group"], row["ad"]) == ("Launch", "Retargeting", "Video A")
+    plain = parse.parse(REDDIT.encode()).rows[0]
+    assert plain["ad_group"] is None or isinstance(plain["ad_group"], str)

@@ -19,6 +19,8 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "date_end": ("enddate", "enddateinutc", "reportingends", "dateend"),
     "campaign": ("campaignname", "campaign"),
     "campaign_id": ("campaignid",),
+    "ad_group": ("adgroupname", "adgroup", "adsetname", "adset"),
+    "ad": ("adname", "adcreativename", "creativename", "creative"),
     "spend": ("totalspent", "spend", "amountspent", "totalspend", "cost", "amountspentusd", "spentusd"),
     "currency": ("currency", "currencycode"),
     "impressions": ("impressions", "impr"),
@@ -159,7 +161,7 @@ def _read_row(result: Parsed, header: dict[int, str], raw: list[str], line: int)
     if campaign.lower() in {"total", "totals", "grand total"}:
         result.skipped_total_rows += 1
         return
-    row: dict[str, Any] = {"line": line, "campaign": campaign, "campaign_id": cells.get("campaign_id") or None}
+    row: dict[str, Any] = {"line": line, "campaign": campaign, "campaign_id": cells.get("campaign_id") or None, "ad_group": cells.get("ad_group") or None, "ad": cells.get("ad") or None}
     try:
         for key in ("date", "date_end"):
             value = cells.get(key, "")
