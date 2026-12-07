@@ -28,6 +28,17 @@ export function channelFor(channels: Channels, base: string): PicklistOption | u
   return base ? channels?.find((channel) => channel.value === base) : undefined;
 }
 
+/** The channel a lead's account is filed under. A lead's own channel can be where it came from (the "Website" form), which is not one of
+ * the workspace's marketing channels: the server refuses it, so it is filed under Other with that text ("other:Website"). A channel
+ * that is in the list, or already carries its option ("linkedin_ads:Q4"), stays as it is. */
+export function filedChannel(value: string | null | undefined, channels: Channels): string {
+  const text = (value ?? "").trim();
+  if (!text) return "other:Website";
+  const { base, detail } = parseChannel(text);
+  if (detail || !channels || channelFor(channels, base)) return text;
+  return `other:${text}`;
+}
+
 /** A saved option that has since been removed from the list still shows, so it can be kept or changed. */
 export function secondKind(channel: PicklistOption | undefined, detail = ""): ChannelSecond {
   if (!channel) return "none";

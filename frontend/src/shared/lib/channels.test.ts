@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PicklistOption } from "@/shared/api/generated/model";
-import { channelFilterOptions, channelLabel, channelProblem, isChannelComplete, parseChannel, secondChoices, secondKind, serializeChannel, tidyChannel } from "./channels";
+import { channelFilterOptions, channelLabel, channelProblem, filedChannel, isChannelComplete, parseChannel, secondChoices, secondKind, serializeChannel, tidyChannel } from "./channels";
 
 const channels: PicklistOption[] = [
   { value: "linkedin_ads", label: "LinkedIn Ads", items: ["Q4 Lead Gen", "Webinar"] },
@@ -87,5 +87,14 @@ describe("marketing channels", () => {
     ]);
     expect(channelFilterOptions(channels)[1].label).toBe("LinkedIn Ads · Q4 Lead Gen");
     expect(channelFilterOptions(undefined)).toEqual([]);
+  });
+
+  it("files a lead whose channel is where it came from (Website) under Other, and leaves real channels alone", () => {
+    expect(filedChannel("Website", channels)).toBe("other:Website");
+    expect(filedChannel(null, channels)).toBe("other:Website");
+    expect(filedChannel("google_ads", channels)).toBe("google_ads");
+    expect(filedChannel("linkedin_ads:Q4 Lead Gen", channels)).toBe("linkedin_ads:Q4 Lead Gen");
+    expect(filedChannel("other:Partner referral", channels)).toBe("other:Partner referral");
+    expect(filedChannel("Website", undefined)).toBe("Website"); // the channel list has not loaded: nothing to compare with
   });
 });

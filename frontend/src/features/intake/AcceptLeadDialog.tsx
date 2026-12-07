@@ -8,7 +8,7 @@ import { isApiError } from "@/shared/api/http";
 import { assignAccount, assignProspect } from "@/shared/api/legacy";
 import { addLeadWithNewAccount } from "@/shared/api/legacyMarketing";
 import { createProspect } from "@/shared/api/legacyProspects";
-import { channelFor, parseChannel, secondChoices, secondKind, serializeChannel } from "@/shared/lib/channels";
+import { channelFor, filedChannel, parseChannel, secondChoices, secondKind, serializeChannel } from "@/shared/lib/channels";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
 import { acceptPath, leadName, setsAccountOwner } from "./leads";
@@ -66,7 +66,7 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
     title: draft.title.trim() || null,
     linkedin_url: lead.linkedin_url || null,
   };
-  const channel = pickOption ? serializeChannel(parsed.base, option, channels) : (lead.channel ?? "other:Website");
+  const channel = pickOption ? serializeChannel(parsed.base, option, channels) : filedChannel(lead.channel, channels);
 
   const run = async (status: "accepted" | "duplicate") => {
     setBusy(true);
